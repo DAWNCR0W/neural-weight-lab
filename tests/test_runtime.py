@@ -31,7 +31,7 @@ def test_demo_is_trained_offline_and_identified(runtime, demo_dir):
     result = runtime.predict("hello", 6)
     assert result["completion"] == " world"
     assert create_demo(demo_dir) == demo_dir
-    config = json.loads((demo_dir / "nwl_model.json").read_text())
+    config = json.loads((demo_dir / "nwl_model.json").read_text(encoding="utf-8"))
     assert "training_corpus" in config
     assert "in-sample" in config["disclaimer"]
 
