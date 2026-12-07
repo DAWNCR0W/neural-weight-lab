@@ -219,10 +219,18 @@ def register_research_routes(app, lab):
     def sae_artifacts():
         if lab.sae_dir.is_symlink():
             raise ValueError("SAE artifact root must not be a symbolic link.")
-        artifacts = []
-        for path in sorted(lab.sae_dir.glob("*/nwl_sae.json"))[-128:]:
-            if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > 1_048_576:
+        candidates = []
+        for path in lab.sae_dir.glob("*/nwl_sae.json"):
+            try:
+                if path.is_symlink() or path.parent.is_symlink():
+                    continue
+                stat = path.stat()
+                if stat.st_size <= 1_048_576:
+                    candidates.append((stat.st_mtime_ns, path))
+            except OSError:
                 continue
+        artifacts = []
+        for _, path in sorted(candidates, key=lambda item: (item[0], item[1].parent.name), reverse=True)[:128]:
             try:
                 artifacts.append({"id": path.parent.name, "manifest": json.loads(path.read_text(encoding="utf-8"))})
             except (ValueError, OSError):

@@ -20,14 +20,20 @@ A research expansion connecting actual evaluation with causal experiments. The v
 - Sequential job queue, progress state, cooperative cancellation, and a new English research interface.
 - `nwl validate-dataset` and `nwl evaluate` CLI commands, with reports containing exact patches.
 - Linux/Windows CI, separate optional harness CI, and wheel/sdist build artifacts.
+- Automatically publish distribution files/checksums verified in the same CI run to a GitHub release after main validation.
 
 ### Fixed
 
 - Reject model changes promptly during long jobs and prevent read requests from occupying the worker.
-- Expose job status/cancellation endpoints independently of the model lock.
+- Expose job status/cancellation and a minimal session endpoint independently of the model lock, allowing cancellation after a page refresh.
+- Allow experiment records to be read/exported while the model is computing.
 - Derive the job list and busy flag from the same snapshot to prevent polling from stopping just before completion.
 - Share a UI action guard for proposal application and metadata reads to prevent duplicate-click conflicts.
-- Block application of rejected proposals and record proposal application as an experiment.
+- Block application of rejected proposals and record proposal application as an experiment. If recording fails after the edit, explicitly return the committed revision and a warning.
+- Add bounded retries for temporary status-read failures and list the most recent SAE artifacts first.
+- Check SAE/contrastive-profile duplicates and holdout contamination using actual prompt token IDs. SAE manifest v2 requires token fingerprints.
+- Project only selected gradients on CPU in float64, and prevent mean overflow, NaN, or Infinity evidence from approving an edit.
+- Support canonical dataset reparsing, align CLI/UI 2 MiB limits, and record input error messages plus HF tokenizer/runtime versions.
 - Reject symbolic links in internal workspace paths.
 - Display training overlap, unverified semantics, and conditional-proof scope for SAE and evaluation results.
 

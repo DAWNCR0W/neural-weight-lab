@@ -22,7 +22,8 @@ from .runtime import SCORE_NAME, _torch
 MAX_ACTIVATION_ELEMENTS = 4_194_304
 MAX_FEATURE_WIDTH = 4096
 MAX_DICTIONARY_COORDINATES = 1_048_576
-SAE_SCHEMA = "nwl-relu-sae-v1"
+SAE_SCHEMA = "nwl-relu-sae-v2"
+PROMPT_FINGERPRINT_SCHEME = "nwl-prompt-token-ids-v1"
 
 
 def _check(cancel):
@@ -77,6 +78,11 @@ def _prompt_ids(runtime, prompt):
     if len(ids) > runtime._context_limit():
         raise ValueError("Prompt exceeds the research context limit")
     return ids
+
+
+def _prompt_fingerprint(runtime, prompt):
+    """Hash the exact prompt-only model input, including the empty-input fallback."""
+    return _digest({"scheme": PROMPT_FINGERPRINT_SCHEME, "input_ids": _prompt_ids(runtime, prompt)})
 
 
 def _output(output):
@@ -243,12 +249,19 @@ def _distinct_examples(runtime, examples, name, minimum=1):
     prompts = [x["prompt"].strip() for x in checked]
     if len(set(prompts)) != len(prompts):
         raise ValueError(f"{name} contains duplicate prompts")
+    runtime._ensure_model()
+    token_prompts = [_prompt_fingerprint(runtime, x["prompt"]) for x in checked]
+    if len(set(token_prompts)) != len(token_prompts):
+        raise ValueError(f"{name} contains duplicate tokenized prompts")
     return checked
 
 
-def _separate(left, right):
+def _separate(runtime, left, right):
     if {x["prompt"].strip() for x in left} & {x["prompt"].strip() for x in right}:
         raise ValueError("Discovery/training and holdout prompts must be disjoint")
+    if ({_prompt_fingerprint(runtime, x["prompt"]) for x in left}
+            & {_prompt_fingerprint(runtime, x["prompt"]) for x in right}):
+        raise ValueError("Discovery/training and holdout tokenized prompts must be disjoint")
 
 
 def _association(values, labels):
@@ -418,7 +431,7 @@ def train_sae(runtime, module, train_examples, holdout_examples, directory,
     l1 = _finite(l1, "l1", 0, 10)
     train = _distinct_examples(runtime, train_examples, "SAE training data", minimum=2)
     holdout = _distinct_examples(runtime, holdout_examples, "SAE holdout data", minimum=2)
-    _separate(train, holdout)
+    _separate(runtime, train, holdout)
     directory = Path(directory)
     if directory.exists() or directory.is_symlink():
         raise ValueError("SAE destination must not already exist")
@@ -477,7 +490,9 @@ def train_sae(runtime, module, train_examples, holdout_examples, directory,
         "normalization": "training_mean_and_scalar_rms", "activation_scope": "last_prompt_token",
         "training": {"seed": seed, "steps": steps, "l1": l1, "learning_rate": 0.01, "device": "cpu",
                      "samples": len(train), "dataset_sha256": _digest(train),
-                     "prompt_sha256": [_digest(x["prompt"].strip()) for x in train]},
+                     "prompt_sha256": [_digest(x["prompt"].strip()) for x in train],
+                     "prompt_fingerprint_scheme": PROMPT_FINGERPRINT_SCHEME,
+                     "prompt_token_sha256": [_prompt_fingerprint(runtime, x["prompt"]) for x in train]},
         "holdout": {"samples": len(holdout), "dataset_sha256": _digest(holdout)},
         "semantic_status": "unverified_dictionary_features",
         "versions": {"torch": torch.__version__, "numpy": np.__version__},
@@ -523,14 +538,16 @@ def load_sae(runtime, directory):
     if manifest.get("normalization") != "training_mean_and_scalar_rms" or manifest.get("activation_scope") != "last_prompt_token":
         raise ValueError("Unsupported SAE normalization or activation scope")
     training = manifest.get("training")
-    if not isinstance(training, dict) or not isinstance(training.get("prompt_sha256"), list):
-        raise ValueError("SAE manifest needs explicit training prompt fingerprints")
-    prompt_hashes = training["prompt_sha256"]
-    if (type(training.get("samples")) is not int or not 2 <= training["samples"] <= 64
-            or len(prompt_hashes) != training["samples"]
-            or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None for value in prompt_hashes)
-            or len(set(prompt_hashes)) != len(prompt_hashes)):
-        raise ValueError("SAE training prompt fingerprints must be unique SHA-256 values matching the declared sample count")
+    if not isinstance(training, dict) or training.get("prompt_fingerprint_scheme") != PROMPT_FINGERPRINT_SCHEME:
+        raise ValueError("SAE training prompt fingerprint scheme is missing or unsupported; retrain legacy artifacts")
+    if type(training.get("samples")) is not int or not 2 <= training["samples"] <= 64:
+        raise ValueError("SAE training sample count must be an integer between 2 and 64")
+    for key in ("prompt_sha256", "prompt_token_sha256"):
+        prompt_hashes = training.get(key)
+        if (not isinstance(prompt_hashes, list) or len(prompt_hashes) != training["samples"]
+                or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None for value in prompt_hashes)
+                or len(set(prompt_hashes)) != len(prompt_hashes)):
+            raise ValueError("SAE training prompt fingerprints must be unique SHA-256 values matching the declared sample count")
     if type(manifest.get("trained_revision")) is not int or manifest["trained_revision"] < 0:
         raise ValueError("SAE manifest needs a nonnegative integer trained_revision")
     width = _integer(manifest.get("input_width"), "input_width", 1, MAX_FEATURE_WIDTH)
@@ -569,8 +586,11 @@ def evaluate_sae(runtime, directory, examples, feature_index=None, feature_scale
     values = _collect(runtime, layer, checked, cancel)
     if values.shape[-1] != manifest["input_width"]:
         raise ValueError("SAE input width does not match the actual module output")
-    training_prompts = set(manifest.get("training", {}).get("prompt_sha256", []))
-    overlap = [index for index, item in enumerate(checked) if _digest(item["prompt"].strip()) in training_prompts]
+    training_prompts = set(manifest["training"]["prompt_sha256"])
+    training_token_prompts = set(manifest["training"]["prompt_token_sha256"])
+    overlap = [index for index, item in enumerate(checked)
+               if (_digest(item["prompt"].strip()) in training_prompts
+                   or _prompt_fingerprint(runtime, item["prompt"]) in training_token_prompts)]
     return {"manifest": manifest, "revision": runtime.revision, "score_name": SCORE_NAME,
             "reconstruction": _reconstruction(weights, values),
             "behavior": _behavior(runtime, layer, weights, checked, feature_index, feature_scale, cancel),

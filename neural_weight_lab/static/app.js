@@ -66,7 +66,7 @@ async function api(path, data) {
   let result;try {result=await response.json();} catch {throw new Error(`The server returned an unreadable response (${response.status}).`);}
   if (!response.ok) {
     const detail = typeof result.detail === 'string' ? result.detail : result.detail ? JSON.stringify(result.detail) : result.error || `Request failed (${response.status})`;
-    throw new Error(detail);
+    const error=new Error(detail);error.status=response.status;throw error;
   }
   return result;
 }
@@ -267,7 +267,7 @@ document.addEventListener('click',event=>{
     else if(act==='tab')await setTab(button.dataset.tab);
     else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
     else if(act==='tensor'){state.tensor=button.dataset.name;state.results={};state.resultMeta={};await loadView(true);if(state.tab!=='analysis')state.tab='explorer';state.menu=false;render();}
-    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('Run an edit proposal first.');await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast('Applied the measured edit proposal. You can undo this operation.');}
+    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('Run an edit proposal first.');const outcome=await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast(outcome.journal_warning?'The edit was applied, but experiment journal persistence could not be confirmed. Export the patch to keep a copy.':'Applied the measured edit proposal. You can undo this operation.',Boolean(outcome.journal_warning));}
     else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'Undid the latest edit.':'Reapplied the edit.');}
     else if(act==='page'){const axis=button.dataset.axis;state[axis]=Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols));await loadView();render();}
     else if(act==='refresh-models'){await loadModels();render();toast(`${state.models.length} checkpoints found.`);}
@@ -303,11 +303,34 @@ document.addEventListener('change',event=>{
   });
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();}});
+let bootTimer=null, bootPending=false;
 async function boot(){
+  if(bootPending)return;
+  bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
     if(state.server.model){await loadTensors();state.tensor=state.tensors.find(t=>t.shape?.length===2&&t.editable!==false)?.name||state.tensors[0]?.name;await loadView(true);}
     render();
-  }catch(error){$('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>Could not connect to the local server.</h1><p>${esc(error.message)}</p><p>Check that the Neural Weight Lab server is running, then refresh this page.</p><button class="primary" id="retry-boot">Reconnect</button></div>`;$('#retry-boot').onclick=boot;}
+  }catch(error){
+    if(error.status===409){
+      try{
+        state.server=await api('/session');
+        const response=await api('/jobs');
+        const active=response.jobs.filter(job=>['queued','running'].includes(job.status));
+        $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">RESEARCH IN PROGRESS</div><h1>An experiment is running on the model.</h1><p>The workspace will open automatically when the job finishes. You can also cancel the running job.</p>${active.map(job=>`<p>${esc(job.kind)} · ${job.status==='running'?'Running':'Queued'} <button data-boot-cancel="${esc(job.id)}" ${job.cancel_requested?'disabled':''}>${job.cancel_requested?'Cancellation requested':'Cancel job'}</button></p>`).join('')}<button class="primary" id="retry-boot">Check again</button></div>`;
+        $('#retry-boot').onclick=boot;
+        document.querySelectorAll('[data-boot-cancel]').forEach(button=>{button.onclick=async()=>{
+          button.disabled=true;
+          try{await api('/jobs/'+button.dataset.bootCancel+'/cancel',{});toast('Cancellation requested. It takes effect after the current computation reaches a safe stopping point.');}
+          catch(cancelError){toast(cancelError.message,true);button.disabled=false;}
+          await boot();
+        };});
+        bootTimer=setTimeout(boot,1000);
+        return;
+      }catch(sessionError){error=sessionError;}
+    }
+    $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>Could not connect to the local server.</h1><p>${esc(error.message)}</p><p>Check that the Neural Weight Lab server is running, then reconnect.</p><button class="primary" id="retry-boot">Reconnect</button></div>`;
+    $('#retry-boot').onclick=boot;
+  }finally{bootPending=false;}
 }
 boot();

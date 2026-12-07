@@ -26,6 +26,19 @@ MAX_ANALYSIS_PARAMETERS = 4_194_304
 MAX_DIRECTION_COORDINATES = 4096
 
 
+class _NonFiniteScoreError(ValueError):
+    """Unusable score evidence must never pass a measured acceptance gate."""
+
+
+def _finite_mean(values):
+    values = [float(value) for value in values]
+    if not values or not all(math.isfinite(value) for value in values):
+        raise _NonFiniteScoreError("Score aggregation requires nonempty finite values")
+    # A finite mean must not overflow merely because its unscaled sum does.
+    scale = max(abs(value) for value in values)
+    return math.fsum(value / scale for value in values) / len(values) * scale if scale else 0.0
+
+
 def _torch():
     try:
         import torch
@@ -486,7 +499,7 @@ class ResearchRuntime:
         selected = torch.log_softmax(logits, -1).gather(1, expected[:, None]).squeeze(1)
         score = selected.mean()
         if not torch.isfinite(score):
-            raise ValueError("Model produced a non-finite score; inspect the active edits")
+            raise _NonFiniteScoreError("Model produced a non-finite score; inspect the active edits")
         return score, len(target_ids)
 
     def _executable_parameter(self, tensor, gradient_limit=True):
@@ -636,10 +649,12 @@ class ResearchRuntime:
                 self._cancel(cancel_check)
                 score, count = self._score(example["prompt"], example["target"])
                 value = float(score)
+                if not math.isfinite(value):
+                    raise _NonFiniteScoreError("Model produced a non-finite score; inspect the active edits")
                 measured.append({**example, "score": value, "target_tokens": count})
                 groups.setdefault(example["group"], []).append(value)
-        return {"score_name": SCORE_NAME, "mean_score": float(np.mean([x["score"] for x in measured])),
-                "groups": {k: {"mean_score": float(np.mean(v)), "examples": len(v)} for k, v in groups.items()},
+        return {"score_name": SCORE_NAME, "mean_score": _finite_mean(x["score"] for x in measured),
+                "groups": {k: {"mean_score": _finite_mean(v), "examples": len(v)} for k, v in groups.items()},
                 "examples": measured, "revision": self.revision, "higher_is_better": True,
                 "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."}
 
@@ -798,8 +813,9 @@ class ResearchRuntime:
         g = self._gradient(targets, parameter).reshape(-1)
         count = min(max_parameters, g.numel())
         chosen = torch.topk(g.abs(), count, sorted=True).indices
-        target_gradient = g[chosen].double()
-        rows = [self._gradient([example], parameter).reshape(-1)[chosen].double() for example in preserve]
+        # MPS has no float64: transfer only the bounded selection for CPU SVD.
+        target_gradient = g[chosen].detach().cpu().double()
+        rows = [self._gradient([example], parameter).reshape(-1)[chosen].detach().cpu().double() for example in preserve]
         a = torch.stack(rows)
         # SVD yields a stable row-space projection, including rank-deficient A.
         _u, s, vh = torch.linalg.svd(a, full_matrices=False)
@@ -840,15 +856,22 @@ class ResearchRuntime:
 
     @staticmethod
     def _comparison(before, after):
+        def difference(first, second):
+            delta = second - first
+            if not all(math.isfinite(value) for value in (first, second, delta)):
+                raise _NonFiniteScoreError("Score comparison contains a non-finite value or difference")
+            return delta
+
+        mean_change = difference(before["mean_score"], after["mean_score"])
         changes = [{"prompt": x["prompt"], "target": x["target"], "group": x["group"],
-                    "before": x["score"], "after": y["score"], "change": y["score"] - x["score"]}
+                    "before": x["score"], "after": y["score"], "change": difference(x["score"], y["score"])}
                    for x, y in zip(before["examples"], after["examples"])]
         groups = {name: {"before": item["mean_score"], "after": after["groups"][name]["mean_score"],
-                         "change": after["groups"][name]["mean_score"] - item["mean_score"],
+                         "change": difference(item["mean_score"], after["groups"][name]["mean_score"]),
                          "examples": item["examples"]}
                   for name, item in before["groups"].items()}
         return {"before": before["mean_score"], "after": after["mean_score"],
-                "change": after["mean_score"] - before["mean_score"], "examples": changes, "groups": groups,
+                "change": mean_change, "examples": changes, "groups": groups,
                 "worst_example_change": min(item["change"] for item in changes),
                 "worst_group_change": min(item["change"] for item in groups.values()),
                 "max_absolute_example_change": max(abs(item["change"]) for item in changes)}
@@ -1003,13 +1026,17 @@ class ResearchRuntime:
         torch = _torch()
         before_target = self.evaluate(targets, cancel_check=cancel_check)
         before_preserve = self.evaluate(preserve, cancel_check=cancel_check)
+        # Validate complete baseline evidence before including it in any result.
+        self._comparison(before_target, before_target)
+        self._comparison(before_preserve, before_preserve)
         gradient = self._gradient(targets, parameter, cancel_check=cancel_check).reshape(-1)
         count = min(max_parameters, gradient.numel())
         if not count:
             raise ValueError("Selected tensor contains no parameters")
         chosen = torch.argsort(gradient.abs(), descending=True, stable=True)[:count]
-        target_gradient = gradient[chosen].double()
-        rows = [self._gradient([example], parameter, cancel_check=cancel_check).reshape(-1)[chosen].double()
+        # Keep the model on its device; only selected coordinates need CPU float64.
+        target_gradient = gradient[chosen].detach().cpu().double()
+        rows = [self._gradient([example], parameter, cancel_check=cancel_check).reshape(-1)[chosen].detach().cpu().double()
                 for example in preserve]
         constraints = torch.stack(rows)
         _u, singular, vh = torch.linalg.svd(constraints, full_matrices=False)
@@ -1018,6 +1045,8 @@ class ResearchRuntime:
         basis = vh[active]
         direction = target_gradient - basis.T @ (basis @ target_gradient)
         norm, original_norm = float(torch.linalg.vector_norm(direction)), float(torch.linalg.vector_norm(target_gradient))
+        finite_norms = math.isfinite(norm) and math.isfinite(original_norm)
+        retained_fraction = (norm / original_norm if original_norm else 0.0) if finite_norms else None
         result = {"tensor": tensor, "revision": self.revision, "score_name": SCORE_NAME,
                   "applied": False, "accepted": False, "changes": [], "rejection_reason": None,
                   "target_before": before_target["mean_score"], "target_after": before_target["mean_score"], "target_change": 0.0,
@@ -1025,14 +1054,14 @@ class ResearchRuntime:
                   "target_report": None, "preserve_report": None, "holdout_report": None,
                   "holdout_evaluated": False, "line_search": [], "constraint_rank": int(active.sum()),
                   "proposed_parameters": 0, "step_l2": 0.0, "trust_radius": float(step_size),
-                  "retained_gradient_fraction": norm / original_norm if original_norm else 0.0,
+                  "retained_gradient_fraction": retained_fraction,
                   "thresholds": {"max_preserve_drop": float(max_preserve_drop), "max_holdout_drop": float(max_holdout_drop),
                                  "min_target_gain": float(min_target_gain)},
                   "dataset_sha256": fingerprints, "resource_estimate": resource,
                   "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
                   "method": "Per-example tangent projection, dtype-rounded trust-radius backtracking, and one-shot held-out acceptance gate.",
                   "interpretation": "Finite-data surrogate-score acceptance, not task accuracy, new intelligence, or preservation of every capability. This is an empirical gate, not a formal certificate."}
-        if not math.isfinite(norm) or not math.isfinite(original_norm) or norm <= max(1e-12, original_norm * 1e-8):
+        if not finite_norms or norm <= max(1e-12, original_norm * 1e-8):
             result["rejection_reason"] = "No usable target-improving direction remains under the local preservation constraints."
             return result
         unit = (direction / norm).cpu().numpy()
@@ -1056,11 +1085,15 @@ class ResearchRuntime:
             if effective_norm > radius * (1 + 1e-5) + 1e-12:
                 trace["reason"] = "Dtype rounding exceeded this trial's L2 trust radius."
                 continue
-            with self._temporary_sparse(parameter, indices, values):
-                after_target = self.evaluate(targets, cancel_check=cancel_check)
-                after_preserve = self.evaluate(preserve, cancel_check=cancel_check)
-            target_report = self._comparison(before_target, after_target)
-            preserve_report = self._comparison(before_preserve, after_preserve)
+            try:
+                with self._temporary_sparse(parameter, indices, values):
+                    after_target = self.evaluate(targets, cancel_check=cancel_check)
+                    after_preserve = self.evaluate(preserve, cancel_check=cancel_check)
+                target_report = self._comparison(before_target, after_target)
+                preserve_report = self._comparison(before_preserve, after_preserve)
+            except _NonFiniteScoreError:
+                trace["reason"] = "Non-finite candidate score or score difference; trial rejected."
+                continue
             trace.update(target_change=target_report["change"],
                          worst_preserve_example_change=preserve_report["worst_example_change"],
                          worst_preserve_group_change=preserve_report["worst_group_change"])
@@ -1083,11 +1116,16 @@ class ResearchRuntime:
             return result
         self._cancel(cancel_check)
         # Only now read holdout scores, after the candidate is fully chosen.
-        before_holdout = self.evaluate(holdout, cancel_check=cancel_check)
-        with self._temporary_sparse(parameter, indices, selected_values):
-            after_holdout = self.evaluate(holdout, cancel_check=cancel_check)
-        holdout_report = self._comparison(before_holdout, after_holdout)
-        result.update(holdout_evaluated=True, holdout_report=holdout_report)
+        result["holdout_evaluated"] = True
+        try:
+            before_holdout = self.evaluate(holdout, cancel_check=cancel_check)
+            with self._temporary_sparse(parameter, indices, selected_values):
+                after_holdout = self.evaluate(holdout, cancel_check=cancel_check)
+            holdout_report = self._comparison(before_holdout, after_holdout)
+        except _NonFiniteScoreError:
+            result["rejection_reason"] = "The independent holdout gate rejected non-finite score evidence; no further step was tried."
+            return result
+        result["holdout_report"] = holdout_report
         if holdout_report["worst_example_change"] < -max_holdout_drop or holdout_report["worst_group_change"] < -max_holdout_drop:
             result["rejection_reason"] = "The independent holdout gate rejected the selected candidate; no further step was tried."
             return result

@@ -26,13 +26,13 @@ The test exits nonzero on failure. The current v0.2 suite reports **15 named che
 - History, patch downloads, and per-experiment weight snapshots correspond to persisted server records.
 - The research screen validates an explicit JSONL split, submits a real queued original/current comparison, displays task metrics, and makes known demo-training contamination visible.
 - Activation patching uses prompt-only activations. Patching the complete final output vector for one target token reproduces the clean score.
-- Sparse directional probes use forward measurements, and contrastive profiles distinguish discovery selection from heldout observation and zero-ablation effects.
+- Sparse directional probes return forward measurements. Contrastive profiles render the submitted experiment and return six candidates explicitly labeled as unverified semantic hypotheses; detailed discovery/holdout numerical checks live in the Python suite.
 - SAE controls train a small real ReLU dictionary, persist its artifact, and evaluate a residual-preserving feature intervention. A feature scale of one leaves the measured model score unchanged.
-- The guarded-edit workflow evaluates a proposal before applying it, and a successful application changes the workspace revision through the measured-proposal endpoint.
+- The guarded-edit workflow evaluates a proposal before applying it. Repeated apply/refresh clicks emit exactly one application request and no competing metadata request, and the visible successful result corresponds to the new revision.
 - The frozen-head certificate screen reports the narrow exact-real affine result and its scope; it does not present this as proof of general floating-point model behavior.
 - The original SafeTensors bytes are identical after all operations, and no JavaScript errors occurred.
 
-Only browser download plumbing is adapted: object URLs and download clicks are captured in memory so their actual JSON content can be checked. API responses and research results are never mocked. Research controls submit actual `/api/jobs` requests and wait for terminal job results; queuing is not simulated with fabricated measurements.
+Only browser download plumbing is adapted: object URLs and download clicks are captured in memory so their actual JSON content can be checked. API responses and research results are never mocked. Research controls submit actual `/api/jobs` requests and wait for the exact completed experiment ID to appear in the result panel, including SAE evaluation; queuing is not simulated with fabricated measurements.
 
 The UI smoke suite covers integration, not every mathematical or concurrency boundary. Python tests separately check cancellation and temporary-state restoration, stale sessions/revisions, queue limits, dataset overlap and bootstrap edge cases, SAE fingerprint/shape checks, heldout rejection, and exact affine bounds against exhaustive small boxes. See [architecture](../../docs/architecture.md), [evaluation](../../docs/evaluation.md), [editing](../../docs/editing.md), and [interpretability](../../docs/interpretability.md) for those contracts.
 

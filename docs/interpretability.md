@@ -70,7 +70,7 @@ Examples for `contrastive_profile` specify `prompt`, `target`, `label` and `spli
 ]
 ```
 
-Each split must contain both `0` and `1` labels. Repeated prompts after trimming leading/trailing whitespace are rejected across the entire list. Paraphrases and overlap with the base model's training data are not automatically identified.
+Each split must contain both `0` and `1` labels. Across the entire list, reject repeated prompts after trimming leading/trailing whitespace, or **inputs with identical prompt-token ID sequences actually supplied to the model**. This includes different strings that become identical inputs through unknown tokens or similar encoding behavior. Paraphrases and overlap with the base model's training data are not automatically identified.
 
 After obtaining the last-token activation of each prompt, select features using **only discovery examples**. The selection criterion is the absolute difference between label-specific means divided by that feature's standard deviation across all discovery examples. This is not Cohen's d or a significance probability, and it does not provide p-values. Features without variance have `null` standardized differences.
 
@@ -85,7 +85,7 @@ The relationship between activations and labels is a **correlational observation
 
 ## 3. Training and saving a small ReLU SAE
 
-`train_sae` collects the selected module's last-prompt-token activations and trains a small dictionary on CPU. Train and holdout prompts are separate, and holdout examples are not supplied to the optimizer. A local generator fixes the seed without changing the global PyTorch RNG.
+`train_sae` collects the selected module's last-prompt-token activations and trains a small dictionary on CPU. Train and holdout each reject duplicate prompts, the two sets are disjoint, and holdout examples are not supplied to the optimizer. Duplicate/separation checks compare both strings trimmed of leading/trailing whitespace and actual prompt-token ID sequences. The latter uses the same `_prompt_ids` path as activation collection, including BOS/EOS fallback for empty encodings. No separate token truncation or normalization is applied for fingerprinting. A local generator fixes the seed without changing the global PyTorch RNG.
 
 ```python
 from neural_weight_lab.interpretability import train_sae, evaluate_sae
@@ -128,7 +128,7 @@ Values in `training_curve` are the objective **before that step's update**. Fina
 
 SAE reconstruction replacement occurs only at the last prompt position. Subsequent teacher-forced target positions are not replaced. Do not interpret this as replacing every activation throughout the model with SAE reconstructions.
 
-Here, holdout means **samples not used to train the SAE**. It does not guarantee that the base model has never trained on those sentences. The built-in character model's examples overlap training data, making them suitable for integration checks, not language-capability validation.
+Here, holdout means **samples whose prompt strings and token inputs do not overlap SAE training prompts**. If either fingerprint overlaps a saved training fingerprint, `evaluate_sae` records it in `training_overlap_indices` and returns `is_sae_holdout: false`. This does not guarantee separation of semantically similar inputs or cases where different token inputs produce identical activations. It does not guarantee that the base model has never trained on those sentences. The built-in character model's examples overlap training data, making them suitable for integration checks, not language-capability validation.
 
 ## 4. Feature interventions and reconstruction residuals
 
@@ -146,7 +146,7 @@ This observes the effect of one feature on specific inputs. Feature names and de
 
 Successful training creates two files in a new directory. Existing directories are not overwritten. If training, evaluation or cancellation causes failure, no completed artifact is created and temporary directories are cleaned up.
 
-- `nwl_sae.json`: a `nwl-relu-sae-v1` manifest.
+- `nwl_sae.json`: a `nwl-relu-sae-v2` manifest.
 - `sae.safetensors`: a weight file containing only float32 tensors.
 
 | Tensor | Shape |
@@ -157,7 +157,9 @@ Successful training creates two files in a new directory. Existing directories a
 | `b_dec`, `center` | `[input_width]` |
 | `scale` | `[1]` |
 
-The manifest includes the original checkpoint SHA-256, current sparse-edit-state SHA-256, model/tokenizer metadata fingerprints, backend, compute dtype, revision, module name, normalization, activation sampling scope, train/holdout data fingerprints, training-prompt fingerprints, PyTorch/NumPy versions and weight-file SHA-256.
+The manifest includes the original checkpoint SHA-256, current sparse-edit-state SHA-256, model/tokenizer metadata fingerprints, backend, compute dtype, revision, module name, normalization, activation sampling scope, train/holdout data fingerprints, training-prompt string fingerprints and actual token-input fingerprints, PyTorch/NumPy versions and weight-file SHA-256.
+
+`training.prompt_sha256` is the existing fingerprint of a string trimmed of leading/trailing whitespace. `training.prompt_token_sha256` hashes the actual prompt-token ID list together with the scheme name, and `training.prompt_fingerprint_scheme` must be `nwl-prompt-token-ids-v1`. Model/tokenizer identity is bound through separate manifest fields. The loader checks the counts, SHA-256 format and uniqueness of both fingerprint lists. It rejects rather than automatically upgrading `nwl-relu-sae-v1` artifacts that contain only string fingerprints, or artifacts without a scheme. Train a new artifact with evidence of token-input separation.
 
 `load_sae` validates this contract and rejects mismatched shapes, dtypes, finiteness, model identity, revision or file hashes. Editing the checkpoint requires a new artifact. Undo changes the revision even when values return to their earlier state, so an old artifact is not automatically approved again. This is not a cryptographic attestation of active external hooks or the entire environment, and training-data claims in an external manifest are declarations by its provider.
 
@@ -194,5 +196,6 @@ The implementation uses PyTorch's [forward hook API](https://docs.pytorch.org/do
 - Calculation of actual SAE training error, holdout reconstruction and behavioral changes.
 - The feature-scale-1 no-op, measured changes at scale 0, and model-weight preservation.
 - Artifact tampering, revision changes, split overlap and prevention of file creation after cancellation.
+- Unknown-token collisions between different strings, actual BOS-fallback collisions, disclosure of training-token overlap in evaluation inputs, and rejection of old or unrecognized fingerprint schemes.
 
 These tests do not validate large-model semantic interpretation or GPU performance. They validate numerical/execution contracts and their connection to measurement.

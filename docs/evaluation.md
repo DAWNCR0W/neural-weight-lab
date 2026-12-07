@@ -35,7 +35,7 @@ Duplicate checks use Unicode NFKC normalization, case folding and collapsing con
 - [`holdout-demo.jsonl`](../examples/holdout-demo.jsonl): a small demo for checking application controls and comparison functionality. It overlaps the synthetic training corpus and cannot validate generalization performance. The application separately identifies example IDs with literal overlap in the known training corpus.
 - [`holdout-format.jsonl`](../examples/holdout-format.jsonl): synthetic examples illustrating the file format for an external model. It is neither an official benchmark nor an evaluation set verified to be free of contamination.
 
-Limits are 2 MiB per file, 1,024 total examples and 256 examples in the split evaluated in one run. Divide larger benchmarks into explicit shards while separately managing the statistical units used to combine their results. Arbitrarily naming a small file `holdout` does not improve evaluation quality.
+Limits are 2 MiB per file, 1,024 total examples and 256 examples in the split evaluated in one run. The raw UTF-8 input and the normalized payload with defaults filled each have a separate 2 MiB limit. Automatically generated hashes, split counts and duplicate-check metadata are excluded from the normalized payload size, so revalidating a returned object produces the same result. If that object is serialized to a string and read again, the raw-input size limit applies again. Divide larger benchmarks into explicit shards while separately managing the statistical units used to combine their results. Arbitrarily naming a small file `holdout` does not improve evaluation quality.
 
 ## Metrics and generation rules
 
@@ -51,6 +51,8 @@ The three answer metrics range from 0–1. A difference of 0.1 corresponds to 10
 Answer matching and token overlap are common evaluation approaches also used in the [SQuAD evaluation code](https://github.com/rajpurkar/SQuAD-explorer/blob/master/evaluate-v2.0.py). This implementation retains English articles and punctuation to accommodate multilingual input. Therefore, **it does not claim to use the same metrics as official SQuAD scores.** Whitespace-based F1 is neither Korean morphological analysis nor model-token-based F1.
 
 Generation is greedy, with a default maximum of 32 tokens and newline as the default stop string. The stop string is removed from the returned answer, and the report records whether generation ended at EOS or the length limit. Outputs are not cut to the reference length to inflate answer accuracy. Examples that exceed model limits are rejected rather than silently truncated. Different generation lengths, stop strings, normalization policies or library versions define different protocols. Greedy means no sampling; it does not guarantee bitwise reproducibility across devices or library versions.
+
+The report's `versions` records Python, NumPy and PyTorch versions. Only the Hugging Face backend also records the installed Transformers and Tokenizers distribution versions; a missing distribution metadata record is shown as `null`. The demo backend does not query these two optional packages' versions.
 
 ## Baseline restoration and failure handling
 
