@@ -6,14 +6,14 @@ This record describes executed checks and their limits. Passing integration test
 
 | Check | Observed result |
 |---|---|
-| Python test suite with optional harness installed | **128 passed**, no failures |
+| Python test suite with optional harness installed | **129 passed**, no failures |
 | Ruff | All checks passed |
 | UI DOM integration with actual FastAPI/PyTorch | **15 check groups passed**, no JavaScript page errors |
 | Actual `lm-eval` evaluator integration | In-memory dataset, real `evaluator.evaluate`, expected accuracy 0.5 |
 | Python distributions | `neural_weight_lab-0.2.0-py3-none-any.whl` and `neural_weight_lab-0.2.0.tar.gz` built |
 | Public pretrained checkpoint | SmolLM2-135M-Instruct: generation, sparse direction, edited/original evaluation, patching, SAE succeeded |
 
-The 128 Python tests comprise 24 tensor-engine, 20 original runtime, 10 original HTTP/integration, 22 evaluation/harness, 18 interpretability, 15 new runtime, 7 certificate, 4 job, 7 research API, and 1 CLI tests. The two optional harness tests skip when `lm-eval` is not installed. The default test suite uses actual files and executable local models without model or dataset downloads.
+The 129 Python tests comprise 24 tensor-engine, 20 original runtime, 10 original HTTP/integration, 22 evaluation/harness, 18 interpretability, 15 new runtime, 7 certificate, 4 job, 8 research API, and 1 CLI tests. The two optional harness tests skip when `lm-eval` is not installed. The default test suite uses actual files and executable local models without model or dataset downloads.
 
 The separate [pretrained-model validation](real-model-validation.md) used a fixed official checkpoint revision with 134,515,008 parameters. It records the exact outputs, negative findings, source hash, CPU timings, and reproduction code. It is a bounded integration run, not a statistically meaningful task benchmark. In that run, higher target log-probability did not improve the supplied generation metrics, and the small SAE generalized poorly.
 
@@ -60,6 +60,7 @@ One dependency deprecation warning from AnyIO's pytest plugin was emitted by the
 - All new protocols are exercised through actual HTTP requests. Successful jobs persist their inputs, results and exact weight snapshots.
 - UI workflows cover dataset validation, measured comparison, patching, profiles, SAE training and intervention, directional analysis, certificate scope, and guarded proposal application.
 - A concurrent metadata-loading conflict discovered by the UI test was corrected by requesting the shared-lock endpoints sequentially.
+- Job list and busy state share one snapshot, so a just-completed worker cannot make the client stop polling a displayed running job. Repeated apply/refresh clicks share the normal UI action guard.
 
 ## Validation boundaries
 

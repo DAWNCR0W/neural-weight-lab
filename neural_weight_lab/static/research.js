@@ -1,5 +1,5 @@
 /* Research protocols use real asynchronous jobs; the original editor stays usable. */
-window.NWLResearch = function ({api, state, esc, number, toast, render, refreshAfterEdit}) {
+window.NWLResearch = function ({api, state, esc, number, toast, render, refreshAfterEdit, runAction}) {
   const encode = value => JSON.stringify(value, null, 2);
   const sample = (prompt, target, group = 'sample') => ({prompt, target, group});
   const labels = {benchmark:'독립 평가',guarded_optimize:'검증한 편집',activation_patch:'활성화 패칭',profile:'대조 프로파일',sae_train:'희소 특징 · SAE',directional:'방향별 민감도',certificate:'선형 회로 경계'};
@@ -141,11 +141,11 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
     try{
       const action=button.dataset.action;
       if(action==='research-kind'){s.kind=button.dataset.kind;render();}
-      if(action==='research-load'){await load();render();}
+      if(action==='research-load')await runAction('모듈·자원 정보 읽는 중…',async()=>{await load();render();});
       if(action==='research-validate'){s.validation=await api('/datasets/validate',{dataset:s.fields.dataset});render();toast('데이터 분할과 중복 검사를 통과했습니다.');}
       if(action==='research-cancel'){await api('/jobs/'+button.dataset.id+'/cancel',{});await poll();}
       if(action==='research-result'){const j=await api('/jobs/'+button.dataset.id);s.kind=j.kind==='sae_evaluate'?'sae_train':j.kind;s.results[s.kind]=j;render();}
-      if(action==='research-apply'){const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast('검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.');}
+      if(action==='research-apply')await runAction('검증한 편집안 적용 중…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast('검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.');});
     }catch(error){toast(error.message,true);}
   }
   function input(event){const el=event.target;if(el.dataset.researchField){s.fields[el.dataset.researchField]=el.value;if(el.dataset.researchField==='dataset')s.validation=null;}}

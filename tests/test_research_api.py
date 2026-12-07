@@ -124,6 +124,49 @@ def test_cancel_endpoint_remains_responsive_and_model_mutations_are_rejected(cli
     assert cleaned == [True]
 
 
+def test_jobs_poll_keeps_running_snapshot_busy_when_worker_finishes(client, monkeypatch):
+    lab = client.app.state.lab
+    started, release = threading.Event(), threading.Event()
+
+    def runner(check):
+        with lab.lock:
+            started.set()
+            assert release.wait(5)
+            check()
+            return {"finished": True}
+
+    job = lab.jobs.submit("snapshot-race", lab.session_id, 0, runner)
+    original_list = lab.jobs.list
+
+    def snapshot_then_complete():
+        snapshot = original_list()
+        assert snapshot[0]["status"] == "running"
+        # Complete the real worker after the response's job snapshot is taken,
+        # but before the endpoint decides whether the client should poll again.
+        release.set()
+        deadline = time.monotonic() + 3
+        while lab.jobs.get(job["id"])["status"] == "running" and time.monotonic() < deadline:
+            time.sleep(0.001)
+        assert lab.jobs.get(job["id"])["status"] == "succeeded"
+        return snapshot
+
+    try:
+        assert started.wait(2)
+        monkeypatch.setattr(lab.jobs, "list", snapshot_then_complete)
+        response = client.get("/api/jobs")
+        assert response.status_code == 200
+        poll = response.json()
+        assert poll["jobs"][0]["status"] == "running"
+        assert poll["busy"] is True, "A running snapshot must request another poll so completion is displayed."
+        monkeypatch.setattr(lab.jobs, "list", original_list)
+        next_poll = client.get("/api/jobs").json()
+        assert next_poll["jobs"][0]["status"] == "succeeded"
+        assert next_poll["busy"] is False
+        assert client.get(f"/api/jobs/{job['id']}").json()["result"] == {"finished": True}
+    finally:
+        release.set()
+
+
 def test_sae_job_saves_and_reloads_bound_artifact(client):
     payload = {"module": "mlp", "train_examples": [example(), example("good", " morning")],
                "holdout_examples": [example("the sky is", " blue"), example("안녕", " 세계")],

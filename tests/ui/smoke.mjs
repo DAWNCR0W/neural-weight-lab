@@ -307,6 +307,10 @@ try {
   assert.ok(guarded.holdout_report.worst_example_change >= -1);
   assert.equal((await api('/state')).model.revision, 4);
   click('[data-action=research-apply]');
+  // Even programmatic clicks behind the busy overlay must not submit a second
+  // mutation or a competing metadata request before this action completes.
+  click('[data-action=research-apply]');
+  click('[data-action=research-load]');
   // Wait for the user's visible completion before reading model state. Polling
   // /state concurrently can legitimately race the non-blocking mutation lock.
   await waitUntil(() => $('[data-action=research-apply]')?.textContent === '적용됨', 'applied proposal control');
