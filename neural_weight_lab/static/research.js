@@ -159,7 +159,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       if(action==='research-validate'){s.validation=await api('/datasets/validate',{dataset:s.fields.dataset});render();toast('데이터 분할과 중복 검사를 통과했습니다.');}
       if(action==='research-cancel'){await api('/jobs/'+button.dataset.id+'/cancel',{});await poll();}
       if(action==='research-result'){const j=await api('/jobs/'+button.dataset.id);s.kind=j.kind==='sae_evaluate'?'sae_train':j.kind;s.results[s.kind]=j;render();}
-      if(action==='research-apply')await runAction('검증한 편집안 적용 중…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');const outcome=await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast(outcome.journal_warning?'편집은 적용됐지만 실험 기록 저장을 확인하지 못했습니다. 패치를 내보내 보관하세요.':'검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.',Boolean(outcome.journal_warning));});
+      if(action==='research-apply')await runAction('검증한 편집안 적용 중…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');const outcome=await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;state.server.model=outcome.model;toast(outcome.journal_warning?'편집은 적용됐지만 실험 기록 저장을 확인하지 못했습니다. 패치를 내보내 보관하세요.':'검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.',Boolean(outcome.journal_warning));try{await refreshAfterEdit();}catch(error){render();throw new Error('편집은 적용됐지만 화면을 갱신하지 못했습니다. 다시 연결하세요. '+error.message);}});
     }catch(error){toast(error.message,true);}
   }
   function input(event){const el=event.target;if(el.dataset.researchField){s.fields[el.dataset.researchField]=el.value;if(el.dataset.researchField==='dataset')s.validation=null;}}
