@@ -1,0 +1,8 @@
+include CHANGELOG.md
+recursive-include docs *.md
+recursive-include examples *.py *.jsonl
+recursive-include scripts *.py
+include tests/ui/README.md
+include tests/ui/package.json
+include tests/ui/package-lock.json
+include tests/ui/smoke.mjs

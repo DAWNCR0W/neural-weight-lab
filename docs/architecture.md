@@ -1,4 +1,4 @@
-# Analysis design and reproducibility
+# Analysis design and reproducibility · v0.2
 
 ## Data flow
 
@@ -14,9 +14,23 @@ flowchart TD
     B --> H["Export a separate checkpoint"]
 ```
 
-Each API process has one active checkpoint. An RLock serializes reads, edits, and experiments so another request cannot change weights during an experiment. When the revision changes, the runtime copies tensors with their overlays into the execution model.
+Each API process has one active checkpoint. The workspace's source files and sparse overlay define the current weights; the runtime synchronizes its execution model when the revision changes. Temporary experimental changes do not enter the overlay or Undo history.
 
 The execution model uses float32 by default, or float64 throughout if the source checkpoint contains an F64 tensor. Storage dtype and execution dtype are treated separately. F16/BF16 weights also use float32 in reference execution, so results are not necessarily bitwise identical to low-precision kernels in other inference engines. Experiment records include the compute dtype and device in `runtime_provenance`.
+
+## Execution and job state
+
+| Route | Execution model |
+|---|---|
+| Existing `/api/predict`, `/api/evaluate`, `/api/sensitivity`, `/api/optimize`, and related routes | Synchronous APIs that measure within the request and return results plus an experiment ID |
+| `/api/jobs` | Submit dataset evaluation, directional experiments, guarded editing, activation patching, contrastive profiles, SAEs, and linear-circuit bounds to a sequential worker |
+| `/api/jobs/{id}` and `/cancel` | Read status and request cancellation without waiting for the model-operation lock |
+
+`Lab.lock` serializes execution-model synchronization, temporary interventions, restoration, and recording. New jobs check the model session and revision both on submission and immediately before execution. Requests are not executed if another checkpoint or revision has made them stale. While jobs are queued or running, edits, model changes, and existing synchronous analyses are rejected with `409`. Model-state reads also respond rather than wait on lock contention, preventing edits or reads from silently accumulating behind long experiments.
+
+The default queue allows at most 8 active jobs and retains at most 64 job states per session, with one worker. Cancellation is **cooperative**, checked between examples, generated tokens, experiment stages, and SAE steps. Running GPU kernels and threads are not forcibly killed. A job becomes `cancelled` only after temporary weights and hooks are cleaned up. Cancellation arriving after a complete result has been saved does not reclassify a successful experiment as cancelled.
+
+Job states live in server memory and do not resume after a restart. Completed experiment journals, weight snapshots, and SAE artifacts remain on disk. Direct Python API callers must serialize concurrent operations on the same runtime.
 
 ## 1. Files and editing
 
@@ -34,7 +48,7 @@ Export copies the source into a temporary file/directory, overwrites only the by
 
 A single `.safetensors` destination receives weights only. Directory exports preserve the shard structure and metadata on the explicit support list. Additional user files or tokenizer assets outside that list are not automatically copied, even if the model needs them. Remote model code and pickle checkpoint execution are unsupported.
 
-## 2. Evaluation objective
+## 2. Scores and independent evaluation
 
 For prompt `x` and target token sequence `y=(y₁,…,yₘ)`:
 
@@ -44,9 +58,15 @@ S(\theta;x,y)=\frac1m\sum_{t=1}^{m}\log p_\theta(y_t\mid x,y_{<t}).
 
 This uses teacher forcing: each token receives the target prefix. Multiple examples are aggregated by averaging their per-example mean scores. Longer examples do not receive greater weight. Group aggregates summarize the same scores.
 
-This score differs from generation accuracy, pass@1, or an ability score. Later work may integrate code execution or exact-answer benchmarks, but v0.1 does not claim to implement them.
+The separate v0.2 evaluation module also measures `exact_match`, `normalized_exact_match`, and whitespace-token multiset `token_f1` on actual greedy-generated answers. These three metrics range from 0–1 and use different units from log probability. Generated answers are not truncated to the reference answer's length; generation length, stop strings, and normalization rules are fixed in the result.
 
-## 3. Sensitivity and measurement
+Each JSON/JSONL example explicitly declares `edit`, `validation`, or `holdout`. Duplicate normalized prompts are rejected even across different splits or answers; alternative correct answers belong in `answers`. This only checks duplicates in the supplied data and cannot identify paraphrases or hidden pretraining examples. Known overlap with the demo training corpus is reported separately.
+
+Compare the source checkpoint with **all current cumulative edits** on the same examples. During source measurement, only edited execution-model coordinates are temporarily restored, then returned to the current state in `finally`. Reports include per-example/per-group changes, worst changes, improved/degraded sample counts, and paired bootstrap intervals. They also explain small samples, degenerate intervals, and single-example groups. Cluster dependence among samples derived from the same document or conversation and multiple comparisons are not automatically resolved.
+
+The optional `lm-evaluation-harness` adapter implements the actual `LM` interface for loglikelihood, rolling loglikelihood, and greedy generation. Harness log probabilities are **sums**; ordinary application scores are **means**. Tokenization boundaries, lengths, and generation options are explicitly validated, and the adapter is bound to the model revision. It does not provide a generated-code sandbox or complete execution of external benchmarks. See [evaluation design](evaluation.md) for formats, statistics, and compatibility.
+
+## 3. Derivatives and directional measurements
 
 Compute the autograd gradient `g=∂S/∂w` for selected parameter `w`. Round the requested `δ` to the checkpoint dtype to obtain `δ_eff=cast(w+δ)-w`.
 
@@ -59,12 +79,29 @@ Store both values and the absolute error. A `finally` block restores the exact o
 
 The derivative of an output with respect to a weight is local to that input, target, and model state. It is not a ground-truth semantic interpretation. A zero effect is also a result for that particular example.
 
-## 4. Candidates, ablation, and activations
+The new `directional_sensitivity` measures the baseline, positive/negative probes, and test step with forward passes along a user-specified direction of at most 4,096 coordinates. It does not allocate a full selected-tensor gradient or full restoration copy. Dtype rounding may make actual steps asymmetric, so first- and second-order finite differences use effective steps. If rounding changes the direction or the probes fail to bracket the baseline, the prediction stays `null` and the measurement and reason are returned. Numerical curvature is not described as an exact Hessian.
+
+Resource estimates account for model parameters and known analysis buffers, with `NWL_MEMORY_BUDGET_MB` and available CUDA-memory checks. They do not guarantee peak RAM/VRAM including activations, attention, loading intermediates, and allocator fragmentation. If model loading or revision synchronization fails, the partial execution model is discarded and rebuilt on the next request. See [editing design](editing.md) for equations, limits, and error recovery.
+
+## 4. Candidates and internal activation interventions
 
 - Candidate search: rank coordinates in the selected tensor by `|∂mean(S)/∂w|`. Return the sign as well: a large absolute gradient does not imply that increasing the weight is beneficial.
 - Ablation: zero a specified 2D window and reevaluate the same examples. This measures the removal effect under those conditions; it does not prove a unique functional location or a sufficient condition.
 - Activations: report the shape, mean, standard deviation, minimum, and maximum observed by actual forward hooks. Statistics are computed after conversion to float32 over the first at most 65,536 elements, with the sample scope stated. This sample limit does not bound the memory needed to produce the full activation tensor. No automatic semantic labels are assigned.
 - SVD: show numerical singular directions and approximation errors of a weight matrix. This does not establish that the directions correspond to human concepts.
+
+v0.2 adds the following input-dependent protocols.
+
+| Protocol | Observation/intervention scope |
+|---|---|
+| Activation patching | Transfer activations obtained from the clean prompt alone into specified positions/features of the corrupted prompt; compare clean/corrupt/patched scores |
+| Contrastive profile | Select feature candidates by association with discovery labels, then separately report holdout association and actual per-feature zero-ablation effects |
+| ReLU SAE | Train a small dictionary on train activations, then measure reconstruction, sparsity, and actual model-replacement effects on a separate holdout |
+| SAE feature intervention | Add only a selected decoder-component change to the original activation, preserving the reconstruction residual, and measure the output-score change |
+
+Patching defaults to each prompt's last token and returns the actual mapping. Reference-answer token positions are not transferred. Normalized recovery is computed only when the clean score is meaningfully higher; negative or zero denominators are not presented as recovery rates. Holdout data do not select contrastive candidates, and changing holdout labels does not change discovery candidates.
+
+The SAE is a small linear ReLU implementation restricted to activations collected at the final prompt token. Feature indices are not assigned verified semantic names. Low reconstruction error does not establish semantic separation or preserved model behavior; behavior changes are measured separately. All intervention hooks are removed after success, error, or cancellation. See [interpretability experiments](interpretability.md) for supported shapes, the training contract, and external SAE compatibility.
 
 ## 5. Constrained edit proposals
 
@@ -76,19 +113,33 @@ d = g - V^\top Vg,\qquad\Delta\theta=\eta\frac{d}{\|d\|_2}.
 
 Under ideal real arithmetic, `A d≈0`. Actual execution introduces dtype rounding, nonlinearity, and numerical error. Temporarily apply the proposal and measure target/preservation score changes, including the maximum absolute change across preservation examples. Return a failure reason if no feasible direction exists.
 
-A proposal may fail to improve the target score or may damage the preservation set. The system reports the measurements directly and does not automatically declare success. `apply` is allowed only in the session/revision used for measurement. Users must supply an independent evaluation set.
+The original `optimize` returns this small projected proposal and its measurements. It does not automatically approve a proposal as satisfying improvement/preservation conditions.
+
+The new `optimize_guarded` selects coordinates and directions using **target/preserve data only**, then backtracks within an L2 trust radius based on changes rounded to the actual dtype. It measures target gain and the maximum permitted drops for every preservation example/group. Only after selecting a candidate does it evaluate a separate holdout once; failure rejects the proposal without searching additional steps. Rejected proposals have empty `changes`, and the web apply route also rejects them.
+
+A passing proposal only satisfies log-probability conditions on finite examples. Actual task accuracy requires a separate evaluation. Repeatedly inspecting the same holdout while adjusting settings removes its independence. `apply` requires the same model session, revision, and original values used for measurement, and records one Undo unit.
 
 This is not a reproduction of a specific paper such as AlphaEdit or CrispEdit. It implements the stated small constrained optimization problem and makes no claim to those papers' performance.
 
 When multiple stored tensor names share one executable parameter, editing just one stored copy can differ from intervening on the shared execution parameter. The runtime rejects gradient-based interventions on parameters with these duplicate stored aliases. Resolve duplicate storage while preserving the model's sharing relationships first.
 
-## 6. Experiment records and state identity
+## 6. Restricted linear-circuit proofs
+
+`certify_frozen_head` applies only to the built-in demo's final untied `head`. It fixes the observed activation vector and bias at the current prompt's last position, then checks whether strict top-1 remains unchanged as selected weight coordinates vary independently within real intervals `±epsilon`.
+
+The worst pairwise margin against every competing output is computed using exact binary rational arithmetic (`Fraction`). The result is `certified` only if every lower bound is strictly positive; a zero or negative bound yields `unknown`. Display-only floating-point approximations do not determine the verdict. Shared storage, existing hooks, and failure to meet terminal-output conditions are rejected.
+
+This proves an **exact-real affine statement for one fixed activation**. It does not certify floating-point accumulation errors, upstream changes, other prompts, multi-token generation, general Transformers, or preservation of all abilities. Forward measurements and sample conditions from guarded editing are distinct from this mathematical proof. See the [linear-circuit bound in editing design](editing.md#a-bounded-proof-a-frozen-activation-linear-circuit-bound) for the exact statement, equations, and test scope.
+
+## 7. Experiment records and state identity
 
 Each experiment records inputs, score definition, results, UTC timestamp, application version, model session, revision, source fingerprint, and weight snapshot SHA-256. A snapshot contains the source fingerprint, revision, and full sparse patch. Identical serialized contents reuse the same snapshot. Undo can restore earlier weight values while producing a separate snapshot if the revision has changed.
 
 Retrieve a patch at `/api/snapshots/{id}` using `weight_snapshot_sha256` from the experiment JSON. Opening the same source checkpoint and applying that patch reconstructs the experiment's weights. Reproducing execution also requires matching model configuration and tokenizer, so `runtime_provenance` records SHA-256 values for tracked configuration/tokenizer files, compute dtype, and device. External changes to those files require reopening the session. Package versions, hardware, and floating-point kernels can also affect results; bitwise CPU/GPU agreement is not guaranteed.
 
 The first snapshot computes checkpoint hashes, incurring read costs proportional to model size. On POSIX, they are cached while file stat identity remains unchanged. Because Windows `st_ctime` may denote creation time, patch creation/verification rechecks content SHA-256 when a cache exists. Windows checkpoint export prepares/verifies the source fingerprint before copying and verifies it again immediately before publication. Routine reads use inexpensive stat checks on all platforms, so they do not guarantee detection of external changes with restored mtime on every screen refresh. Do not modify source files concurrently in another program. Detected changes prevent further experiments in the existing session.
+
+Evaluation reports also include the dataset fingerprint, split, generation/scoring/bootstrap settings, and library versions. SAE artifacts are stored as `sae/<id>/nwl_sae.json` and `sae.safetensors`. Loading verifies model/overlay/metadata fingerprints, revision, layer, shape, normalization, training settings, data fingerprints, and the weight checksum. Artifacts are not automatically reused across revisions, and overlapping training samples are not labeled independent evaluation. See the [artifact contract](interpretability.md#5-artifact-contract-and-external-dictionaries).
 
 ## Primary references
 

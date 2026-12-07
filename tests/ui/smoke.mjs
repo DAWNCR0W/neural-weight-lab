@@ -37,12 +37,15 @@ server.stderr.on('data', bytes => { logs = (logs + bytes).slice(-12000); });
 server.on('error', error => { spawnError = error; logs += `\n${error.message}`; });
 let window;
 const checks = [];
+const uiHttpErrors = [];
+const uiRequests = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitUntil(predicate, label, timeout = 90000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (spawnError) throw new Error(`Could not start ${python}: ${spawnError.message}`);
+    if (uiHttpErrors.length) throw new Error('UI HTTP failure: ' + uiHttpErrors.join('\n'));
     if (await predicate()) return;
     if (server.exitCode !== null) throw new Error(`Server exited (${server.exitCode}):\n${logs}`);
     await delay(25);
@@ -108,7 +111,13 @@ try {
   const pageErrors = [];
   window.addEventListener('error', event => pageErrors.push(event.message));
   // Only adapt relative URLs to Node fetch. Every response comes from the real server.
-  window.fetch = (url, options = {}) => fetch(new URL(url, origin), options);
+  window.fetch = async (url, options = {}) => {
+    const endpoint = new URL(url, origin);
+    uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname });
+    const response = await fetch(endpoint, options);
+    if (!response.ok) uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);
+    return response;
+  };
   const downloads = [];
   window.URL.createObjectURL = blob => { downloads.push({ blob }); return `${origin}/test-download/${downloads.length}`; };
   window.URL.revokeObjectURL = () => {};
@@ -118,6 +127,7 @@ try {
   const html = (await fs.readFile(path.join(staticRoot, 'index.html'), 'utf8'))
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
   window.document.write(html);
+  window.eval(await fs.readFile(path.join(staticRoot, 'research.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.matrix'), 'actual tensor rendering');
   assert.ok($('.model-summary'));
@@ -222,6 +232,104 @@ try {
   assert.deepEqual(downloadedSnapshot, await api('/snapshots/' + snapshotId));
   assert.deepEqual(downloadedSnapshot.base, originalPatch.base);
   checks.push('persisted history, patch download, exact experiment snapshot download');
+
+  async function researchRun(kind, beforeCount = 0, form = 'run') {
+    let completedId;
+    await submit('[data-research-form=' + form + ']');
+    await waitUntil(async () => {
+      const jobs = (await api('/jobs')).jobs.filter(job => job.kind === kind);
+      if (jobs.length <= beforeCount) return false;
+      const latestJob = jobs[0];
+      if (latestJob.status === 'failed') throw new Error(latestJob.error);
+      if (latestJob.status !== 'succeeded') return false;
+      completedId = latestJob.id;
+      return true;
+    }, `${kind} asynchronous measurement`);
+    const full = await api('/jobs/' + completedId);
+    assert.ok(full.result.experiment_id);
+    await waitUntil(() => $('#research-result .json-details')?.textContent.includes(full.result.experiment_id),
+      `${kind} exact experiment rendered evidence`);
+    return full.result;
+  }
+  click('[data-tab=research]'); await idle();
+  assert.ok($('.research-layout'));
+  click('[data-action=research-validate]');
+  await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Validation complete'), 'split validation');
+  const benchmark = await researchRun('benchmark');
+  assert.equal(benchmark.split, 'holdout');
+  assert.equal(benchmark.baseline.examples.length, 2);
+  assert.ok(Number.isFinite(benchmark.current.aggregate.exact_match));
+  assert.ok(benchmark.known_demo_training_overlap.length > 0);
+  assert.ok($('#research-result').textContent.includes('overlap with training prompts'));
+  checks.push('queued paired holdout metrics, split validation, visible training contamination');
+
+  click('[data-action=research-kind][data-kind=activation_patch]');
+  input('[data-research-field=module]', 'head');
+  input('[data-research-field=target]', ' ');
+  const patched = await researchRun('activation_patch');
+  assert.ok(Math.abs(patched.patched_score - patched.clean_score) < 1e-6);
+  assert.equal((await api('/state')).model.revision, 4);
+  checks.push('prompt-only activation patching job and exact output-head recovery');
+
+  click('[data-action=research-kind][data-kind=directional]');
+  const directional = await researchRun('directional');
+  assert.equal(directional.uses_backpropagation, false);
+  assert.ok(Number.isFinite(directional.actual_change));
+  click('[data-action=research-kind][data-kind=profile]');
+  const profile = await researchRun('profile');
+  assert.equal(profile.candidates.length, 6);
+  assert.ok(profile.candidates.every(candidate => candidate.semantic_status === 'unverified_hypothesis'));
+  checks.push('sparse directional probes and discovery/holdout causal feature profiles');
+
+  click('[data-action=research-kind][data-kind=sae_train]');
+  input('[data-research-field=module]', 'mlp');
+  input('[data-research-field=saeSteps]', 4);
+  input('[data-research-field=saeFeatures]', 8);
+  const sae = await researchRun('sae_train');
+  assert.equal(sae.manifest.architecture, 'linear_relu');
+  assert.match(sae.artifact_id, /^[a-f0-9]{32}$/);
+  await waitUntil(() => $('[data-research-form=sae_evaluate]'), 'saved SAE intervention form');
+  input('[data-research-field=featureScale]', 1);
+  const saeEvaluation = await researchRun('sae_evaluate', 0, 'sae_evaluate');
+  assert.equal(saeEvaluation.behavior.mean_feature_score_change, 0);
+  assert.ok($('#research-result').textContent.includes('mean_feature_score_change'));
+  checks.push('real SAE fitting, persisted artifact, residual-preserving feature intervention');
+
+  click('[data-action=research-kind][data-kind=certificate]');
+  input('[data-research-field=epsilon]', 0);
+  const certificate = await researchRun('certificate');
+  assert.equal(certificate.scope, 'exact_real_affine_top1_with_frozen_activation');
+  assert.equal(certificate.status, 'certified');
+  assert.ok($('#research-result').textContent.includes('Fixed'));
+  checks.push('exact rational frozen-head certificate with visible conditional scope');
+
+  click('[data-action=tensor][data-name="head.weight"]'); await idle();
+  click('[data-tab=research]'); await idle();
+  click('[data-action=research-kind][data-kind=guarded_optimize]');
+  input('[data-research-field=targets]', JSON.stringify([{prompt:'hello',target:' blue',group:'target'}]));
+  input('[data-research-field=maxParameters]', 64);
+  input('[data-research-field=preserveDrop]', 1);
+  input('[data-research-field=holdoutDrop]', 1);
+  const guarded = await researchRun('guarded_optimize');
+  assert.equal(guarded.accepted, true);
+  assert.ok(guarded.target_report.change > 0);
+  assert.ok(guarded.holdout_report.worst_example_change >= -1);
+  assert.equal((await api('/state')).model.revision, 4);
+  const beforeApplyRequests = uiRequests.length;
+  click('[data-action=research-apply]');
+  // Even programmatic clicks behind the busy overlay must not submit a second
+  // mutation or a competing metadata request before this action completes.
+  click('[data-action=research-apply]');
+  click('[data-action=research-load]');
+  // Wait for the user's visible completion before reading model state. Polling
+  // /state concurrently can legitimately race the non-blocking mutation lock.
+  await waitUntil(() => $('[data-action=research-apply]')?.textContent === 'Applied', 'applied proposal control');
+  assert.equal((await api('/state')).model.revision, 5);
+  assert.equal($('[data-action=research-apply]').disabled, true);
+  const applyRequests = uiRequests.slice(beforeApplyRequests);
+  assert.equal(applyRequests.filter(request => request.path === '/api/proposals/apply' && request.method === 'POST').length, 1);
+  assert.equal(applyRequests.filter(request => ['/api/modules', '/api/resources', '/api/sae'].includes(request.path)).length, 0);
+  checks.push('measured guarded proposal, one-time holdout gate, atomic UI application');
 
   assert.deepEqual(await sourceHashes(modelsRoot), originals, 'Original checkpoint bytes changed');
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));

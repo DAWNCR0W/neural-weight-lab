@@ -1,0 +1,6 @@
+{"id":"edit-001","prompt":"The animal in this sentence is a cat. Animal:","target":" cat","group":"extraction","split":"edit"}
+{"id":"edit-002","prompt":"The label in this sentence is red. Label:","target":" red","group":"extraction","split":"edit"}
+{"id":"validation-001","prompt":"The animal in this sentence is a dog. Animal:","target":" dog","group":"extraction","split":"validation"}
+{"id":"validation-002","prompt":"The label in this sentence is blue. Label:","target":" blue","group":"extraction","split":"validation"}
+{"id":"holdout-001","prompt":"The animal in this sentence is a horse. Animal:","target":" horse","group":"extraction","split":"holdout"}
+{"id":"holdout-002","prompt":"The label in this sentence is green. Label:","target":" green","group":"extraction","split":"holdout"}

@@ -1,0 +1,73 @@
+"""Verify built distributions against this checkout and prepare release assets.
+
+Run with Python 3.11+ after python -m build. No project imports or downloads.
+"""
+from __future__ import annotations
+
+import ast
+from email.parser import BytesParser
+import hashlib
+from pathlib import Path
+import re
+import tarfile
+import tomllib
+import zipfile
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    version = project["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Release automation requires a stable numeric version.")
+    module = ast.parse((root / "neural_weight_lab/__init__.py").read_text(encoding="utf-8"))
+    declared = [ast.literal_eval(node.value) for node in module.body
+                if isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)]
+    if declared != [version]:
+        raise ValueError("Package and runtime versions disagree.")
+    notes = root / "docs" / "releases" / f"v{version}.md"
+    if not notes.is_file() or len(notes.read_text(encoding="utf-8").strip()) < 100:
+        raise ValueError("Concrete versioned release notes are required.")
+    dist = root / "dist"
+    wheel = dist / f"neural_weight_lab-{version}-py3-none-any.whl"
+    source = dist / f"neural_weight_lab-{version}.tar.gz"
+    binaries = set(dist.glob("*.whl")) | set(dist.glob("*.tar.gz"))
+    if binaries != {wheel, source} or not all(path.is_file() for path in binaries):
+        raise ValueError("Expected exactly one matching wheel and source distribution.")
+    with zipfile.ZipFile(wheel) as archive:
+        metadata = BytesParser().parsebytes(archive.read(f"neural_weight_lab-{version}.dist-info/METADATA"))
+        if metadata["Version"] != version or metadata["Name"] != project["name"]:
+            raise ValueError("Wheel metadata does not match the project.")
+        actual = {name for name in archive.namelist() if name.startswith("neural_weight_lab/")}
+        expected = {path.relative_to(root).as_posix() for path in (root / "neural_weight_lab").rglob("*")
+                    if path.is_file() and path.suffix in {".py", ".html", ".css", ".js", ".svg"}}
+        if actual != expected:
+            raise ValueError("Wheel package files do not match this checkout.")
+        for name in actual:
+            if archive.read(name) != (root / name).read_bytes():
+                raise ValueError(f"Wheel file differs from this checkout: {name}")
+    prefix = f"neural_weight_lab-{version}/"
+    required = {prefix + "docs/releases/v" + version + ".md",
+                prefix + "docs/real-model-validation.md",
+                prefix + "examples/holdout-demo.jsonl",
+                prefix + "tests/ui/smoke.mjs",
+                prefix + "scripts/prepare_release.py"}
+    with tarfile.open(source) as archive:
+        members = {member.name: member for member in archive.getmembers()}
+        if not required.issubset(members):
+            raise ValueError("Source distribution lacks reproduction files.")
+        for name in required:
+            member = members[name]
+            if not member.isfile() or archive.extractfile(member).read() != (root / name[len(prefix):]).read_bytes():
+                raise ValueError(f"Source reproduction file differs: {name}")
+        if any(name.endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in members):
+            raise ValueError("Model weights must not be bundled.")
+    checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (wheel, source)]
+    (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
+    (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8")
+    print(f"Verified wheel/source for v{version}; wrote SHA256SUMS.txt.")
+
+
+if __name__ == "__main__":
+    main()

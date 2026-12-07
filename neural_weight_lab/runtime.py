@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -22,6 +23,20 @@ MAX_EXAMPLES = 64
 MAX_TOKENS = 512
 MAX_SVD_ELEMENTS = 262_144
 MAX_ANALYSIS_PARAMETERS = 4_194_304
+MAX_DIRECTION_COORDINATES = 4096
+
+
+class _NonFiniteScoreError(ValueError):
+    """Unusable score evidence must never pass a measured acceptance gate."""
+
+
+def _finite_mean(values):
+    values = [float(value) for value in values]
+    if not values or not all(math.isfinite(value) for value in values):
+        raise _NonFiniteScoreError("Score aggregation requires nonempty finite values")
+    # A finite mean must not overflow merely because its unscaled sum does.
+    scale = max(abs(value) for value in values)
+    return math.fsum(value / scale for value in values) / len(values) * scale if scale else 0.0
 
 
 def _torch():
@@ -237,10 +252,27 @@ class ResearchRuntime:
             if summary["parameters"] > limit:
                 result.update(available=False, reason=f"Runtime limit is {limit:,} parameters. Increase NWL_MAX_RUNTIME_PARAMETERS only when sufficient memory is available.")
             else:
-                result["capabilities"] = ["predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize"]
+                result["capabilities"] = ["predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize", "directional_sensitivity", "optimize_guarded", "resource_estimate"]
         return result
 
     def _ensure_model(self):
+        """Load/synchronize atomically with respect to the runtime's usability.
+
+        An incomplete copy or failed device transfer must not leave a partly
+        initialized model that a later request mistakes for a valid revision.
+        The workspace itself is never mutated here.
+        """
+        torch = _torch()
+        try:
+            return self._ensure_model_impl()
+        except Exception as exc:
+            self.model, self.tokenizer, self._params = None, None, {}
+            self._loaded_revision, self._backend = None, None
+            if isinstance(exc, (MemoryError, torch.OutOfMemoryError)):
+                raise ValueError("Model loading ran out of memory; the executable runtime was discarded and workspace edits were retained. Use a smaller model or a larger memory budget.") from exc
+            raise
+
+    def _ensure_model_impl(self):
         self._check_provenance()
         torch = _torch()
         if self.model is None:
@@ -248,10 +280,8 @@ class ResearchRuntime:
             if not info["available"]:
                 raise ValueError(info.get("reason", "Runtime unavailable"))
             self._backend = info["backend"]
-            requested = os.getenv("NWL_DEVICE", "auto")
-            device = "cuda" if requested == "auto" and torch.cuda.is_available() else "cpu" if requested == "auto" else requested
-            if device not in {"cpu", "cuda", "mps"} and not device.startswith("cuda:"):
-                raise ValueError("NWL_DEVICE must be auto, cpu, cuda, cuda:N, or mps")
+            device = self._requested_device()
+            self._preflight_resources()
             execution_dtype = getattr(torch, self._execution_dtype_name)
             if self._backend == "torch-demo":
                 self._config = json.loads((self.directory / "nwl_model.json").read_text(encoding="utf-8"))
@@ -302,6 +332,106 @@ class ResearchRuntime:
                     aliases[ptr] = name
             self._loaded_revision = self.revision
         return self.model
+
+    @staticmethod
+    def _requested_device():
+        requested = os.getenv("NWL_DEVICE", "auto")
+        if requested not in {"auto", "cpu", "cuda", "mps"}:
+            parts = requested.split(":")
+            if len(parts) != 2 or parts[0] != "cuda" or not parts[1].isdigit():
+                raise ValueError("NWL_DEVICE must be auto, cpu, cuda, cuda:N, or mps")
+        if requested == "auto":
+            return "cuda" if importlib.util.find_spec("torch") and _torch().cuda.is_available() else "cpu"
+        return requested
+
+    def resource_estimate(self, tensor=None, analysis="inference", selected_parameters=1):
+        """Inspect known storage and buffer costs without loading the model.
+
+        These are partial planning quantities, never a prediction of peak
+        memory. Guarded editing reserves projection capacity for at most 64
+        validation rows; architecture-dependent activations remain unknown.
+        """
+        self._check_provenance()
+        summary = self.workspace.summary()
+        if analysis not in {"inference", "gradient", "directional", "guarded"}:
+            raise ValueError("analysis must be inference, gradient, directional, or guarded")
+        if tensor is not None and tensor not in self._tensor_meta:
+            raise ValueError("Unknown tensor")
+        if analysis != "inference" and tensor is None:
+            raise ValueError("Select a tensor for an analysis memory estimate")
+        if type(selected_parameters) is not int or not 1 <= selected_parameters <= MAX_DIRECTION_COORDINATES:
+            raise ValueError(f"selected_parameters must be between 1 and {MAX_DIRECTION_COORDINATES}")
+        itemsize = 8 if self._execution_dtype_name == "float64" else 4
+        # Integer/bool buffers retain their stored dtype; float parameters use
+        # the runtime's explicitly declared reference precision.
+        float_types = {"F16", "BF16", "F32", "F64", "float16", "bfloat16", "float32", "float64"}
+        sizes = {name: int(meta["count"]) * itemsize if meta["dtype"] in float_types else int(meta["bytes"])
+                 for name, meta in self._tensor_meta.items()}
+        model_bytes = sum(sizes.values())
+        selected_bytes = sizes.get(tensor, 0)
+        selected_count = min(selected_parameters, self._tensor_meta[tensor]["count"]) if tensor else 0
+        if analysis == "directional":
+            buffers = selected_count * (3 * itemsize + 24)
+        elif analysis in {"gradient", "guarded"}:
+            buffers = 2 * selected_bytes + selected_count * 8
+            if analysis == "guarded":
+                # Maximum validation rows, selected SVD factors, and copies.
+                buffers += MAX_EXAMPLES * selected_count * 8 * 3
+        else:
+            buffers = 0
+        budget_text = os.getenv("NWL_MEMORY_BUDGET_MB")
+        budget = None
+        if budget_text is not None:
+            try:
+                budget_mb = float(budget_text)
+            except ValueError as exc:
+                raise ValueError("NWL_MEMORY_BUDGET_MB must be a finite positive number") from exc
+            if not math.isfinite(budget_mb) or budget_mb <= 0 or budget_mb > 1e12:
+                raise ValueError("NWL_MEMORY_BUDGET_MB must be a finite positive number no greater than 1e12")
+            budget = int(budget_mb * 1024 * 1024)
+        device = str(self._device) if self.model is not None else self._requested_device()
+        cuda = None
+        if device.startswith("cuda"):
+            torch = _torch()
+            if torch.cuda.is_available():
+                try:
+                    free, total = torch.cuda.mem_get_info(torch.device(device))
+                    cuda = {"available": True, "free_bytes": int(free), "total_bytes": int(total),
+                            "allocated_bytes": int(torch.cuda.memory_allocated(torch.device(device))),
+                            "reserved_bytes": int(torch.cuda.memory_reserved(torch.device(device)))}
+                except (RuntimeError, AssertionError, ValueError) as exc:
+                    cuda = {"available": False, "reason": str(exc)}
+            else:
+                cuda = {"available": False, "reason": "CUDA is unavailable in this PyTorch installation or device environment."}
+        required = model_bytes + buffers
+        return {"revision": self.revision, "analysis": analysis, "tensor": tensor,
+                "checkpoint_bytes": summary["bytes"], "checkpoint_parameters": summary["parameters"],
+                "compute_dtype": self._execution_dtype_name, "device": device, "model_loaded": self.model is not None,
+                "estimated_parameter_bytes": model_bytes, "largest_tensor_runtime_bytes": max(sizes.values(), default=0),
+                "estimated_analysis_buffer_bytes": buffers, "estimated_known_bytes": required,
+                "selected_parameters": selected_count, "budget_bytes": budget,
+                "within_configured_budget": budget is None or required <= budget, "cuda": cuda,
+                "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+                "excluded": ["forward activations and attention workspaces", "autograd saved tensors", "loading/conversion temporaries", "allocator fragmentation and framework overhead", "architecture buffers absent from the checkpoint"],
+                "limits": {"runtime_parameters": int(os.getenv("NWL_MAX_RUNTIME_PARAMETERS", "100000000")),
+                           "gradient_tensor_elements": MAX_ANALYSIS_PARAMETERS, "direction_coordinates": MAX_DIRECTION_COORDINATES}}
+
+    def _preflight_resources(self, tensor=None, analysis="inference", selected_parameters=1):
+        estimate = self.resource_estimate(tensor, analysis, selected_parameters)
+        if not estimate["within_configured_budget"]:
+            raise ValueError(f"Model/analysis planning buffers total {estimate['estimated_known_bytes']:,} bytes, exceeding NWL_MEMORY_BUDGET_MB. Activations require additional memory.")
+        cuda = estimate["cuda"]
+        if cuda is not None:
+            if not cuda["available"]:
+                raise ValueError(cuda["reason"])
+            # Cached but unallocated blocks can be reused by this process.
+            reusable = max(0, cuda["reserved_bytes"] - cuda["allocated_bytes"])
+            extra = estimate["estimated_analysis_buffer_bytes"]
+            if self.model is None:
+                extra += estimate["estimated_parameter_bytes"]
+            if extra > cuda["free_bytes"] + reusable:
+                raise ValueError("Known model/analysis buffers exceed currently available CUDA memory; use a smaller model or analysis. This check excludes activation memory.")
+        return estimate
 
     def _encode(self, text):
         if self._backend == "torch-demo":
@@ -369,10 +499,10 @@ class ResearchRuntime:
         selected = torch.log_softmax(logits, -1).gather(1, expected[:, None]).squeeze(1)
         score = selected.mean()
         if not torch.isfinite(score):
-            raise ValueError("Model produced a non-finite score; inspect the active edits")
+            raise _NonFiniteScoreError("Model produced a non-finite score; inspect the active edits")
         return score, len(target_ids)
 
-    def _parameter(self, tensor):
+    def _executable_parameter(self, tensor, gradient_limit=True):
         self._ensure_model()
         if tensor not in self._params:
             raise ValueError(f"{tensor} is not an executable model parameter")
@@ -382,8 +512,14 @@ class ResearchRuntime:
             raise ValueError(f"Parameter is tied to multiple separately stored tensors ({', '.join(stored_aliases)}). Export a checkpoint with deduplicated tied tensors before parameter interventions.")
         if not param.is_floating_point():
             raise ValueError("Only floating-point parameters support gradients")
-        if param.numel() > MAX_ANALYSIS_PARAMETERS:
+        if gradient_limit and param.numel() > MAX_ANALYSIS_PARAMETERS:
             raise ValueError(f"Selected tensor exceeds the {MAX_ANALYSIS_PARAMETERS:,}-parameter analysis limit")
+        return param
+
+    def _parameter(self, tensor):
+        if tensor in self._tensor_meta:
+            self._preflight_resources(tensor, "gradient")
+        param = self._executable_parameter(tensor)
         for candidate in self.model.parameters():
             candidate.requires_grad_(candidate is param)
         return param
@@ -422,10 +558,44 @@ class ResearchRuntime:
             with torch.no_grad():
                 parameter.copy_(saved)
 
-    def _gradient(self, examples, parameter):
+    @contextmanager
+    def _temporary_sparse(self, parameter, indices, values):
+        """Restore only selected values; never allocate a full parameter clone."""
+        torch = _torch()
+        if not indices or len(indices) != len(values) or len(indices) > MAX_DIRECTION_COORDINATES:
+            raise ValueError("A sparse intervention needs matching, bounded nonempty indices and values")
+        if len(set(indices)) != len(indices):
+            raise ValueError("Sparse intervention coordinates must be unique")
+        for index in indices:
+            self._indices(parameter, list(index))
+        if any(not math.isfinite(float(v)) for v in values):
+            raise ValueError("Sparse intervention values must be finite")
+        # Advanced indexing reads a compact copy and writes directly into the
+        # original tensor, including non-contiguous executable parameters.
+        key = tuple(torch.tensor([index[axis] for index in indices], dtype=torch.long, device=parameter.device)
+                    for axis in range(parameter.ndim))
+        saved = parameter[key].detach().clone()
+        replacement = torch.tensor(values, dtype=parameter.dtype, device=parameter.device)
+        if parameter.ndim == 0:
+            replacement = replacement.reshape(())
+        try:
+            with torch.no_grad():
+                parameter[key] = replacement
+            yield
+        finally:
+            with torch.no_grad():
+                parameter[key] = saved
+
+    @staticmethod
+    def _cancel(cancel_check):
+        if cancel_check is not None:
+            cancel_check()
+
+    def _gradient(self, examples, parameter, cancel_check=None):
         torch = _torch()
         total = torch.zeros_like(parameter)
         for example in examples:
+            self._cancel(cancel_check)
             score, _ = self._score(example["prompt"], example["target"])
             if not score.requires_grad:
                 # A selected expert/branch can be completely unused for an
@@ -468,7 +638,7 @@ class ResearchRuntime:
         return {"text": prompt + completion, "completion": completion, "token_scores": scores, "backend": self._backend,
                 "revision": self.revision, "decoding": "greedy", "generated_tokens": len(generated)}
 
-    def evaluate(self, examples):
+    def evaluate(self, examples, cancel_check=None):
         self._ensure_model()
         examples = self._validate_examples(examples)
         torch = _torch()
@@ -476,12 +646,15 @@ class ResearchRuntime:
         groups = {}
         with torch.no_grad():
             for example in examples:
+                self._cancel(cancel_check)
                 score, count = self._score(example["prompt"], example["target"])
                 value = float(score)
+                if not math.isfinite(value):
+                    raise _NonFiniteScoreError("Model produced a non-finite score; inspect the active edits")
                 measured.append({**example, "score": value, "target_tokens": count})
                 groups.setdefault(example["group"], []).append(value)
-        return {"score_name": SCORE_NAME, "mean_score": float(np.mean([x["score"] for x in measured])),
-                "groups": {k: {"mean_score": float(np.mean(v)), "examples": len(v)} for k, v in groups.items()},
+        return {"score_name": SCORE_NAME, "mean_score": _finite_mean(x["score"] for x in measured),
+                "groups": {k: {"mean_score": _finite_mean(v), "examples": len(v)} for k, v in groups.items()},
                 "examples": measured, "revision": self.revision, "higher_is_better": True,
                 "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."}
 
@@ -640,8 +813,9 @@ class ResearchRuntime:
         g = self._gradient(targets, parameter).reshape(-1)
         count = min(max_parameters, g.numel())
         chosen = torch.topk(g.abs(), count, sorted=True).indices
-        target_gradient = g[chosen].double()
-        rows = [self._gradient([example], parameter).reshape(-1)[chosen].double() for example in preserve]
+        # MPS has no float64: transfer only the bounded selection for CPU SVD.
+        target_gradient = g[chosen].detach().cpu().double()
+        rows = [self._gradient([example], parameter).reshape(-1)[chosen].detach().cpu().double() for example in preserve]
         a = torch.stack(rows)
         # SVD yields a stable row-space projection, including rank-deficient A.
         _u, s, vh = torch.linalg.svd(a, full_matrices=False)
@@ -679,3 +853,282 @@ class ResearchRuntime:
                 "retained_gradient_fraction": norm / target_norm,
                 "method": "Selected-coordinate gradient ascent projected onto the nullspace of per-example preservation-score gradients.",
                 "interpretation": "Measured proposal, not applied. First-order constraints and these examples provide no global preservation guarantee. Validate on held-out data before applying."}
+
+    @staticmethod
+    def _comparison(before, after):
+        def difference(first, second):
+            delta = second - first
+            if not all(math.isfinite(value) for value in (first, second, delta)):
+                raise _NonFiniteScoreError("Score comparison contains a non-finite value or difference")
+            return delta
+
+        mean_change = difference(before["mean_score"], after["mean_score"])
+        changes = [{"prompt": x["prompt"], "target": x["target"], "group": x["group"],
+                    "before": x["score"], "after": y["score"], "change": difference(x["score"], y["score"])}
+                   for x, y in zip(before["examples"], after["examples"])]
+        groups = {name: {"before": item["mean_score"], "after": after["groups"][name]["mean_score"],
+                         "change": difference(item["mean_score"], after["groups"][name]["mean_score"]),
+                         "examples": item["examples"]}
+                  for name, item in before["groups"].items()}
+        return {"before": before["mean_score"], "after": after["mean_score"],
+                "change": mean_change, "examples": changes, "groups": groups,
+                "worst_example_change": min(item["change"] for item in changes),
+                "worst_group_change": min(item["change"] for item in groups.values()),
+                "max_absolute_example_change": max(abs(item["change"]) for item in changes)}
+
+    def directional_sensitivity(self, examples, tensor, coordinates, step_size=0.01,
+                                probe_size=0.005, cancel_check=None):
+        """Sparse forward-only probes, without a full-tensor gradient or clone.
+
+        A nonuniform three-point stencil accounts for dtype-rounded positive
+        and negative step sizes. Derivatives are withheld when rounding makes
+        the actual perturbations leave the requested one-dimensional line.
+        """
+        examples = self._validate_examples(examples)
+        if not isinstance(coordinates, list) or not 1 <= len(coordinates) <= MAX_DIRECTION_COORDINATES:
+            raise ValueError(f"Provide between 1 and {MAX_DIRECTION_COORDINATES} direction coordinates")
+        for name, value in (("step_size", step_size), ("probe_size", probe_size)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if not 0 < abs(step_size) <= 1 or not 0 < probe_size <= 1:
+            raise ValueError("Use 0 < abs(step_size) <= 1 and 0 < probe_size <= 1")
+        self._cancel(cancel_check)
+        resource = self._preflight_resources(tensor, "directional", len(coordinates))
+        parameter = self._executable_parameter(tensor, gradient_limit=False)
+        indices, weights = [], []
+        for item in coordinates:
+            if not isinstance(item, dict) or set(item) != {"indices", "direction"}:
+                raise ValueError("Each coordinate needs exactly indices and direction")
+            indices.append(self._indices(parameter, item["indices"]))
+            weight = item["direction"]
+            if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight):
+                raise ValueError("Direction weights must be finite numbers")
+            weights.append(float(weight))
+        if len(set(indices)) != len(indices):
+            raise ValueError("Direction coordinates must be unique")
+        direction = np.asarray(weights, dtype=np.float64)
+        # Scaling first avoids overflow from squaring finite, very large input.
+        scale = float(np.max(np.abs(direction)))
+        if not scale:
+            raise ValueError("The direction must contain a nonzero coordinate")
+        direction /= scale
+        direction /= np.linalg.norm(direction)
+        original = [float(parameter[index].detach()) for index in indices]
+        baseline = self.evaluate(examples, cancel_check=cancel_check)
+
+        def probe(step):
+            self._cancel(cancel_check)
+            values = [self._quantized(tensor, old + step * weight) for old, weight in zip(original, direction)]
+            actual_delta = np.asarray(values, dtype=np.float64) - original
+            projected = float(np.dot(actual_delta, direction))
+            norm = float(np.linalg.norm(actual_delta))
+            residual = float(np.linalg.norm(actual_delta - projected * direction))
+            with self._temporary_sparse(parameter, indices, values):
+                measured = self.evaluate(examples, cancel_check=cancel_check)
+            report = {"requested_step": float(step), "effective_projected_step": projected,
+                      "effective_l2": norm, "off_direction_l2": residual,
+                      "aligned": residual <= max(1e-12, norm * 1e-5),
+                      "score": measured["mean_score"], "change": measured["mean_score"] - baseline["mean_score"],
+                      "effective_deltas": actual_delta.tolist()}
+            return report, measured
+
+        positive, _ = probe(probe_size)
+        negative, _ = probe(-probe_size)
+        intervention, measured = probe(step_size)
+        first, second, predicted, derivative, curvature = None, None, None, None, None
+        reason = None
+        a, b = -negative["effective_projected_step"], positive["effective_projected_step"]
+        if a <= 0 or b <= 0:
+            reason = "At least one probe rounded to zero or failed to bracket the baseline; increase probe_size."
+        elif not all(item["aligned"] for item in (positive, negative, intervention)):
+            reason = "Dtype rounding moved a probe or the tested edit off the requested line; scalar derivative prediction is withheld."
+        else:
+            derivative = (a / (a + b)) * (positive["change"] / b) - (b / (a + b)) * (negative["change"] / a)
+            curvature = 2 * (positive["change"] / b + negative["change"] / a) / (a + b)
+            t = intervention["effective_projected_step"]
+            first = derivative * t
+            second = first + 0.5 * curvature * t * t
+            if all(math.isfinite(value) for value in (derivative, curvature, first, second)):
+                predicted = second
+            else:
+                derivative, curvature, first, second = None, None, None, None
+                reason = "Finite-difference arithmetic overflowed; use a larger probe size or rescale the direction."
+        self._cancel(cancel_check)
+        return {"tensor": tensor, "revision": self.revision, "score_name": SCORE_NAME,
+                "coordinates": [{"indices": list(index), "unit_direction": float(weight)} for index, weight in zip(indices, direction)],
+                "baseline_score": baseline["mean_score"], "edited_score": measured["mean_score"],
+                "actual_change": intervention["change"], "predicted_change": predicted,
+                "first_order_prediction": first, "second_order_prediction": second,
+                "directional_derivative": derivative, "directional_curvature": curvature,
+                "absolute_error": abs(predicted - intervention["change"]) if predicted is not None else None,
+                "prediction_available": predicted is not None, "prediction_unavailable_reason": reason,
+                "positive_probe": positive, "negative_probe": negative, "intervention": intervention,
+                "comparison": self._comparison(baseline, measured), "resource_estimate": resource,
+                "applied": False, "uses_backpropagation": False,
+                "method": "Dtype-aware sparse central finite differences with unequal effective step sizes and an independently measured test step.",
+                "interpretation": "Finite-step numerical estimates on the supplied examples, not exact derivatives or a global error bound. Curvature is more sensitive to numerical noise than the first derivative."}
+
+    @staticmethod
+    def _validate_edit_splits(targets, preserve, holdout):
+        seen = {}
+        for split, rows in (("target", targets), ("preserve", preserve), ("holdout", holdout)):
+            for row in rows:
+                normalized = " ".join(unicodedata.normalize("NFKC", row["prompt"]).casefold().split())
+                if normalized in seen:
+                    raise ValueError(f"Duplicate or overlapping prompt between {seen[normalized]} and {split}. Use disjoint edit, preservation, and holdout inputs.")
+                seen[normalized] = split
+        return {split: hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                for split, rows in (("target", targets), ("preserve", preserve), ("holdout", holdout))}
+
+    def optimize_guarded(self, target_examples, preserve_examples, holdout_examples, tensor,
+                         step_size=0.01, max_parameters=4096, max_preserve_drop=0.001,
+                         max_holdout_drop=0.001, min_target_gain=0.0, max_backtracks=8,
+                         cancel_check=None):
+        """Propose an edit accepted by explicit, measured example-level gates.
+
+        Holdout inputs do not select coordinates, gradients, or step sizes.
+        Exactly one candidate can reach the holdout gate; failure rejects the
+        proposal without a second search that would tune against the holdout.
+        """
+        targets = self._validate_examples(target_examples)
+        preserve = self._validate_examples(preserve_examples)
+        holdout = self._validate_examples(holdout_examples)
+        fingerprints = self._validate_edit_splits(targets, preserve, holdout)
+        for name, value in (("step_size", step_size), ("max_preserve_drop", max_preserve_drop),
+                            ("max_holdout_drop", max_holdout_drop), ("min_target_gain", min_target_gain)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if not 0 < step_size <= 1:
+            raise ValueError("step_size must be greater than 0 and at most 1")
+        if min(max_preserve_drop, max_holdout_drop, min_target_gain) < 0:
+            raise ValueError("Score tolerances must be nonnegative")
+        if type(max_parameters) is not int or not 1 <= max_parameters <= MAX_DIRECTION_COORDINATES:
+            raise ValueError(f"max_parameters must be between 1 and {MAX_DIRECTION_COORDINATES}")
+        if type(max_backtracks) is not int or not 0 <= max_backtracks <= 12:
+            raise ValueError("max_backtracks must be between 0 and 12")
+        self._cancel(cancel_check)
+        resource = self._preflight_resources(tensor, "guarded", max_parameters)
+        parameter = self._executable_parameter(tensor)
+        flags = [(candidate, candidate.requires_grad) for candidate in self.model.parameters()]
+        try:
+            for candidate, _ in flags:
+                candidate.requires_grad_(candidate is parameter)
+            return self._optimize_guarded(targets, preserve, holdout, tensor, parameter,
+                                          step_size, max_parameters, max_preserve_drop, max_holdout_drop,
+                                          min_target_gain, max_backtracks, fingerprints, resource, cancel_check)
+        finally:
+            for candidate, original in flags:
+                candidate.requires_grad_(original)
+
+    def _optimize_guarded(self, targets, preserve, holdout, tensor, parameter, step_size, max_parameters,
+                          max_preserve_drop, max_holdout_drop, min_target_gain, max_backtracks,
+                          fingerprints, resource, cancel_check):
+        torch = _torch()
+        before_target = self.evaluate(targets, cancel_check=cancel_check)
+        before_preserve = self.evaluate(preserve, cancel_check=cancel_check)
+        # Validate complete baseline evidence before including it in any result.
+        self._comparison(before_target, before_target)
+        self._comparison(before_preserve, before_preserve)
+        gradient = self._gradient(targets, parameter, cancel_check=cancel_check).reshape(-1)
+        count = min(max_parameters, gradient.numel())
+        if not count:
+            raise ValueError("Selected tensor contains no parameters")
+        chosen = torch.argsort(gradient.abs(), descending=True, stable=True)[:count]
+        # Keep the model on its device; only selected coordinates need CPU float64.
+        target_gradient = gradient[chosen].detach().cpu().double()
+        rows = [self._gradient([example], parameter, cancel_check=cancel_check).reshape(-1)[chosen].detach().cpu().double()
+                for example in preserve]
+        constraints = torch.stack(rows)
+        _u, singular, vh = torch.linalg.svd(constraints, full_matrices=False)
+        threshold = float(singular.max()) * max(constraints.shape) * torch.finfo(torch.float64).eps if singular.numel() else 0.0
+        active = singular > threshold
+        basis = vh[active]
+        direction = target_gradient - basis.T @ (basis @ target_gradient)
+        norm, original_norm = float(torch.linalg.vector_norm(direction)), float(torch.linalg.vector_norm(target_gradient))
+        finite_norms = math.isfinite(norm) and math.isfinite(original_norm)
+        retained_fraction = (norm / original_norm if original_norm else 0.0) if finite_norms else None
+        result = {"tensor": tensor, "revision": self.revision, "score_name": SCORE_NAME,
+                  "applied": False, "accepted": False, "changes": [], "rejection_reason": None,
+                  "target_before": before_target["mean_score"], "target_after": before_target["mean_score"], "target_change": 0.0,
+                  "preserve_before": before_preserve["mean_score"], "preserve_after": before_preserve["mean_score"], "preserve_change": 0.0,
+                  "target_report": None, "preserve_report": None, "holdout_report": None,
+                  "holdout_evaluated": False, "line_search": [], "constraint_rank": int(active.sum()),
+                  "proposed_parameters": 0, "step_l2": 0.0, "trust_radius": float(step_size),
+                  "retained_gradient_fraction": retained_fraction,
+                  "thresholds": {"max_preserve_drop": float(max_preserve_drop), "max_holdout_drop": float(max_holdout_drop),
+                                 "min_target_gain": float(min_target_gain)},
+                  "dataset_sha256": fingerprints, "resource_estimate": resource,
+                  "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+                  "method": "Per-example tangent projection, dtype-rounded trust-radius backtracking, and one-shot held-out acceptance gate.",
+                  "interpretation": "Finite-data surrogate-score acceptance, not task accuracy, new intelligence, or preservation of every capability. This is an empirical gate, not a formal certificate."}
+        if not finite_norms or norm <= max(1e-12, original_norm * 1e-8):
+            result["rejection_reason"] = "No usable target-improving direction remains under the local preservation constraints."
+            return result
+        unit = (direction / norm).cpu().numpy()
+        indices = [tuple(int(v) for v in np.unravel_index(index, tuple(parameter.shape))) for index in chosen.cpu().tolist()]
+        original = np.asarray([float(parameter[index].detach()) for index in indices], dtype=np.float64)
+        selected_values = None
+        selected_changes = None
+        for trial in range(max_backtracks + 1):
+            self._cancel(cancel_check)
+            radius = step_size * (0.5 ** trial)
+            values = [self._quantized(tensor, float(old + radius * weight)) for old, weight in zip(original, unit)]
+            actual_delta = np.asarray(values, dtype=np.float64) - original
+            effective_norm = float(np.linalg.norm(actual_delta))
+            trace = {"trial": trial, "requested_radius": radius, "effective_l2": effective_norm,
+                     "target_change": None, "worst_preserve_example_change": None,
+                     "worst_preserve_group_change": None, "accepted_for_holdout": False, "reason": None}
+            result["line_search"].append(trace)
+            if effective_norm == 0:
+                trace["reason"] = "All changes rounded to zero in the checkpoint dtype."
+                break
+            if effective_norm > radius * (1 + 1e-5) + 1e-12:
+                trace["reason"] = "Dtype rounding exceeded this trial's L2 trust radius."
+                continue
+            try:
+                with self._temporary_sparse(parameter, indices, values):
+                    after_target = self.evaluate(targets, cancel_check=cancel_check)
+                    after_preserve = self.evaluate(preserve, cancel_check=cancel_check)
+                target_report = self._comparison(before_target, after_target)
+                preserve_report = self._comparison(before_preserve, after_preserve)
+            except _NonFiniteScoreError:
+                trace["reason"] = "Non-finite candidate score or score difference; trial rejected."
+                continue
+            trace.update(target_change=target_report["change"],
+                         worst_preserve_example_change=preserve_report["worst_example_change"],
+                         worst_preserve_group_change=preserve_report["worst_group_change"])
+            if target_report["change"] <= min_target_gain:
+                trace["reason"] = "Measured target gain did not exceed min_target_gain."
+                continue
+            if preserve_report["worst_example_change"] < -max_preserve_drop or preserve_report["worst_group_change"] < -max_preserve_drop:
+                trace["reason"] = "At least one preservation example/group exceeded its allowed score drop."
+                continue
+            trace["accepted_for_holdout"] = True
+            result.update(target_after=after_target["mean_score"], target_change=target_report["change"],
+                          preserve_after=after_preserve["mean_score"], preserve_change=preserve_report["change"],
+                          target_report=target_report, preserve_report=preserve_report, step_l2=effective_norm)
+            selected_values = values
+            selected_changes = [{"tensor": tensor, "indices": list(index), "old_value": float(old), "new_value": float(new)}
+                                for index, old, new in zip(indices, original, values) if old != new]
+            break
+        if selected_values is None:
+            result["rejection_reason"] = "No measured line-search candidate passed the target, preservation, and trust-radius gates."
+            return result
+        self._cancel(cancel_check)
+        # Only now read holdout scores, after the candidate is fully chosen.
+        result["holdout_evaluated"] = True
+        try:
+            before_holdout = self.evaluate(holdout, cancel_check=cancel_check)
+            with self._temporary_sparse(parameter, indices, selected_values):
+                after_holdout = self.evaluate(holdout, cancel_check=cancel_check)
+            holdout_report = self._comparison(before_holdout, after_holdout)
+        except _NonFiniteScoreError:
+            result["rejection_reason"] = "The independent holdout gate rejected non-finite score evidence; no further step was tried."
+            return result
+        result["holdout_report"] = holdout_report
+        if holdout_report["worst_example_change"] < -max_holdout_drop or holdout_report["worst_group_change"] < -max_holdout_drop:
+            result["rejection_reason"] = "The independent holdout gate rejected the selected candidate; no further step was tried."
+            return result
+        self._cancel(cancel_check)
+        result.update(accepted=True, changes=selected_changes, proposed_parameters=len(selected_changes))
+        return result
