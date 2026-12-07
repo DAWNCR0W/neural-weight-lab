@@ -309,3 +309,129 @@ def test_cuda_budget_gate_uses_reported_free_plus_reusable_cache(runtime, monkey
     with pytest.raises(ValueError, match="available CUDA memory"):
         runtime._preflight_resources()
     assert runtime.model is None
+
+
+@pytest.mark.parametrize("method", ["optimize", "optimize_guarded"])
+def test_projection_moves_only_selected_gradients_to_cpu_before_float64(runtime, monkeypatch, method):
+    # Simulate the MPS float64 restriction without claiming an MPS hardware run.
+    parameter, original, _calls = controlled_scores(runtime, monkeypatch)
+    original_gradient = runtime._gradient
+    transfers = []
+    devices = [candidate.device for candidate in runtime.model.parameters()]
+
+    class DeviceWithoutFloat64(torch.Tensor):
+        def double(self, *args, **kwargs):
+            raise AssertionError("float64 conversion attempted before leaving the device")
+
+        def cpu(self, *args, **kwargs):
+            transfers.append(self.numel())
+            return self.as_subclass(torch.Tensor).cpu(*args, **kwargs)
+
+    def gradient(*args, **kwargs):
+        return original_gradient(*args, **kwargs).as_subclass(DeviceWithoutFloat64)
+
+    monkeypatch.setattr(runtime, "_gradient", gradient)
+    arguments = ([row("target")], [row("preserve bad")])
+    if method == "optimize_guarded":
+        arguments += ([row("holdout")],)
+    result = getattr(runtime, method)(*arguments, "head.bias", max_parameters=2)
+    assert result["changes"]
+    assert len(transfers) >= 2
+    assert max(transfers) <= 2
+    assert [candidate.device for candidate in runtime.model.parameters()] == devices
+    assert torch.equal(parameter, original)
+    json.dumps(result, allow_nan=False)
+
+
+def test_evaluation_mean_of_finite_extreme_scores_does_not_overflow(runtime, monkeypatch):
+    # np.mean would sum these first and return -inf, including for the group.
+    def score(_prompt, _target):
+        return torch.tensor(-1.6e308, dtype=torch.float64), 1
+
+    monkeypatch.setattr(runtime, "_score", score)
+    result = runtime.evaluate([row("extreme one"), row("extreme two")])
+    assert result["mean_score"] == -1.6e308
+    assert result["groups"]["default"]["mean_score"] == -1.6e308
+    json.dumps(result, allow_nan=False)
+
+
+def test_comparison_rejects_overflowing_difference_of_finite_scores():
+    def report(score):
+        return {"mean_score": score,
+                "examples": [{**row("extreme"), "score": score}],
+                "groups": {"default": {"mean_score": score, "examples": 1}}}
+
+    with pytest.raises(ValueError, match="non-finite"):
+        ResearchRuntime._comparison(report(-1.6e308), report(1.6e308))
+
+
+@pytest.mark.parametrize(("prompt", "field", "invalid"), [
+    ("target", "mean", float("nan")),
+    ("target", "mean", float("inf")),
+    ("preserve bad", "group", float("nan")),
+    ("preserve bad", "example", float("nan")),
+    ("holdout", "group", float("nan")),
+    ("holdout", "example", -float("inf")),
+])
+def test_guarded_rejects_nonfinite_evidence_without_invalid_json(runtime, monkeypatch, prompt, field, invalid):
+    parameter, original, calls = controlled_scores(runtime, monkeypatch)
+    original_evaluate = runtime.evaluate
+    flags = [candidate.requires_grad for candidate in runtime.model.parameters()]
+
+    def evaluate(examples, cancel_check=None):
+        report = original_evaluate(examples, cancel_check=cancel_check)
+        if examples[0]["prompt"] == prompt and not torch.equal(parameter, original):
+            if field == "mean":
+                report["mean_score"] = invalid
+            elif field == "group":
+                report["groups"]["default"]["mean_score"] = invalid
+            else:
+                # A NaN after a finite example can be hidden by Python's min().
+                report["examples"][-1]["score"] = invalid
+        return report
+
+    monkeypatch.setattr(runtime, "evaluate", evaluate)
+    result = runtime.optimize_guarded(
+        [row("target")], [row("preserve bad"), row("preserve good")], [row("holdout")],
+        "head.bias", max_parameters=2, max_backtracks=0,
+    )
+    assert result["accepted"] is False
+    assert result["changes"] == []
+    assert result["proposed_parameters"] == 0
+    assert len(result["line_search"]) == 1
+    assert result["holdout_evaluated"] is (prompt == "holdout")
+    if prompt == "holdout":
+        assert calls.count("holdout") == 2
+        assert result["holdout_report"] is None
+        assert "non-finite" in result["rejection_reason"]
+    else:
+        assert "holdout" not in calls
+        assert "Non-finite" in result["line_search"][0]["reason"]
+    assert torch.equal(parameter, original)
+    assert flags == [candidate.requires_grad for candidate in runtime.model.parameters()]
+    assert runtime.workspace.summary()["revision"] == 0
+    json.dumps(result, allow_nan=False)
+
+
+def test_guarded_nonfinite_holdout_forward_restores_parameters(runtime, monkeypatch):
+    parameter, original, _calls = controlled_scores(runtime, monkeypatch)
+    original_score = runtime._score
+    flags = [candidate.requires_grad for candidate in runtime.model.parameters()]
+
+    def score(prompt, target):
+        if prompt == "holdout" and not torch.equal(parameter, original):
+            return torch.tensor(float("nan")), 1
+        return original_score(prompt, target)
+
+    monkeypatch.setattr(runtime, "_score", score)
+    result = runtime.optimize_guarded([row("target")], [row("preserve bad")], [row("holdout")],
+                                     "head.bias", max_parameters=2)
+    assert result["accepted"] is False
+    assert result["changes"] == []
+    assert result["holdout_evaluated"] is True
+    assert result["holdout_report"] is None
+    assert len(result["line_search"]) == 1
+    assert torch.equal(parameter, original)
+    assert flags == [candidate.requires_grad for candidate in runtime.model.parameters()]
+    assert runtime.workspace.summary()["revision"] == 0
+    json.dumps(result, allow_nan=False)

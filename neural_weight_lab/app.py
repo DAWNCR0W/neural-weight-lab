@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -310,9 +311,9 @@ class Lab:
     def experiments(self) -> list:
         records = []
         for path in sorted(self.journal_dir.glob("*.json"), reverse=True)[:MAX_EXPERIMENTS]:
-            if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
-                continue
             try:
+                if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
+                    continue
                 records.append(json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError):
                 continue
@@ -390,6 +391,12 @@ def create_app(
     @app.exception_handler(MemoryError)
     async def capacity(_request: Request, _exc: MemoryError):
         return JSONResponse({"detail": "Insufficient memory. Select a smaller checkpoint or tensor."}, status_code=422)
+
+    @app.get("/api/session")
+    async def session():
+        # Cancellation must remain usable after a page reload while the model
+        # lock is held. This metadata does not inspect or synchronize weights.
+        return {"token": lab.token, "session_id": lab.session_id, "version": __version__}
 
     @app.get("/api/state")
     def state():
@@ -546,19 +553,26 @@ def create_app(
             if self_runtime := lab.runtime:
                 self_runtime.provenance()
             result = ws.apply_changes(record["result"]["changes"], record["model_revision"], label="Apply measured constrained-edit proposal")
-            lab.record("apply_proposal", {"proposal_experiment_id": record["id"]}, result)
-            return mutation_result(result)
+            journal_status, journal_warning = "recorded", None
+            try:
+                lab.record("apply_proposal", {"proposal_experiment_id": record["id"]}, result)
+            except Exception:
+                # The revision-checked edit has already committed. A journal
+                # error must not tell clients the mutation failed or invite a retry.
+                logging.getLogger(__name__).exception("Applied proposal %s; journal persistence failed", record["id"])
+                journal_status = "unconfirmed"
+                journal_warning = "The edit was applied, but its audit record could not be confirmed. Export the patch before closing."
+            return mutation_result({**result, "committed": True, "journal_status": journal_status,
+                "journal_warning": journal_warning})
 
     @app.get("/api/experiments")
     def experiments():
-        with lab.readable():
-            return {"experiments": lab.experiments(), "limit": MAX_EXPERIMENTS}
+        return {"experiments": lab.experiments(), "limit": MAX_EXPERIMENTS}
 
     @app.get("/api/experiments/export")
     def export_experiments():
-        with lab.readable():
-            return JSONResponse({"app_version": __version__, "experiments": lab.experiments()},
-                headers={"Content-Disposition": 'attachment; filename="experiments.json"'})
+        return JSONResponse({"app_version": __version__, "experiments": lab.experiments()},
+            headers={"Content-Disposition": 'attachment; filename="experiments.json"'})
 
     @app.get("/api/snapshots/{snapshot_id}")
     def snapshot(snapshot_id: str):

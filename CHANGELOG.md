@@ -20,14 +20,20 @@
 - 직렬 작업 대기열·진행 상태·협력적 취소와 새로운 한국어 연구 화면.
 - `nwl validate-dataset`, `nwl evaluate` CLI 및 정확한 패치를 포함한 보고서.
 - Linux/Windows CI, 별도 optional harness CI, wheel/sdist build artifacts.
+- 동일 CI 실행에서 검증한 배포 파일·체크섬을 main 검증 후 GitHub release로 자동 게시.
 
 ### Fixed
 
 - 장기 작업 중 모델 변경을 바로 거부하고 조회 요청이 worker를 점유하지 않도록 변경.
-- 작업 상태/취소 endpoint를 모델 lock과 독립적으로 제공.
+- 작업 상태/취소와 최소 세션 endpoint를 모델 lock과 독립적으로 제공해 새로고침 후에도 취소 가능.
+- 실험 기록은 모델 계산 중에도 조회·내보내기 가능.
 - 작업 목록과 busy 상태를 같은 snapshot으로 계산해 완료 직전 polling 중단 방지.
 - 편집안 적용·메타데이터 조회에 UI action guard를 공유해 중복 클릭 충돌 방지.
-- 거부된 편집안 적용 차단, 적용 자체의 실험 이력 기록.
+- 거부된 편집안 적용 차단, 적용 자체의 실험 이력 기록. 편집 후 기록 저장 실패 시 적용된 revision과 경고를 명시.
+- 일시적인 상태 조회 실패에 제한된 재시도, 가장 최근 SAE artifact부터 표시.
+- 실제 prompt token ID로 SAE·대조 프로파일의 중복과 holdout 오염 검사. SAE manifest v2는 토큰 지문을 요구.
+- 선택한 gradient만 CPU에서 float64 투영하고, 평균 overflow·NaN·Infinity 증거로 편집이 승인되지 않도록 검사.
+- Canonical 데이터 재파싱, CLI·UI의 2 MiB 제한 일치, 입력 오류 메시지와 HF tokenizer/runtime 버전 기록.
 - 내부 workspace 경로의 symbolic link 거부.
 - SAE와 평가 결과의 학습 중복·미검증 의미·조건부 증명 범위를 화면에 표시.
 

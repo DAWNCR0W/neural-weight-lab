@@ -94,6 +94,60 @@ def test_same_split_alternative_answers_share_one_sampling_unit():
     assert parsed["examples"][2]["answers"] == [" world", " blue"]
 
 
+
+def test_dataset_near_limit_reparses_without_counting_generated_metadata(monkeypatch):
+    from neural_weight_lab import evaluation
+    monkeypatch.setattr(evaluation, "MAX_DATASET_BYTES", 4096)
+    raw = json.dumps([{"prompt": "x" * 3800, "target": "y", "split": "holdout"}])
+    assert len(raw.encode("utf-8")) < evaluation.MAX_DATASET_BYTES
+    parsed = parse_dataset(raw)
+    serialized = json.dumps(parsed, ensure_ascii=False)
+    assert len(serialized.encode("utf-8")) > evaluation.MAX_DATASET_BYTES
+    assert parse_dataset(parsed) == parsed
+    assert parse_dataset(parse_dataset(parsed)) == parsed
+    # A canonical object is idempotent; oversized raw text still fails its own limit.
+    with pytest.raises(ValueError, match="dataset exceeds"):
+        parse_dataset(serialized)
+
+
+def test_dataset_checks_normalized_size_before_returning_expanded_defaults(monkeypatch):
+    from neural_weight_lab import evaluation
+    monkeypatch.setattr(evaluation, "MAX_DATASET_BYTES", 4096)
+    raw = json.dumps([{"prompt": "x" * 200, "target": "y" * 1900, "split": "holdout"}])
+    assert len(raw.encode("utf-8")) < evaluation.MAX_DATASET_BYTES
+    with pytest.raises(ValueError, match="Normalized evaluation dataset exceeds"):
+        parse_dataset(raw)
+
+
+@pytest.mark.parametrize("backend,installed,expected", [
+    ("torch-demo", {}, {}),
+    ("transformers", {"transformers": "4.test", "tokenizers": "0.test"},
+     {"transformers": "4.test", "tokenizers": "0.test"}),
+    ("transformers", {"transformers": "4.test"}, {"transformers": "4.test", "tokenizers": None}),
+])
+def test_report_records_hf_distribution_versions_only_for_hf(backend, installed, expected, monkeypatch):
+    from neural_weight_lab import evaluation
+    queries = []
+    def version(package):
+        queries.append(package)
+        if package not in installed:
+            raise evaluation.metadata.PackageNotFoundError(package)
+        return installed[package]
+    monkeypatch.setattr(evaluation.metadata, "version", version)
+    monkeypatch.setattr(evaluation, "_torch", lambda: SimpleNamespace(__version__="test-torch"))
+    fake_runtime = SimpleNamespace(
+        _backend=backend, _config={}, revision=0, _ensure_model=lambda: None,
+        _encode=lambda text: [0] if text else [], _context_limit=lambda: 512,
+        model=SimpleNamespace(state_dict=lambda: {}),
+        workspace=SimpleNamespace(patch=lambda: {"base": {}, "edits": []}),
+        provenance=lambda: {"backend": backend},
+    )
+    _, _, _, report = evaluation._prepare(fake_runtime, dataset(), "holdout", 1, [], None)
+    assert {key: report["versions"][key] for key in ("transformers", "tokenizers")
+            if key in report["versions"]} == expected
+    assert queries == (["transformers", "tokenizers"] if backend == "transformers" else [])
+
+
 def test_metrics_are_explicit_multilingual_and_multiset_based():
     assert answer_metrics("  ＨＥＬＬＯ   세계", ["hello 세계"]) == {
         "exact_match": 0.0, "normalized_exact_match": 1.0, "token_f1": 1.0}

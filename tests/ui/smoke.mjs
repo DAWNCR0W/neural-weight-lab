@@ -38,6 +38,7 @@ server.on('error', error => { spawnError = error; logs += `\n${error.message}`; 
 let window;
 const checks = [];
 const uiHttpErrors = [];
+const uiRequests = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitUntil(predicate, label, timeout = 90000) {
@@ -111,7 +112,9 @@ try {
   window.addEventListener('error', event => pageErrors.push(event.message));
   // Only adapt relative URLs to Node fetch. Every response comes from the real server.
   window.fetch = async (url, options = {}) => {
-    const response = await fetch(new URL(url, origin), options);
+    const endpoint = new URL(url, origin);
+    uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname });
+    const response = await fetch(endpoint, options);
     if (!response.ok) uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);
     return response;
   };
@@ -230,17 +233,23 @@ try {
   assert.deepEqual(downloadedSnapshot.base, originalPatch.base);
   checks.push('persisted history, patch download, exact experiment snapshot download');
 
-  async function researchRun(kind, beforeCount = 0) {
-    await submit('[data-research-form=run]');
+  async function researchRun(kind, beforeCount = 0, form = 'run') {
+    let completedId;
+    await submit('[data-research-form=' + form + ']');
     await waitUntil(async () => {
       const jobs = (await api('/jobs')).jobs.filter(job => job.kind === kind);
       if (jobs.length <= beforeCount) return false;
       const latestJob = jobs[0];
       if (latestJob.status === 'failed') throw new Error(latestJob.error);
-      return latestJob.status === 'succeeded';
+      if (latestJob.status !== 'succeeded') return false;
+      completedId = latestJob.id;
+      return true;
     }, `${kind} asynchronous measurement`);
-    await waitUntil(() => $('#research-result .json-details'), `${kind} rendered evidence`);
-    return (await latest(kind)).result;
+    const full = await api('/jobs/' + completedId);
+    assert.ok(full.result.experiment_id);
+    await waitUntil(() => $('#research-result .json-details')?.textContent.includes(full.result.experiment_id),
+      `${kind} exact experiment rendered evidence`);
+    return full.result;
   }
   click('[data-tab=research]'); await idle();
   assert.ok($('.research-layout'));
@@ -281,9 +290,9 @@ try {
   assert.match(sae.artifact_id, /^[a-f0-9]{32}$/);
   await waitUntil(() => $('[data-research-form=sae_evaluate]'), 'saved SAE intervention form');
   input('[data-research-field=featureScale]', 1);
-  await submit('[data-research-form=sae_evaluate]');
-  await waitUntil(async () => (await api('/jobs')).jobs.some(job => job.kind === 'sae_evaluate' && job.status === 'succeeded'), 'SAE feature intervention');
-  assert.equal((await latest('sae_evaluate')).result.behavior.mean_feature_score_change, 0);
+  const saeEvaluation = await researchRun('sae_evaluate', 0, 'sae_evaluate');
+  assert.equal(saeEvaluation.behavior.mean_feature_score_change, 0);
+  assert.ok($('#research-result').textContent.includes('mean_feature_score_change'));
   checks.push('real SAE fitting, persisted artifact, residual-preserving feature intervention');
 
   click('[data-action=research-kind][data-kind=certificate]');
@@ -306,6 +315,7 @@ try {
   assert.ok(guarded.target_report.change > 0);
   assert.ok(guarded.holdout_report.worst_example_change >= -1);
   assert.equal((await api('/state')).model.revision, 4);
+  const beforeApplyRequests = uiRequests.length;
   click('[data-action=research-apply]');
   // Even programmatic clicks behind the busy overlay must not submit a second
   // mutation or a competing metadata request before this action completes.
@@ -316,6 +326,9 @@ try {
   await waitUntil(() => $('[data-action=research-apply]')?.textContent === '적용됨', 'applied proposal control');
   assert.equal((await api('/state')).model.revision, 5);
   assert.equal($('[data-action=research-apply]').disabled, true);
+  const applyRequests = uiRequests.slice(beforeApplyRequests);
+  assert.equal(applyRequests.filter(request => request.path === '/api/proposals/apply' && request.method === 'POST').length, 1);
+  assert.equal(applyRequests.filter(request => ['/api/modules', '/api/resources', '/api/sae'].includes(request.path)).length, 0);
   checks.push('measured guarded proposal, one-time holdout gate, atomic UI application');
 
   assert.deepEqual(await sourceHashes(modelsRoot), originals, 'Original checkpoint bytes changed');

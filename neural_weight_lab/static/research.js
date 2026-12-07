@@ -3,7 +3,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
   const encode = value => JSON.stringify(value, null, 2);
   const sample = (prompt, target, group = 'sample') => ({prompt, target, group});
   const labels = {benchmark:'독립 평가',guarded_optimize:'검증한 편집',activation_patch:'활성화 패칭',profile:'대조 프로파일',sae_train:'희소 특징 · SAE',directional:'방향별 민감도',certificate:'선형 회로 경계'};
-  const s = {kind:'benchmark',jobs:[],results:{},modules:[],artifacts:[],resource:null,validation:null,pending:false,timer:null,seen:new Set(),
+  const s = {kind:'benchmark',jobs:[],results:{},modules:[],artifacts:[],resource:null,validation:null,pending:false,timer:null,pollFailures:0,seen:new Set(),
     fields:{dataset:[{id:'edit-1',...sample('hello',' world'),split:'edit'},{id:'validation-1',...sample('good',' morning'),split:'validation'},
       {id:'holdout-1',...sample('the sky is',' blue'),split:'holdout'},{id:'holdout-2',...sample('안녕',' 세계'),split:'holdout'}].map(row=>JSON.stringify(row)).join('\n'),
       split:'holdout',maxTokens:'16',bootstrap:'1000',module:'mlp',clean:'hello',corrupt:'jello',target:' world',features:'',
@@ -90,19 +90,33 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       const response=await api('/jobs');s.jobs=response.jobs.filter(j=>j.session_id===state.server.session_id);
       for(const j of s.jobs){
         if(!['queued','running'].includes(j.status)&&!s.seen.has(j.id)){
-          const existing=s.results[j.kind==='sae_evaluate'?'sae_train':j.kind];
-          if(existing?.id===j.id){s.seen.add(j.id);continue;}
-          const full=await api('/jobs/'+j.id);
           const key=j.kind==='sae_evaluate'?'sae_train':j.kind;
+          const existing=s.results[key];
+          if(existing?.id===j.id){s.seen.add(j.id);continue;}
+          let full;
+          try{full=await api('/jobs/'+j.id);}
+          catch(error){
+            if(error.status!==404)throw error;
+            s.seen.add(j.id);s.jobs=s.jobs.filter(job=>job.id!==j.id);continue;
+          }
+          if(j.status==='succeeded'&&j.kind==='sae_train'){
+            s.artifacts=(await api('/sae')).artifacts;s.fields.artifact=full.result.artifact_id;
+          }
           if(!existing||existing.created_at<=j.created_at)s.results[key]=full;
           s.seen.add(j.id);
-          if(j.status==='succeeded'&&j.kind==='sae_train'){s.artifacts=(await api('/sae')).artifacts;s.fields.artifact=full.result.artifact_id;}
           if(state.tab==='research')render();
         }
       }
       const container=document.querySelector('#research-jobs');if(container)container.innerHTML=jobsView();
+      s.pollFailures=0;
       if(response.busy)s.timer=setTimeout(poll,700);
-    }catch(error){toast(error.message,true);}
+    }catch(error){
+      s.pollFailures+=1;
+      if(s.pollFailures<=5){
+        if(s.pollFailures===1)toast('작업 상태 연결이 끊겨 다시 확인합니다. '+error.message,true);
+        s.timer=setTimeout(poll,Math.min(500*2**s.pollFailures,10000));
+      }else toast('작업 상태를 다시 확인하지 못했습니다. 연결을 확인한 뒤 페이지를 새로고침하세요. '+error.message,true);
+    }
   }
   async function load(){
     const jobs=await api('/jobs');s.jobs=jobs.jobs.filter(j=>j.session_id===state.server.session_id);
@@ -145,11 +159,11 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       if(action==='research-validate'){s.validation=await api('/datasets/validate',{dataset:s.fields.dataset});render();toast('데이터 분할과 중복 검사를 통과했습니다.');}
       if(action==='research-cancel'){await api('/jobs/'+button.dataset.id+'/cancel',{});await poll();}
       if(action==='research-result'){const j=await api('/jobs/'+button.dataset.id);s.kind=j.kind==='sae_evaluate'?'sae_train':j.kind;s.results[s.kind]=j;render();}
-      if(action==='research-apply')await runAction('검증한 편집안 적용 중…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast('검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.');});
+      if(action==='research-apply')await runAction('검증한 편집안 적용 중…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('검사를 통과한 편집안이 없습니다.');const outcome=await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast(outcome.journal_warning?'편집은 적용됐지만 실험 기록 저장을 확인하지 못했습니다. 패치를 내보내 보관하세요.':'검증한 편집안을 적용했습니다. 독립 평가로 누적 영향도 확인하세요.',Boolean(outcome.journal_warning));});
     }catch(error){toast(error.message,true);}
   }
   function input(event){const el=event.target;if(el.dataset.researchField){s.fields[el.dataset.researchField]=el.value;if(el.dataset.researchField==='dataset')s.validation=null;}}
-  async function change(event){input(event);if(event.target.id!=='research-dataset-file')return;const file=event.target.files?.[0];if(!file)return;try{if(file.size>4*1024*1024)throw new Error('데이터셋은 4 MiB 이하 파일을 사용하세요.');s.fields.dataset=await file.text();s.validation=null;render();}catch(error){toast(error.message,true);}}
-  function reset(){clearTimeout(s.timer);s.results={};s.jobs=[];s.modules=[];s.artifacts=[];s.resource=null;s.fields.artifact='';s.seen.clear();}
+  async function change(event){input(event);if(event.target.id!=='research-dataset-file')return;const file=event.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw new Error('데이터셋은 2 MiB 이하 파일을 사용하세요.');s.fields.dataset=await file.text();s.validation=null;render();}catch(error){toast(error.message,true);}}
+  function reset(){clearTimeout(s.timer);s.pollFailures=0;s.results={};s.jobs=[];s.modules=[];s.artifacts=[];s.resource=null;s.fields.artifact='';s.seen.clear();}
   return {view,load,submit,handleAction,input,change,reset};
 };

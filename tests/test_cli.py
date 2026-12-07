@@ -27,3 +27,41 @@ def test_cli_dataset_validation_and_offline_comparison(tmp_path, monkeypatch, ca
     with pytest.raises(SystemExit):
         main()
     assert output.read_bytes() == before
+
+
+@pytest.mark.parametrize("contents,match", [
+    ("not valid JSON", "Expecting value"),
+    ('{"prompt": "hello", "target": " world"}', "explicit"),
+    (b"\xff", "utf-8"),
+    (None, "invalid.jsonl"),
+])
+def test_cli_dataset_input_errors_use_argparse(tmp_path, monkeypatch, capsys, contents, match):
+    dataset = tmp_path / "invalid.jsonl"
+    if isinstance(contents, bytes):
+        dataset.write_bytes(contents)
+    elif contents is not None:
+        dataset.write_text(contents, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["nwl", "validate-dataset", str(dataset)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    captured = capsys.readouterr()
+    assert exc.value.code == 2
+    assert match in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
+
+
+def test_cli_dataset_size_uses_parser_limit_before_reading(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+    from neural_weight_lab import evaluation
+    monkeypatch.setattr(evaluation, "MAX_DATASET_BYTES", 64)
+    dataset = tmp_path / "oversized.jsonl"
+    dataset.write_bytes(b" " * 65)
+    def fail_read(*_args, **_kwargs):
+        pytest.fail("An oversized dataset must be rejected before reading")
+    monkeypatch.setattr(Path, "read_text", fail_read)
+    monkeypatch.setattr(sys, "argv", ["nwl", "validate-dataset", str(dataset)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "at most 64 bytes" in capsys.readouterr().err

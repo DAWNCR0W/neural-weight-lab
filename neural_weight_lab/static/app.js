@@ -66,7 +66,7 @@ async function api(path, data) {
   let result;try {result=await response.json();} catch {throw new Error(`서버가 읽을 수 없는 응답을 반환했습니다 (${response.status}).`);}
   if (!response.ok) {
     const detail = typeof result.detail === 'string' ? result.detail : result.detail ? JSON.stringify(result.detail) : result.error || `요청 실패 (${response.status})`;
-    throw new Error(detail);
+    const error=new Error(detail);error.status=response.status;throw error;
   }
   return result;
 }
@@ -267,7 +267,7 @@ document.addEventListener('click',event=>{
     else if(act==='tab')await setTab(button.dataset.tab);
     else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
     else if(act==='tensor'){state.tensor=button.dataset.name;state.results={};state.resultMeta={};await loadView(true);if(state.tab!=='analysis')state.tab='explorer';state.menu=false;render();}
-    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('먼저 편집 제안을 실행하세요.');await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast('실측한 편집 제안을 적용했습니다. 실행 취소할 수 있습니다.');}
+    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('먼저 편집 제안을 실행하세요.');const outcome=await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast(outcome.journal_warning?'편집은 적용됐지만 실험 기록 저장을 확인하지 못했습니다. 패치를 내보내 보관하세요.':'실측한 편집 제안을 적용했습니다. 실행 취소할 수 있습니다.',Boolean(outcome.journal_warning));}
     else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'최근 편집을 실행 취소했습니다.':'편집을 다시 적용했습니다.');}
     else if(act==='page'){const axis=button.dataset.axis;state[axis]=Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols));await loadView();render();}
     else if(act==='refresh-models'){await loadModels();render();toast(`${state.models.length}개의 체크포인트를 찾았습니다.`);}
@@ -303,11 +303,34 @@ document.addEventListener('change',event=>{
   });
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();}});
+let bootTimer=null, bootPending=false;
 async function boot(){
+  if(bootPending)return;
+  bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
     if(state.server.model){await loadTensors();state.tensor=state.tensors.find(t=>t.shape?.length===2&&t.editable!==false)?.name||state.tensors[0]?.name;await loadView(true);}
     render();
-  }catch(error){$('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>로컬 서버에 연결하지 못했습니다.</h1><p>${esc(error.message)}</p><p>Neural Weight Lab 서버가 실행 중인지 확인한 뒤 페이지를 새로고침하세요.</p><button class="primary" id="retry-boot">다시 연결</button></div>`;$('#retry-boot').onclick=boot;}
+  }catch(error){
+    if(error.status===409){
+      try{
+        state.server=await api('/session');
+        const response=await api('/jobs');
+        const active=response.jobs.filter(job=>['queued','running'].includes(job.status));
+        $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">RESEARCH IN PROGRESS</div><h1>모델에서 실험을 진행하고 있습니다.</h1><p>작업이 끝나면 화면을 자동으로 엽니다. 진행 중인 작업을 취소할 수도 있습니다.</p>${active.map(job=>`<p>${esc(job.kind)} · ${job.status==='running'?'실행 중':'대기 중'} <button data-boot-cancel="${esc(job.id)}" ${job.cancel_requested?'disabled':''}>${job.cancel_requested?'취소 요청됨':'작업 취소'}</button></p>`).join('')}<button class="primary" id="retry-boot">다시 확인</button></div>`;
+        $('#retry-boot').onclick=boot;
+        document.querySelectorAll('[data-boot-cancel]').forEach(button=>{button.onclick=async()=>{
+          button.disabled=true;
+          try{await api('/jobs/'+button.dataset.bootCancel+'/cancel',{});toast('취소를 요청했습니다. 진행 중인 계산이 안전하게 끝나면 반영됩니다.');}
+          catch(cancelError){toast(cancelError.message,true);button.disabled=false;}
+          await boot();
+        };});
+        bootTimer=setTimeout(boot,1000);
+        return;
+      }catch(sessionError){error=sessionError;}
+    }
+    $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>로컬 서버에 연결하지 못했습니다.</h1><p>${esc(error.message)}</p><p>Neural Weight Lab 서버가 실행 중인지 확인한 뒤 다시 연결하세요.</p><button class="primary" id="retry-boot">다시 연결</button></div>`;
+    $('#retry-boot').onclick=boot;
+  }finally{bootPending=false;}
 }
 boot();

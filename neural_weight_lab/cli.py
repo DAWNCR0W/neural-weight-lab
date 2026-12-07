@@ -32,10 +32,13 @@ def main() -> None:
     evaluate.add_argument("--output", type=Path, help="New JSON report; existing files are never overwritten")
     args = parser.parse_args()
     if args.command in {"evaluate", "validate-dataset"}:
-        from .evaluation import compare_evaluation, parse_dataset
-        if args.dataset.stat().st_size > 4 * 1024 * 1024:
-            parser.error("dataset must be at most 4 MiB")
-        dataset = parse_dataset(args.dataset.read_text(encoding="utf-8"))
+        from .evaluation import MAX_DATASET_BYTES, compare_evaluation, parse_dataset
+        try:
+            if args.dataset.stat().st_size > MAX_DATASET_BYTES:
+                raise ValueError(f"dataset must be at most {MAX_DATASET_BYTES} bytes")
+            dataset = parse_dataset(args.dataset.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
         if args.command == "validate-dataset":
             print(json.dumps({key: value for key, value in dataset.items() if key != "examples"},
                              ensure_ascii=False, indent=2))

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 import hashlib
+from importlib import metadata
 import json
 import math
 import platform
@@ -66,10 +67,12 @@ def parse_dataset(data: str | list[dict] | dict) -> dict:
     prompt cannot occur twice, including with different answers; use references
     on one example instead of treating correlated repetitions as observations.
     This checks this dataset only, not unknown model pretraining data.
+    Raw text and the normalized semantic payload have independent size limits;
+    regenerated hashes/counts/check metadata do not count toward the latter.
     """
     if isinstance(data, str):
         if len(data.encode("utf-8")) > MAX_DATASET_BYTES:
-            raise ValueError("Evaluation dataset exceeds the 2 MiB limit")
+            raise ValueError(f"Evaluation dataset exceeds the {MAX_DATASET_BYTES / (1024 * 1024):g} MiB limit")
         text = data.strip()
         if not text:
             raise ValueError("Evaluation dataset is empty")
@@ -77,12 +80,11 @@ def parse_dataset(data: str | list[dict] | dict) -> dict:
             data = _loads(text)
         except json.JSONDecodeError:
             data = [_loads(line) for line in text.splitlines() if line.strip()]
+    # Validate all supplied values, including metadata that will be regenerated.
     try:
-        encoded = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        json.dumps(data, ensure_ascii=False, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise ValueError("Dataset must contain finite JSON values") from exc
-    if len(encoded) > MAX_DATASET_BYTES:
-        raise ValueError("Evaluation dataset exceeds the 2 MiB limit")
     if isinstance(data, list):
         data = {"examples": data}
     elif isinstance(data, dict) and "prompt" in data:
@@ -139,8 +141,12 @@ def parse_dataset(data: str | list[dict] | dict) -> dict:
     result = {"schema": DATASET_SCHEMA, "name": _text(data.get("name", "Local evaluation"), "Dataset name", 160),
               "description": _text(data.get("description", ""), "Dataset description", 2048, empty=True),
               "examples": examples}
-    canonical = json.dumps(result, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    result["dataset_sha256"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    canonical = json.dumps(result, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    # Check after defaults are filled, but before derived metadata is added.
+    # A returned canonical object therefore passes this same budget on reparse.
+    if len(canonical) > MAX_DATASET_BYTES:
+        raise ValueError(f"Normalized evaluation dataset exceeds the {MAX_DATASET_BYTES / (1024 * 1024):g} MiB limit")
+    result["dataset_sha256"] = hashlib.sha256(canonical).hexdigest()
     result["split_counts"] = counts
     result["leakage_checks"] = {
         "duplicate_prompt_target_pairs": 0, "repeated_normalized_prompts": 0, "cross_split_prompt_collisions": 0,
@@ -378,13 +384,20 @@ def _prepare(runtime, dataset, split, max_new_tokens, stop, check_cancel):
     patch_identity = {key: value for key, value in patch.items() if key != "created_at"}
     patch_digest = hashlib.sha256(json.dumps(patch_identity, sort_keys=True, ensure_ascii=False,
                                             allow_nan=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+    versions = {"python": platform.python_version(), "numpy": np.__version__, "torch": _torch().__version__}
+    if runtime._backend == "transformers":
+        for package in ("transformers", "tokenizers"):
+            try:
+                versions[package] = metadata.version(package)
+            except metadata.PackageNotFoundError:
+                versions[package] = None
     report = {"schema": REPORT_SCHEMA, "revision": runtime.revision, "dataset_sha256": dataset["dataset_sha256"],
               "dataset_name": dataset["name"], "split": split, "split_counts": dataset["split_counts"],
               "base_fingerprint": patch["base"], "active_edit_count": len(patch["edits"]), "active_patch_sha256": patch_digest,
               "leakage_checks": dataset["leakage_checks"], "known_demo_training_overlap": contaminated,
               "protocol": protocol, "runtime": runtime.provenance(), "warnings": warnings,
               "resources": {"model_storage_bytes": sum(storages.values()), "scope": "Loaded model tensor storage only; excludes activations, allocator reservations, and process overhead"},
-              "versions": {"python": platform.python_version(), "numpy": np.__version__, "torch": _torch().__version__},
+              "versions": versions,
               "interpretation": "Empirical results on this named dataset/protocol. Split checks and bootstrap intervals are not semantic or global preservation guarantees."}
     return examples, protocol, patch, report
 

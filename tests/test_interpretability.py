@@ -242,7 +242,72 @@ def test_sae_cancel_does_not_write_artifact_or_change_rng(runtime, tmp_path):
     assert_clean(runtime)
 
 
-def test_huggingface_tuple_module_patch_is_real_and_restored(tmp_path):
+def test_sae_rejects_token_collisions_within_and_across_splits(runtime, tmp_path):
+    runtime._ensure_model()
+    assert runtime._encode("☃") == runtime._encode("☄") == [2]
+    known = [{"prompt": "hello", "target": " world"}, {"prompt": "good", "target": " morning"}]
+    aliases = [{"prompt": "☃", "target": " world"}, {"prompt": "☄", "target": " blue"}]
+    with pytest.raises(ValueError, match="duplicate tokenized prompts"):
+        train_sae(runtime, "mlp", aliases, known, tmp_path / "duplicates", steps=1)
+    with pytest.raises(ValueError, match="tokenized prompts must be disjoint"):
+        train_sae(runtime, "mlp", [aliases[0], known[0]], [aliases[1], known[1]],
+                  tmp_path / "overlap", steps=1)
+    assert not list(tmp_path.iterdir())
+    assert_clean(runtime)
+
+
+def test_contrastive_rejects_distinct_text_with_identical_model_tokens(runtime):
+    data = contrastive_data()
+    data[0]["prompt"], data[4]["prompt"] = "☃", "☄"
+    with pytest.raises(ValueError, match="duplicate tokenized prompts"):
+        contrastive_profile(runtime, "mlp", data, top_k=1)
+    assert_clean(runtime)
+
+
+def test_sae_evaluation_flags_token_alias_of_training_input(runtime, tmp_path):
+    train = [{"prompt": "☃", "target": " world"}, {"prompt": "hello", "target": " world"}]
+    holdout = [{"prompt": "good", "target": " morning"}, {"prompt": "the sky is", "target": " blue"}]
+    path = tmp_path / "dictionary"
+    trained = train_sae(runtime, "mlp", train, holdout, path, n_features=4, steps=1)
+    assert trained["manifest"]["schema"] == "nwl-relu-sae-v2"
+    assert trained["manifest"]["training"]["prompt_fingerprint_scheme"] == "nwl-prompt-token-ids-v1"
+    assert len(trained["manifest"]["training"]["prompt_token_sha256"]) == 2
+    assert runtime._encode("☄") == runtime._encode(train[0]["prompt"])
+    evaluated = evaluate_sae(runtime, path, [{"prompt": "☄", "target": " blue"}])
+    assert evaluated["training_overlap_indices"] == [0]
+    assert evaluated["is_sae_holdout"] is False
+    assert_clean(runtime)
+
+
+def test_sae_rejects_legacy_or_unversioned_prompt_fingerprints(runtime, sae_artifact, tmp_path):
+    import shutil
+    path, _ = sae_artifact
+    copied = tmp_path / "dictionary"
+    shutil.copytree(path, copied)
+    manifest_path = copied / "nwl_sae.json"
+    original = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for case in ("legacy", "missing_scheme", "unknown_scheme", "missing_tokens", "duplicate_tokens"):
+        manifest = json.loads(json.dumps(original))
+        training = manifest["training"]
+        if case == "legacy":
+            manifest["schema"] = "nwl-relu-sae-v1"
+            training.pop("prompt_fingerprint_scheme")
+            training.pop("prompt_token_sha256")
+        elif case == "missing_scheme":
+            training.pop("prompt_fingerprint_scheme")
+        elif case == "unknown_scheme":
+            training["prompt_fingerprint_scheme"] = "stripped-text-v1"
+        elif case == "missing_tokens":
+            training.pop("prompt_token_sha256")
+        else:
+            training["prompt_token_sha256"] = [training["prompt_token_sha256"][0]] * training["samples"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with pytest.raises(ValueError, match="schema|fingerprint"):
+            evaluate_sae(runtime, copied, sae_data()[1])
+
+
+@pytest.fixture
+def hf_runtime(tmp_path):
     transformers = pytest.importorskip("transformers")
     tokenizers = pytest.importorskip("tokenizers")
     from tokenizers.models import WordLevel
@@ -261,10 +326,26 @@ def test_huggingface_tuple_module_patch_is_real_and_restored(tmp_path):
     fast.save_pretrained(path)
     workspace = TensorWorkspace(path)
     try:
-        runtime = ResearchRuntime(workspace)
-        result = activation_patch(runtime, "hello", "blue", " world", "transformer.h.0")
-        assert result["patched_score"] == pytest.approx(result["clean_score"], abs=1e-6)
-        assert abs(result["effect"]) > 1e-7
-        assert_clean(runtime)
+        yield ResearchRuntime(workspace)
     finally:
         workspace.close()
+
+
+def test_huggingface_tuple_module_patch_is_real_and_restored(hf_runtime):
+    result = activation_patch(hf_runtime, "hello", "blue", " world", "transformer.h.0")
+    assert result["patched_score"] == pytest.approx(result["clean_score"], abs=1e-6)
+    assert abs(result["effect"]) > 1e-7
+    assert_clean(hf_runtime)
+
+
+def test_sae_rejects_actual_bos_fallback_collision(hf_runtime, tmp_path):
+    hf_runtime._ensure_model()
+    assert hf_runtime._encode("") == []
+    assert hf_runtime._encode("[BOS]") == [hf_runtime._bos()]
+    train = [{"prompt": "", "target": " world"}, {"prompt": "hello", "target": " world"}]
+    holdout = [{"prompt": "[BOS]", "target": " blue"}, {"prompt": "blue", "target": " world"}]
+    path = tmp_path / "dictionary"
+    with pytest.raises(ValueError, match="tokenized prompts must be disjoint"):
+        train_sae(hf_runtime, "transformer.h.0", train, holdout, path, n_features=4, steps=1)
+    assert not path.exists()
+    assert_clean(hf_runtime)

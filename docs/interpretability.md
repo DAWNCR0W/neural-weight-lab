@@ -70,7 +70,7 @@ R=\frac{s_{patched}-s_{corrupt}}{s_{clean}-s_{corrupt}}.
 ]
 ```
 
-두 split에 각각 `0`과 `1` 라벨이 모두 있어야 합니다. 목록 전체에서 앞뒤 공백을 제거한 같은 prompt가 중복되면 거부합니다. 의미가 같은 문장의 재서술이나 기존 모델 학습 데이터와의 중복은 자동 판별하지 않습니다.
+두 split에 각각 `0`과 `1` 라벨이 모두 있어야 합니다. 목록 전체에서 앞뒤 공백을 제거한 같은 prompt 또는 **모델에 실제 전달되는 prompt 토큰 ID 시퀀스가 같은 입력**이 중복되면 거부합니다. 서로 다른 문자열이 unknown token 등으로 같은 입력이 되는 경우도 포함합니다. 의미가 같은 문장의 재서술이나 기존 모델 학습 데이터와의 중복은 자동 판별하지 않습니다.
 
 각 prompt의 마지막 토큰 활성화를 얻은 뒤 **discovery 예제만** 사용하여 feature를 고릅니다. 선택 기준은 라벨별 평균 차이를 해당 feature의 전체 discovery 표준편차로 나눈 값의 절댓값입니다. 이는 Cohen's d나 통계적 유의확률이 아니며, p-value를 제공하지 않습니다. 분산이 없는 feature의 표준화 차이는 `null`입니다.
 
@@ -85,7 +85,7 @@ R=\frac{s_{patched}-s_{corrupt}}{s_{clean}-s_{corrupt}}.
 
 ## 3. 작은 ReLU SAE 학습과 저장
 
-`train_sae`는 선택 모듈의 마지막 prompt 토큰 활성화를 수집하여 CPU에서 작은 사전을 학습합니다. train과 holdout prompt는 분리하며, holdout은 optimizer에 넣지 않습니다. local generator를 사용해 seed를 고정하고 전역 PyTorch RNG를 바꾸지 않습니다.
+`train_sae`는 선택 모듈의 마지막 prompt 토큰 활성화를 수집하여 CPU에서 작은 사전을 학습합니다. train과 holdout은 각각 중복 prompt를 거부하고 두 집합도 분리하며, holdout은 optimizer에 넣지 않습니다. 중복·분리 검사는 앞뒤 공백을 제거한 문자열과 실제 prompt 토큰 ID 시퀀스를 모두 비교합니다. 후자는 활성화 수집과 같은 `_prompt_ids` 경로를 사용하므로 빈 인코딩의 BOS/EOS fallback도 반영합니다. 지문을 위해 별도 토큰 절단이나 정규화를 하지 않습니다. local generator를 사용해 seed를 고정하고 전역 PyTorch RNG를 바꾸지 않습니다.
 
 ```python
 from neural_weight_lab.interpretability import train_sae, evaluate_sae
@@ -128,7 +128,7 @@ z=(x-center)/scale,\quad f=\operatorname{ReLU}(zW_{enc}+b_{enc}),
 
 SAE 재구성 교체는 마지막 prompt 위치 한 곳에만 수행합니다. 이후 teacher-forced target 위치는 교체하지 않습니다. 이 범위를 넘어 모델 전체 활성화를 SAE로 대체한 결과로 해석하면 안 됩니다.
 
-여기서 holdout은 **SAE 학습에 사용하지 않은 표본**이라는 뜻입니다. 기존 모델이 해당 문장을 학습한 적이 없음을 보장하지 않습니다. 내장 문자 모델의 데이터는 학습 데이터와 겹치므로 기능 연결을 시험하는 데 적합하며 언어 능력 검증에 쓰지 않습니다.
+여기서 holdout은 **SAE 학습 prompt와 문자열·토큰 입력이 겹치지 않는 표본**이라는 뜻입니다. `evaluate_sae`는 저장한 학습 지문과 둘 중 하나라도 겹치면 `training_overlap_indices`에 기록하고 `is_sae_holdout: false`를 반환합니다. 서로 다른 토큰 입력의 활성화가 같아지는 경우나 의미상 유사한 입력까지 분리했다고 보장하지 않습니다. 기존 모델이 해당 문장을 학습한 적이 없음을 보장하지 않습니다. 내장 문자 모델의 데이터는 학습 데이터와 겹치므로 기능 연결을 시험하는 데 적합하며 언어 능력 검증에 쓰지 않습니다.
 
 ## 4. feature 개입과 재구성 잔차
 
@@ -146,7 +146,7 @@ x' = x+(a-1)f_i W_{dec,i}\,scale.
 
 성공한 학습은 새 디렉터리에 다음 두 파일을 남깁니다. 기존 디렉터리는 덮어쓰지 않습니다. 학습·평가·취소 과정에서 실패하면 완료된 artifact가 생성되지 않으며 임시 디렉터리를 정리합니다.
 
-- `nwl_sae.json`: `nwl-relu-sae-v1` manifest.
+- `nwl_sae.json`: `nwl-relu-sae-v2` manifest.
 - `sae.safetensors`: float32 텐서만 담은 가중치 파일.
 
 | 텐서 | shape |
@@ -157,7 +157,9 @@ x' = x+(a-1)f_i W_{dec,i}\,scale.
 | `b_dec`, `center` | `[input_width]` |
 | `scale` | `[1]` |
 
-manifest에는 원본 checkpoint SHA-256, 현재 sparse edit 상태의 SHA-256, 모델·토크나이저 메타데이터 지문, backend, compute dtype, revision, 모듈 이름, normalization, activation sampling 범위, train/holdout 데이터 지문, train prompt 지문, PyTorch/NumPy 버전, 가중치 파일 SHA-256이 포함됩니다.
+manifest에는 원본 checkpoint SHA-256, 현재 sparse edit 상태의 SHA-256, 모델·토크나이저 메타데이터 지문, backend, compute dtype, revision, 모듈 이름, normalization, activation sampling 범위, train/holdout 데이터 지문, train prompt 문자열 지문과 실제 토큰 입력 지문, PyTorch/NumPy 버전, 가중치 파일 SHA-256이 포함됩니다.
+
+`training.prompt_sha256`은 기존의 앞뒤 공백을 제거한 문자열 지문입니다. `training.prompt_token_sha256`은 실제 prompt 토큰 ID 목록과 scheme 이름을 함께 해시한 지문이며, `training.prompt_fingerprint_scheme`은 `nwl-prompt-token-ids-v1`이어야 합니다. 모델·토크나이저 identity는 manifest의 별도 필드로 함께 묶습니다. 로더는 두 지문 목록의 개수·SHA-256 형식·고유성을 검사합니다. 문자열만 저장한 `nwl-relu-sae-v1` artifact나 scheme이 빠진 artifact는 자동 승격하지 않고 거부합니다. 토큰 분리 근거가 있는 새 artifact를 학습해야 합니다.
 
 `load_sae`는 위 계약을 검증하며 shape·dtype·유한성·모델 identity·revision·파일 hash가 다르면 거부합니다. checkpoint를 편집한 뒤에는 새 artifact가 필요합니다. Undo로 수치를 되돌려도 revision이 바뀌므로 기존 artifact는 자동 재승인하지 않습니다. 적용 중인 외부 hook이나 환경 전체를 암호학적으로 증명하는 장치는 아니며, 외부 manifest의 학습 데이터 주장은 제공자의 선언입니다.
 
@@ -194,5 +196,6 @@ PyTorch의 [forward hook API](https://docs.pytorch.org/docs/stable/generated/tor
 - 실제 SAE 학습 오차, holdout 재구성, 행동 변화가 계산되는지.
 - feature scale 1의 no-op, scale 0의 실측 변화, 모델 가중치 보존.
 - artifact 변조, revision 변경, split 중복, 취소 시 파일 생성 방지.
+- 서로 다른 문자열의 unknown-token 충돌, 실제 BOS fallback 충돌, 평가 입력의 학습 토큰 중복 표시, 구형·미확인 지문 scheme 거부.
 
 이 테스트가 대형 모델의 의미 해석 능력이나 GPU 성능을 검증한 것은 아닙니다. 수치적·실행상 계약과 측정의 연결을 검증합니다.

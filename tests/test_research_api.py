@@ -1,4 +1,6 @@
 """Real queued protocols, identity binding and public HTTP boundaries."""
+import json
+import os
 import threading
 import time
 
@@ -111,7 +113,16 @@ def test_cancel_endpoint_remains_responsive_and_model_mutations_are_rejected(cli
         assert client.post("/api/undo", json={}).status_code == 409
         assert client.post("/api/open", json={"path": "tiny-demo"}).status_code == 409
         assert client.get("/api/state").status_code == 409
-        assert client.get("/api/experiments").status_code == 409
+        assert client.get("/api/experiments").status_code == 200
+        assert client.get("/api/experiments/export").status_code == 200
+        # A newly opened page has no cached token and must still be able to cancel.
+        del client.headers["X-NWL-Token"]
+        session = client.get("/api/session")
+        assert session.status_code == 200
+        assert session.headers["cache-control"] == "no-store"
+        assert session.json()["session_id"] == lab.session_id
+        assert client.get("/api/session", headers={"Origin": "https://example.com"}).status_code == 403
+        client.headers["X-NWL-Token"] = session.json()["token"]
         cancelled = client.post(f"/api/jobs/{job['id']}/cancel", json={})
         assert cancelled.status_code == 200 and cancelled.json()["cancel_requested"]
         assert not cleaned
@@ -200,3 +211,50 @@ def test_narrow_certificate_is_scoped_and_recorded(client):
     assert result["tensor"] == "head.weight"
     assert len(result["assumptions"]) >= 4
     assert result["experiment_id"]
+
+
+def test_applied_proposal_reports_committed_state_when_journal_write_fails(client, monkeypatch):
+    lab = client.app.state.lab
+    response = client.post("/api/optimize", json={
+        "target_examples": [example("hello", " blue")],
+        "preserve_examples": [example("good", " morning")],
+        "tensor": "head.weight", "step_size": 0.01, "max_parameters": 64,
+    })
+    assert response.status_code == 200, response.text
+    proposal = response.json()
+    assert proposal["changes"]
+    original_files = {path: path.read_bytes() for path in lab.models_dir.rglob("*.safetensors")}
+
+    def fail_journal(*args, **kwargs):
+        raise OSError("Simulated full journal disk")
+
+    monkeypatch.setattr(lab, "record", fail_journal)
+    applied = client.post("/api/proposals/apply", json={"experiment_id": proposal["experiment_id"]})
+    assert applied.status_code == 200, applied.text
+    outcome = applied.json()
+    assert outcome["committed"] is True
+    assert outcome["journal_status"] == "unconfirmed" and outcome["journal_warning"]
+    assert outcome["model"]["revision"] == 1
+    patch = client.get("/api/patch").json()
+    assert patch["edits"]
+    retried = client.post("/api/proposals/apply", json={"experiment_id": proposal["experiment_id"]})
+    assert retried.status_code == 400
+    assert client.get("/api/state").json()["model"]["revision"] == 1
+    assert client.get("/api/patch").json()["edits"] == patch["edits"]
+    assert {path: path.read_bytes() for path in original_files} == original_files
+
+
+def test_sae_artifact_listing_keeps_newest_manifests_not_largest_random_ids(client):
+    root = client.app.state.lab.sae_dir
+    for index in range(130):
+        directory = root / f"{index:032x}"
+        directory.mkdir()
+        manifest = directory / "nwl_sae.json"
+        manifest.write_text(json.dumps({"fixture": index}), encoding="utf-8")
+        timestamp = 1_700_000_000 - index
+        os.utime(manifest, (timestamp, timestamp))
+    result = client.get("/api/sae")
+    assert result.status_code == 200
+    artifacts = result.json()["artifacts"]
+    assert len(artifacts) == 128
+    assert [row["id"] for row in artifacts] == [f"{index:032x}" for index in range(128)]
