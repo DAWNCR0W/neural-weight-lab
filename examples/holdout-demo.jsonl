@@ -1,0 +1,7 @@
+{"id":"edit-sky","prompt":"the sky is","target":" blue","group":"facts","split":"edit"}
+{"id":"edit-double","prompt":"2 + 2 =","target":" 4","group":"arithmetic","split":"edit"}
+{"id":"validation-sun","prompt":"the sun is","target":" bright","group":"facts","split":"validation"}
+{"id":"validation-greeting","prompt":"good","target":" morning","group":"greeting","split":"validation"}
+{"id":"holdout-greeting","prompt":"hello","target":" world","group":"greeting","split":"holdout"}
+{"id":"holdout-addition","prompt":"1 + 1 =","target":" 2","group":"arithmetic","split":"holdout"}
+{"id":"holdout-welcome","prompt":"welcome","target":" friend","group":"language","split":"holdout"}

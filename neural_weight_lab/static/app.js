@@ -52,6 +52,7 @@ const state = {
   history:[],experiments:[],results:{},resultMeta:{},busy:false,menu:false,exportPath:'',
   fields:{prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
+const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit});
 function toast(message, error = false) {
   const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
   node.textContent = message;
@@ -98,6 +99,7 @@ function selectCell(r,c,paint=true) {
 }
 async function openModel(path,demo=false) {
   state.server=await api(demo?'/demo':'/open',demo?{}:{path});
+  research.reset();
   state.results={};state.resultMeta={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
   await loadTensors();await loadModels();state.tensor=state.tensors.find(t=>t.editable!==false && t.shape?.length===2)?.name || state.tensors[0]?.name || null;
   await loadView(true);state.tab='explorer';state.menu=false;render();toast(demo?'Opened the executable demo checkpoint.':'Opened the checkpoint. Source files remain read-only.');
@@ -116,18 +118,18 @@ function tensorList(){
 function render() {
   if(!state.server)return;
   const m=state.server.model;
-  const names={explorer:'Weight explorer',analysis:'Interventions',experiments:'Experiment history',history:'Versions · export'};
+  const names={explorer:'Weight explorer',analysis:'Interventions',experiments:'Experiment history',history:'Versions · export',research:'Research protocols'};
   $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}">
     <aside class="sidebar" aria-label="Workspace navigation">
       <a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL RESEARCH WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button>
-      <nav class="side-nav" aria-label="Main menu">${[['explorer','grid','Weight explorer','01'],['analysis','flask','Interventions','02'],['experiments','graph','Experiment history','03'],['history','clock','Versions · export','04']].map(([id,i,label,n])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}">${icon(i)}${label}<span class="nav-number">${n}</span></button>`).join('')}</nav>
+      <nav class="side-nav" aria-label="Main menu">${[['explorer','grid','Weight explorer','01'],['analysis','flask','Interventions','02'],['research','target','Research protocols','03'],['experiments','graph','Experiment history','04'],['history','clock','Versions · export','05']].map(([id,i,label,n])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}">${icon(i)}${label}<span class="nav-number">${n}</span></button>`).join('')}</nav>
       <div class="side-section-head"><span>MODEL TENSORS</span><span class="tensor-count">${count(state.tensors.length)}</span></div>
       <div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="Find tensors by name" value="${esc(state.query)}" aria-label="Search tensors" autocomplete="off"></div>
       <div class="tensor-list" id="tensor-list">${tensorList()}</div>
       <div class="sidebar-footer"><span class="live-dot"></span>Running locally<span class="version">v${esc(state.server.version||'0.1.0')}</span></div>
     </aside>
     <div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="section-name">Workspace</span><span class="separator">/</span><span class="current">${esc(m?.name||'Select a checkpoint')}</span></div><div class="topbar-right"><span class="local-pill"><span class="live-dot"></span> LOCAL ONLY</span><button class="small" data-action="demo">${icon('play')}Open demo</button>${m?`<button class="small ghost" data-action="tab" data-tab="history">${icon('down')}Export</button>`:''}</div></header>
-    <main id="main" tabindex="-1">${!m?emptyView():`<div class="page-head"><div><div class="page-kicker">${state.tab==='analysis'?'MEASURE, THEN UNDERSTAND':state.tab==='experiments'?'REPRODUCIBLE EVIDENCE':state.tab==='history'?'EVERY CHANGE, ACCOUNTED FOR':'EXPLORE THE WEIGHTS'}</div><h1>${names[state.tab]}</h1><p>${state.tab==='explorer'?'Inspect values, edit them, and measure their effects.':state.tab==='analysis'?'Intervene on selected weights and compare observed output changes with predictions.':state.tab==='experiments'?'Measured execution results saved with their model revisions.':'Source files are preserved. Review your edits and save them separately.'}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="analysis">${icon('flask')}Run experiments</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:`<span class="badge neutral">${esc(state.server.runtime?.backend||'checkpoint')} · r${m.revision??0}</span>`}</div></div>${state.tab==='explorer'?modelSummary()+explorer():state.tab==='analysis'?analysisView():state.tab==='experiments'?experimentsView():historyView()}`}
+    <main id="main" tabindex="-1">${!m?emptyView():`<div class="page-head"><div><div class="page-kicker">${state.tab==='research'?'TEST YOUR HYPOTHESES':state.tab==='analysis'?'MEASURE, THEN UNDERSTAND':state.tab==='experiments'?'REPRODUCIBLE EVIDENCE':state.tab==='history'?'EVERY CHANGE, ACCOUNTED FOR':'EXPLORE THE WEIGHTS'}</div><h1>${names[state.tab]}</h1><p>${state.tab==='explorer'?'Inspect values, edit them, and measure their effects.':state.tab==='research'?'Test interpretation and editing hypotheses with independent evaluation and measured interventions.':state.tab==='analysis'?'Intervene on selected weights and compare observed output changes with predictions.':state.tab==='experiments'?'Measured execution results saved with their model revisions.':'Source files are preserved. Review your edits and save them separately.'}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="analysis">${icon('flask')}Run experiments</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:`<span class="badge neutral">${esc(state.server.runtime?.backend||'checkpoint')} · r${m.revision??0}</span>`}</div></div>${state.tab==='explorer'?modelSummary()+explorer():state.tab==='analysis'?analysisView():state.tab==='research'?research.view():state.tab==='experiments'?experimentsView():historyView()}`}
       <div class="evidence-footer">${icon('shield')}<span>Results apply to the measured inputs and model revision. They do not establish semantic meaning or guarantee performance preservation on all inputs.</span></div>
     </main></div></div>`;
 }
@@ -228,6 +230,7 @@ async function setTab(tab){
   state.tab=tab;state.menu=false;
   if(tab==='history'){state.history=(await api('/history')).history||[];await loadModels();}
   if(tab==='experiments')state.experiments=(await api('/experiments')).experiments||[];
+  if(tab==='research')await research.load();
   render();
 }
 function parseExamples(key){let parsed;try{parsed=JSON.parse(state.fields[key]);}catch{throw new Error('Evaluation data is not valid JSON.');}if(!Array.isArray(parsed)||!parsed.length)throw new Error('Provide at least one evaluation example.');for(const e of parsed){if(typeof e.prompt!=='string'||typeof e.target!=='string'||!e.target.length)throw new Error('Every example requires a string prompt and a nonempty string target.');}return parsed;}
@@ -245,11 +248,13 @@ async function runAnalysis(){
 }
 async function download(path,filename){const result=await api(path);const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('input',event=>{
+  research.input(event);
   const el=event.target;if(el.id==='tensor-search'){state.query=el.value;$('#tensor-list').innerHTML=tensorList();}
   if(el.dataset.field)state.fields[el.dataset.field]=el.value;
 });
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');if(!button){if(state.menu&&(event.target.classList?.contains('shell')||event.target.closest('.workspace'))){state.menu=false;render();}return;}event.preventDefault();const act=button.dataset.action;
+  if(act.startsWith('research-')){research.handleAction(button);return;}
   if(act==='menu'){state.menu=!state.menu;render();return;}
   if(act==='home'){state.tab='explorer';state.menu=false;render();return;}
   if(act==='focus-model'){$('#model-select')?.focus();return;}
@@ -278,6 +283,7 @@ document.addEventListener('click',event=>{
   });
 });
 document.addEventListener('submit',event=>{
+  const researchForm=event.target.closest('[data-research-form]');if(researchForm){event.preventDefault();research.submit(researchForm.dataset.researchForm);return;}
   const form=event.target.closest('[data-form]');if(!form)return;event.preventDefault();const data=new FormData(form),kind=form.dataset.form;
   action(kind==='analysis'?'Running the model and measuring effects…':kind==='export'?'Saving edits to a new checkpoint…':'Processing…',async()=>{
     if(kind==='open')await openModel(String(data.get('path')));
@@ -289,6 +295,7 @@ document.addEventListener('submit',event=>{
   });
 });
 document.addEventListener('change',event=>{
+  research.change(event);
   if(event.target.id!=='patch-file')return;const file=event.target.files?.[0];if(!file)return;
   action('Validating the source and applying the patch…',async()=>{
     if(file.size>10*1024*1024)throw new Error('UI patch uploads support files up to 10 MiB.');let patch;try{patch=JSON.parse(await file.text());}catch{throw new Error('Invalid patch JSON file.');}

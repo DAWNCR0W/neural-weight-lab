@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "neural-weight-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local workbench for reproducible neural weight editing and causal experiments"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "Proprietary"}
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
 authors = [{name = "DAWNCR0W"}]
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.9,<3",
@@ -17,7 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 research = ["torch>=2.5,<3", "transformers>=4.46,<5"]
-dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.9,<1"]
+evaluation = ["torch>=2.5,<3", "transformers>=4.46,<5", "lm-eval>=0.4.13,<0.5", "datasets>=2.16,<4", "huggingface-hub>=0.34,<1"]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.9,<1", "build>=1.2,<2"]
 
 [project.scripts]
 nwl = "neural_weight_lab.cli:main"
