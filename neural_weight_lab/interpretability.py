@@ -294,7 +294,7 @@ def contrastive_profile(runtime, module, examples, top_k=6, cancel=None):
     activations, baselines, positions = [], [], []
     for example in checked:
         value, position, _ = _capture_prompt(runtime, layer, example["prompt"], cancel=cancel)
-        activations.append(value[0].double().cpu().numpy())
+        activations.append(value[0].cpu().double().numpy())
         positions.append(position[0])
         baselines.append(_score(runtime, example, cancel))
     matrix = np.asarray(activations)
