@@ -1,0 +1,16 @@
+{
+  "name": "neural-weight-lab-ui-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DOM integration tests against the real local Python research server",
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4"
+  }
+}

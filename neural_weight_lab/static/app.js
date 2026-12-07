@@ -1,0 +1,306 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const icons = {
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  flask:'<path d="M9 3h6M10 3v7L5 19a1.4 1.4 0 0 0 1.2 2h11.6a1.4 1.4 0 0 0 1.2-2l-5-9V3M8 15h8"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  layers:'<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+  folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>',
+  play:'<path d="m8 4 12 8-12 8V4Z"/>',
+  arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  down:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  up:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>',
+  undo:'<path d="M4 10h9a7 7 0 0 1 0 14M4 10l5-5M4 10l5 5" transform="translate(0 -3)"/>',
+  redo:'<path d="M20 7h-9a7 7 0 0 0 0 14M20 7l-5-5M20 7l-5 5"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
+  shield:'<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
+  cross:'<path d="m6 6 12 12M6 18 18 6"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  sliders:'<path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',
+  graph:'<path d="M3 3v18h18M6 15l4-5 4 3 6-9"/>',
+  code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  chevron:'<path d="m9 5 7 7-7 7"/>',
+  refresh:'<path d="M20 7V3m0 4h-4M4 17v4m0-4h4M5 7a8 8 0 0 1 14-2l1 2M4 17l1 2a8 8 0 0 0 14-2"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>'
+};
+const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.info}</svg>`;
+const brand = '<svg viewBox="0 0 38 40" aria-hidden="true"><path d="M5 32V8l28 24V8" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="5" cy="8" r="3" fill="currentColor"/><circle cx="33" cy="32" r="3" fill="currentColor"/></svg>';
+const number = (value, digits = 5) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+  const n = Number(value);
+  if (n === 0) return '0.00000';
+  return Math.abs(n) < .0001 || Math.abs(n) >= 10000 ? n.toExponential(3) : n.toFixed(digits);
+};
+const signed = n => (Number(n) > 0 ? '+' : '') + number(n, 5);
+const count = value => Number(value || 0).toLocaleString('en-US');
+const compact = value => new Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:2}).format(Number(value || 0));
+const bytes = value => {
+  const n = Number(value || 0);
+  if (n < 1024) return `${n} B`;
+  const i = Math.min(4, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / 1024 ** i).toFixed(i < 2 ? 1 : 2)} ${['B','KiB','MiB','GiB','TiB'][i]}`;
+};
+const time = value => { try { return new Date(value).toLocaleString('en-US', {month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}); } catch { return String(value); } };
+const defaults = [{prompt:'hello',target:' world',group:'sample'},{prompt:'good',target:' morning',group:'sample'}];
+const state = {
+  server:null, models:[], tensors:[], tensor:null, view:null, selection:null,
+  tab:'explorer', analysis:'sensitivity', query:'', numeric:false, row:0,col:0,rows:16,cols:16,
+  history:[],experiments:[],results:{},resultMeta:{},busy:false,menu:false,exportPath:'',
+  fields:{prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
+};
+function toast(message, error = false) {
+  const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
+  node.textContent = message;
+  const close = document.createElement('button'); close.className='close-toast';close.setAttribute('aria-label','Dismiss notification');close.textContent='×';close.onclick=()=>node.remove();node.append(close);
+  $('#toast-region').append(node);setTimeout(()=>node.remove(), error?15000:7500);
+}
+async function api(path, data) {
+  const options = {headers:{'Accept':'application/json'}};
+  if (data !== undefined) {options.method='POST';options.headers['Content-Type']='application/json';options.headers['X-NWL-Token']=state.server?.token || '';options.body=JSON.stringify(data);}
+  const response = await fetch('/api'+path, options);
+  let result;try {result=await response.json();} catch {throw new Error(`The server returned an unreadable response (${response.status}).`);}
+  if (!response.ok) {
+    const detail = typeof result.detail === 'string' ? result.detail : result.detail ? JSON.stringify(result.detail) : result.error || `Request failed (${response.status})`;
+    throw new Error(detail);
+  }
+  return result;
+}
+async function action(label, fn) {
+  if (state.busy) return;
+  state.busy=true;$('#busy-text').textContent=label;$('#busy-overlay').hidden=false;document.body.setAttribute('aria-busy','true');
+  try {await fn();}catch(error){toast(error.message,true);}finally{state.busy=false;$('#busy-overlay').hidden=true;document.body.removeAttribute('aria-busy');}
+}
+async function loadState() {state.server=await api('/state');}
+async function loadModels() {const result=await api('/models');state.models=result.models||[];}
+async function loadTensors() {const result=await api('/tensors');state.tensors=result.tensors||[];}
+async function loadView(reset=false) {
+  if (!state.tensor) return;
+  if(reset){state.row=0;state.col=0;state.selection=null;}
+  state.view=await api('/tensor?'+new URLSearchParams({name:state.tensor,row:state.row,col:state.col,rows:state.rows,cols:state.cols}));
+  state.row=state.view.row??state.row;state.col=state.view.col??state.col;
+  const values=state.view.values||[];
+  if(!state.selection || !visibleSelection()) {if(values[0]?.length) selectCell(0,0,false);else state.selection=null;}
+  else selectCell(state.selection.row-state.row,state.selection.col-state.col,false);
+}
+function visibleSelection(){return state.selection && state.selection.row>=state.row && state.selection.row<state.row+(state.view?.values?.length||0) && state.selection.col>=state.col && state.selection.col<state.col+(state.view?.values?.[0]?.length||0);}
+function indicesFor(row,col) {
+  const shape=state.view?.shape||[];if(!shape.length)return[];if(shape.length===1)return[col];
+  const indices=[col];for(let i=shape.length-2;i>=0;i--){indices.unshift(row%shape[i]);row=Math.floor(row/shape[i]);}return indices;
+}
+function selectCell(r,c,paint=true) {
+  const row=state.row+r,col=state.col+c;
+  state.selection={row,col,indices:indicesFor(row,col),value:state.view.values[r][c],original:state.view.original_values?.[r]?.[c]??state.view.values[r][c]};
+  if(paint)render();
+}
+async function openModel(path,demo=false) {
+  state.server=await api(demo?'/demo':'/open',demo?{}:{path});
+  state.results={};state.resultMeta={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
+  await loadTensors();await loadModels();state.tensor=state.tensors.find(t=>t.editable!==false && t.shape?.length===2)?.name || state.tensors[0]?.name || null;
+  await loadView(true);state.tab='explorer';state.menu=false;render();toast(demo?'Opened the executable demo checkpoint.':'Opened the checkpoint. Source files remain read-only.');
+}
+async function refreshAfterEdit() {await loadState();await loadView();const h=await api('/history');state.history=h.history||[];render();}
+function modelSummary(){const m=state.server.model;return `<div class="model-summary">
+  <div class="metric"><div class="metric-label">PARAMETERS ${icon('cpu')}</div><div class="metric-value">${compact(m.parameters)}</div><div class="metric-desc">${count(m.parameters)} scalar weights</div></div>
+  <div class="metric"><div class="metric-label">TENSORS ${icon('layers')}</div><div class="metric-value">${count(typeof m.tensors==='number'?m.tensors:state.tensors.length)}</div><div class="metric-desc">${esc(m.format||'SafeTensors')} · ${bytes(m.bytes)}</div></div>
+  <div class="metric"><div class="metric-label">CURRENT REVISION ${icon('clock')}</div><div class="metric-value">r${m.revision??0}</div><div class="metric-desc">Original weights + reversible edits</div></div>
+  <div class="metric"><div class="metric-label">MODIFIED VALUES ${icon('sliders')}</div><div class="metric-value">${count(typeof m.edits==='number'?m.edits:0)}<small>weights</small></div><div class="metric-desc">Export to a new checkpoint</div></div>
+</div>`;}
+function tensorList(){
+  const matching=state.tensors.filter(t=>t.name.toLowerCase().includes(state.query.toLowerCase()));
+  return matching.length?matching.map(t=>`<button class="tensor-item ${state.tensor===t.name?'selected':''}" data-action="tensor" data-name="${esc(t.name)}" title="${esc(t.name)}" aria-pressed="${state.tensor===t.name}"><span class="name">${esc(t.name)}</span><span class="shape">${esc(t.shape?.length?t.shape.join(' × '):'scalar')} <span class="dot-separator">·</span> ${esc(t.dtype)}</span></button>`).join(''):`<div class="side-placeholder">${state.server?.model?'No matching tensors.':'Open a checkpoint to view<br>its tensors here.'}</div>`;
+}
+function render() {
+  if(!state.server)return;
+  const m=state.server.model;
+  const names={explorer:'Weight explorer',analysis:'Interventions',experiments:'Experiment history',history:'Versions · export'};
+  $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}">
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL RESEARCH WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button>
+      <nav class="side-nav" aria-label="Main menu">${[['explorer','grid','Weight explorer','01'],['analysis','flask','Interventions','02'],['experiments','graph','Experiment history','03'],['history','clock','Versions · export','04']].map(([id,i,label,n])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}">${icon(i)}${label}<span class="nav-number">${n}</span></button>`).join('')}</nav>
+      <div class="side-section-head"><span>MODEL TENSORS</span><span class="tensor-count">${count(state.tensors.length)}</span></div>
+      <div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="Find tensors by name" value="${esc(state.query)}" aria-label="Search tensors" autocomplete="off"></div>
+      <div class="tensor-list" id="tensor-list">${tensorList()}</div>
+      <div class="sidebar-footer"><span class="live-dot"></span>Running locally<span class="version">v${esc(state.server.version||'0.1.0')}</span></div>
+    </aside>
+    <div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="section-name">Workspace</span><span class="separator">/</span><span class="current">${esc(m?.name||'Select a checkpoint')}</span></div><div class="topbar-right"><span class="local-pill"><span class="live-dot"></span> LOCAL ONLY</span><button class="small" data-action="demo">${icon('play')}Open demo</button>${m?`<button class="small ghost" data-action="tab" data-tab="history">${icon('down')}Export</button>`:''}</div></header>
+    <main id="main" tabindex="-1">${!m?emptyView():`<div class="page-head"><div><div class="page-kicker">${state.tab==='analysis'?'MEASURE, THEN UNDERSTAND':state.tab==='experiments'?'REPRODUCIBLE EVIDENCE':state.tab==='history'?'EVERY CHANGE, ACCOUNTED FOR':'EXPLORE THE WEIGHTS'}</div><h1>${names[state.tab]}</h1><p>${state.tab==='explorer'?'Inspect values, edit them, and measure their effects.':state.tab==='analysis'?'Intervene on selected weights and compare observed output changes with predictions.':state.tab==='experiments'?'Measured execution results saved with their model revisions.':'Source files are preserved. Review your edits and save them separately.'}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="analysis">${icon('flask')}Run experiments</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:`<span class="badge neutral">${esc(state.server.runtime?.backend||'checkpoint')} · r${m.revision??0}</span>`}</div></div>${state.tab==='explorer'?modelSummary()+explorer():state.tab==='analysis'?analysisView():state.tab==='experiments'?experimentsView():historyView()}`}
+      <div class="evidence-footer">${icon('shield')}<span>Results apply to the measured inputs and model revision. They do not establish semantic meaning or guarantee performance preservation on all inputs.</span></div>
+    </main></div></div>`;
+}
+function modelOptions(){return `<option value="">Select a checkpoint</option>${state.models.map(m=>`<option value="${esc(m.path)}">${esc(m.name||m.path)}</option>`).join('')}`;}
+function emptyView(){
+  const dots=Array.from({length:49},(_,i)=>{const x=22+(i%7)*43,y=28+Math.floor(i/7)*39;return `<circle cx="${x}" cy="${y}" r="${[0,10,17,24,31,38,48].includes(i)?5:2}" fill="${[0,10,17,24,31,38,48].includes(i)?'#c4e98c':'#496149'}"/>`;}).join('');
+  return `<div class="empty-workspace"><div class="empty-copy"><div class="page-kicker">YOUR MODEL. UNDER THE MICROSCOPE.</div><h1>Measure weight changes.<br><span>Keep the evidence.</span></h1><p>Start with the actual model values.<br>Inspect weights, make small edits, and<br>measure the difference between predictions and observed output.</p><div class="empty-actions"><button class="primary" data-action="demo">${icon('play')}Start with the demo</button><button class="ghost" data-action="focus-model">Open checkpoint ${icon('arrow')}</button></div><div class="empty-foot">OFFLINE DEMO · REAL INFERENCE · NO API KEY</div></div><div class="welcome-art" aria-hidden="true"><svg viewBox="0 0 305 305"><path d="M22 28 151 67 151 106 151 145 151 184 151 223 280 262" stroke="#c4e98c" stroke-width="1.3" opacity=".7" fill="none"/><path d="M22 106 108 145 194 106 237 184M65 223 151 184 237 223" fill="none" stroke="#719e73" opacity=".35"/><path d="M22 67h258M22 106h258M22 145h258M22 184h258M22 223h258M65 28v234M108 28v234M151 28v234M194 28v234M237 28v234" stroke="#27402c" stroke-width=".5"/>${dots}<circle cx="151" cy="145" r="14" fill="none" stroke="#c4e98c" stroke-width=".8" opacity=".6"/></svg><div class="art-caption">OBSERVE → INTERVENE → MEASURE</div></div></div>
+  <form class="model-picker" data-form="open"><label>Local checkpoint<select id="model-select" name="path" required>${modelOptions()}</select><span class="small-label">${esc(state.server.models_dir||'configured model directory')} · SafeTensors models</span></label><button type="button" class="ghost" data-action="refresh-models" title="Refresh model list">${icon('refresh')}</button><button class="primary" type="submit">${icon('folder')}Open</button></form>
+  <div class="welcome-grid"><div class="welcome-card">${icon('grid')}<h3>Explore bounded windows</h3><p>Read actual weights with memory mapping and small windows. Edit individual cells and compare them with the source.</p></div><div class="welcome-card">${icon('flask')}<h3>Test predictions with experiments</h3><p>Compare gradient predictions with measured interventions. Review both the scores and the scope of validation.</p></div><div class="welcome-card">${icon('clock')}<h3>Reversible edits</h3><p>Manage experiments with undo, redo, and edit patches. Preserve source files and export a new checkpoint.</p></div></div>`;
+}
+function explorer(){
+  if(!state.view)return `<div class="panel"><div class="history-empty">Select a tensor from the sidebar.</div></div>`;
+  const v=state.view,selected=state.selection,values=v.values||[],ncols=values[0]?.length||0;
+  const dims=v.matrix_shape||[values.length,ncols],stats=v.stats||{};
+  let max=Math.max(...values.flat().filter(Number.isFinite).map(Math.abs),.000001);
+  const cells=[];cells.push('<span class="matrix-label"></span>');
+  for(let c=0;c<ncols;c++)cells.push(`<span class="matrix-label">${c+state.col}</span>`);
+  values.forEach((row,r)=>{cells.push(`<span class="matrix-label row">${r+state.row}</span>`);row.forEach((value,c)=>{
+    const intensity=Number.isFinite(value)?Math.min(1,Math.abs(value)/max):0;const base=value>=0?[31,52,48]:[55,36,32],to=value>=0?[88,168,147]:[178,107,91];const color=base.map((b,i)=>Math.round(b+(to[i]-b)*intensity));
+    const current=selected?.row===r+state.row&&selected?.col===c+state.col;const original=v.original_values?.[r]?.[c]??value,changed=original!==value;
+    cells.push(`<button class="cell ${current?'selected':''} ${changed?'changed':''}" style="--cell-color:rgb(${color.join(',')})" data-action="cell" data-row="${r}" data-col="${c}" title="[${indicesFor(r+state.row,c+state.col).join(', ')}] = ${esc(value)}${changed?' (modified)':''}" aria-label="Weight ${indicesFor(r+state.row,c+state.col).join(', ')}: ${esc(value)}" aria-pressed="${current}">${state.numeric?esc(number(value,3)):''}</button>`);
+  });});
+  return `<div class="explorer-grid"><section class="panel"><div class="panel-head"><div><div class="tensor-title">${esc(v.name)}</div><div class="tensor-meta"><span class="badge">${esc(v.shape?.length?v.shape.join(' × '):'scalar')}</span><span class="badge">${esc(state.tensors.find(t=>t.name===state.tensor)?.dtype||'')}</span><span class="badge neutral">LIVE VALUES</span></div></div><div class="toggle-group" aria-label="Weight display mode"><button class="${state.numeric?'':'active'}" data-action="display" data-mode="heatmap" aria-label="Show heatmap" aria-pressed="${!state.numeric}">${icon('grid')}</button><button class="${state.numeric?'active':''}" data-action="display" data-mode="numeric" aria-label="Show numeric matrix" aria-pressed="${state.numeric}">123</button></div></div>
+  <form class="matrix-toolbar" data-form="window"><div class="matrix-coordinates"><label>ROW <input type="number" name="row" value="${state.row}" min="0" max="${Math.max(0,dims[0]-1)}" aria-label="Starting row"></label><label>COL <input type="number" name="col" value="${state.col}" min="0" max="${Math.max(0,dims[1]-1)}" aria-label="Starting column"></label><button type="submit">Go</button></div><span class="caption mono">${values.length} × ${ncols} window</span></form>
+  <div class="matrix-wrapper"><div class="matrix ${state.numeric?'numeric':''}" style="grid-template-columns:25px repeat(${Math.max(1,ncols)}, minmax(0, 1fr))" role="group" aria-label="Actual weight matrix">${cells.join('')}</div></div>
+  <div class="matrix-caption"><span>Select a cell to inspect its exact value.</span><span class="legend"><span>−${number(max,2)}</span><span class="legend-scale"></span><span>+${number(max,2)}</span></span></div>
+  <div class="page-controls"><span class="mono">${state.row}–${state.row+values.length-1} / ${count(dims[0])} rows</span><div class="page-control-group"><button class="small ghost" data-action="page" data-axis="row" data-step="-1" ${state.row===0?'disabled':''}>↑ Previous rows</button><button class="small ghost" data-action="page" data-axis="row" data-step="1" ${state.row+values.length>=dims[0]?'disabled':''}>↓ Next rows</button><button class="small ghost" data-action="page" data-axis="col" data-step="-1" ${state.col===0?'disabled':''}>←</button><button class="small ghost" data-action="page" data-axis="col" data-step="1" ${state.col+ncols>=dims[1]?'disabled':''}>→</button></div></div>
+  <div class="stats-grid">${[['MIN',stats.min],['MAX',stats.max],['MEAN',stats.mean],['STD',stats.std]].map(([label,val])=>`<div><div class="stat-label">${label}</div><div class="stat-number">${number(val,5)}</div></div>`).join('')}</div><div class="caption" style="padding:0 20px 12px;background:#12191c">Statistics scope: ${esc(stats.scope||'Current window')} · Colors show relative magnitude within the current window.</div>
+  </section><div class="right-stack">${editorPanel()}<section class="panel"><div class="panel-head"><h3>${icon('sliders')}Edit the visible window</h3></div><div class="panel-body"><form class="form-stack" data-form="transform"><label>Operation<select name="operation"><option value="scale">Scale · multiply values</option><option value="add">Add · offset values</option><option value="zero">Zero · set values to 0</option></select></label><label>Operation value<input name="value" type="number" value="1.1" step="any" required></label><button type="submit" ${editable()?'':'disabled'}>Apply to ${values.length*ncols} displayed values</button></form><p class="hint">Only the current window is changed. The edit is recorded as one undoable operation.</p></div></section><div class="callout">${icon('info')}<p>Weight magnitude and color do not establish meaning or importance. Use <strong>Interventions</strong> to measure effects on selected inputs.</p></div></div></div>`;
+}
+function editable(){return state.tensors.find(t=>t.name===state.tensor)?.editable!==false;}
+function editorPanel(){const s=state.selection;if(!s)return'';return `<section class="panel"><div class="panel-head"><h3>${icon('target')}Selected weight</h3><span class="badge ${s.value!==s.original?'accent':''}">${s.value!==s.original?'MODIFIED':'ORIGINAL'}</span></div><div class="panel-body"><div class="selection-index"><span class="muted">PARAMETER INDEX</span>W[${s.indices.join(', ')}]</div><div class="value-pair"><div><div class="label">Original</div><div class="value muted" title="${esc(s.original)}">${number(s.original,6)}</div></div><div><div class="label">Current</div><div class="value" title="${esc(s.value)}">${number(s.value,6)}</div></div></div><form class="form-stack" data-form="edit"><label>New weight value<input name="value" type="number" step="any" value="${esc(s.value)}" required ${editable()?'':'disabled'} aria-label="New weight value"></label><button class="primary form-action" type="submit" ${editable()?'':'disabled'}>${icon('check')}Apply edit</button></form><button class="ghost form-action" data-action="analyze-selection">${icon('flask')}Analyze this weight</button><p class="hint">${editable()?'The applied value is rounded to the storage dtype.':'This dtype is read-only.'} Source files are unchanged.</p></div></section>`;}
+function analysisView(){
+  const runtime=state.server.runtime||{},available=runtime.available!==false;
+  const kinds=[['sensitivity','Sensitivity'],['evaluate','Evaluation'],['rank','Find candidates'],['ablate','Ablation'],['decompose','SVD'],['optimize','Constrained editing'],['predict','Generation'],['activations','Activations']];
+  return `<div class="run-context"><span class="badge ${available?'accent':'warn'}">${available?'RUNTIME READY':'RUNTIME UNAVAILABLE'}</span><span>${esc(runtime.backend||'Unknown')}</span><span class="dot-separator">·</span><span>r${state.server.model.revision??0}</span><span class="dot-separator">·</span><span>${esc(runtime.model_type||'')}</span></div>${!available?`<div class="callout warning mb">${icon('info')}<p>${esc(runtime.reason||'The execution backend is unavailable for this checkpoint. Check its dependencies and model configuration, or use the offline demo.')}</p></div>`:''}
+  <div class="analysis-tabs" role="tablist" aria-label="Analysis method">${kinds.map(([id,label])=>`<button class="${state.analysis===id?'active':''}" data-action="analysis-tab" data-kind="${id}" role="tab" aria-selected="${state.analysis===id}">${label}</button>`).join('')}</div>
+  <div class="analysis-layout"><section class="panel"><div class="panel-head"><h2>${icon('flask')}Experiment settings</h2><span class="badge">${esc(state.analysis.toUpperCase())}</span></div><div class="panel-body">${analysisForm(available)}</div></section><section class="panel analysis-result"><div class="panel-head"><h2>${icon('graph')}Measured results</h2>${state.results[state.analysis]?`<span class="badge ${resultStale(state.analysis)?'warn':'accent'}">${resultStale(state.analysis)?'PREVIOUS REVISION':'MEASURED'} · r${state.resultMeta[state.analysis]?.revision??'?'}</span>`:`<span class="badge">NOT RUN</span>`}</div><div class="panel-body">${state.results[state.analysis]?resultView(state.analysis,state.results[state.analysis]):`<div class="result-placeholder">${icon('graph')}<h3>No experiment results yet.</h3><p>Review the settings and run an experiment.<br>This panel displays actual server measurements only.</p></div>`}</div></section></div>`;
+}
+function selectedContext(){return `<div class="section-label">SELECTED TENSOR</div><div class="tensor-title mb">${esc(state.tensor||'Select a tensor')}</div>${state.selection?`<div class="selection-index"><span class="muted">PARAMETER INDEX</span>W[${state.selection.indices.join(', ')}] <span class="muted" style="display:inline">= ${number(state.selection.value,6)}</span></div>`:''}`;}
+function examplesField(key='examples',label='Evaluation data · JSON'){return `<label>${label}<textarea name="${key}" data-field="${key}" rows="8" spellcheck="false" required>${esc(state.fields[key])}</textarea></label><p class="hint">An array of prompt, target, and optional group fields. Measures mean target-token log probability.</p>`;}
+function analysisForm(available){
+  const kind=state.analysis,f=state.fields;let content='',tip='';
+  if(kind==='sensitivity') {content=selectedContext()+`<label>Input prompt<textarea rows="2" name="prompt" data-field="prompt" required>${esc(f.prompt)}</textarea></label><label>Target text to score<input name="target" data-field="target" value="${esc(f.target)}" required></label><label>Temporary change Δw<input name="delta" type="number" step="any" data-field="delta" value="${esc(f.delta)}" required></label>`;tip='Compare the first-order prediction ∂score/∂w × Δw with the measured score after editing. Temporary values are restored automatically.';}
+  if(kind==='evaluate'){content=examplesField();tip='The score is mean log probability of the specified target. It is not overall language or coding accuracy.';}
+  if(kind==='rank'){content=selectedContext()+examplesField()+`<label>Candidate count<input name="topk" type="number" min="1" max="100" value="${esc(f.topk)}" data-field="topk"></label>`;tip='Find coordinates with large gradients for the selected objective. A large gradient does not establish a unique meaning.';}
+  if(kind==='ablate'){content=selectedContext()+examplesField()+`<div class="form-row"><label>Ablation rows<input name="ablateRows" type="number" min="1" max="64" value="${esc(f.ablateRows)}" data-field="ablateRows"></label><label>Ablation columns<input name="ablateCols" type="number" min="1" max="64" value="${esc(f.ablateCols)}" data-field="ablateCols"></label></div>`;tip='Temporarily zero the specified region starting at the selected cell and compare scores. Edit history and source files are preserved.';}
+  if(kind==='decompose'){content=selectedContext()+`<label>Singular values to display<input name="rank" type="number" min="1" max="32" value="${esc(f.rank)}" data-field="rank"></label>`;tip='This is numerical singular value decomposition (SVD). Components are not established functional units, and this is not SAE/VPD semantic analysis.';}
+  if(kind==='optimize'){content=selectedContext()+examplesField('examples','Target examples · JSON')+examplesField('preserve','Preservation examples · JSON')+`<label>Edit step size<input type="number" name="step" step="any" min="0.00000001" value="${esc(f.step)}" data-field="step"></label>`;tip='Propose and measure an edit direction orthogonal to preservation-data gradients. This does not guarantee global capability preservation, and proposals are not applied automatically.';}
+  if(kind==='activations'){content=`<label>Input prompt<textarea name="prompt" data-field="prompt" rows="6" required>${esc(f.prompt)}</textarea></label>`;tip='Actual module activation statistics recorded for the selected input. Activation magnitude does not establish conceptual meaning or causal importance.';}
+  if(kind==='predict'){content=`<label>Input prompt<textarea name="prompt" data-field="prompt" rows="6" required>${esc(f.prompt)}</textarea></label><label>Maximum generated tokens<input name="maxTokens" data-field="maxTokens" type="number" min="1" max="128" value="${esc(f.maxTokens)}"></label>`;tip='Generate using the model with its current edits. Demo responses verify functionality and do not demonstrate general language ability.';}
+  const canRun=(available||kind==='decompose')&&((kind==='evaluate'||kind==='predict'||kind==='activations')||state.tensor);
+  return `<form class="form-stack" data-form="analysis">${content}<button class="primary form-action" type="submit" ${canRun?'':'disabled'}>${icon('play')}${kind==='optimize'?'Propose and measure edit':'Run experiment'}</button></form><div class="info-note">${esc(tip)}</div>`;
+}
+function rawDetails(result){return `<details class="json-details"><summary>View raw measurements</summary><pre>${esc(JSON.stringify(result,null,2))}</pre></details>`;}
+function resultStale(kind){const m=state.resultMeta[kind];return m && (m.revision!==state.server.model.revision||m.session!==state.server.session_id);}
+function resultView(kind,r){
+  let html='';
+  if(kind==='sensitivity'){
+    const pred=Number(r.predicted_change??0),actual=Number(r.actual_change??0),scale=Math.max(Math.abs(pred),Math.abs(actual),1e-12);
+    html=`<div class="score-grid"><div class="score-card"><div class="label">Gradient · ∂score / ∂w</div><div class="value">${number(r.gradient)}</div></div><div class="score-card accent"><div class="label">Observed score change</div><div class="value">${signed(r.actual_change)}</div></div><div class="score-card"><div class="label">Baseline score</div><div class="value">${number(r.baseline_score,4)}</div></div><div class="score-card"><div class="label">Score after edit</div><div class="value">${number(r.edited_score,4)}</div></div></div><div class="comparison-chart">${[['First-order prediction',pred,false],['Observed change',actual,true]].map(([label,value,real])=>`<div class="bar-row"><span>${label}</span><div class="bar-track"><div class="bar ${real?'real':''}" style="width:${Math.abs(value)/scale*48}%;left:${value>=0?50:50-Math.abs(value)/scale*48}%"></div></div><span class="bar-value">${signed(value)}</span></div>`).join('')}</div><div class="result-meta">Absolute prediction error <code>${number(r.absolute_error,7)}</code><br>Requested Δw <code>${number(r.delta,7)}</code> · Effective Δw <code>${number(r.effective_delta??r.delta,7)}</code><br>Score: ${esc(r.score_name||'target token log probability')} · Model r${r.revision??state.server.model.revision}</div><div class="callout neutral mt">${icon('info')}<p>This is a local experiment for this input and change size. Other inputs and larger changes require separate validation.</p></div>`;
+  }else if(kind==='evaluate'){
+    html=`<div class="score-card accent"><div class="label">${esc(r.score_name||'Mean target log probability')}</div><div class="value">${number(r.mean_score,5)}</div></div>`;
+    const groups=Array.isArray(r.groups)?r.groups:Object.entries(r.groups||{}).map(([name,value])=>({group:name,...(typeof value==='object'?value:{mean_score:value})}));
+    if(groups.length)html+=`<div class="table-wrap mt"><table><thead><tr><th>GROUP</th><th class="numeric">SCORE</th><th class="numeric">EXAMPLES</th></tr></thead><tbody>${groups.map(g=>`<tr><td>${esc(g.group||g.name)}</td><td class="numeric">${number(g.mean_score??g.score)}</td><td class="numeric">${count(g.count??g.examples??0)}</td></tr>`).join('')}</tbody></table></div>`;
+    if(Array.isArray(r.examples))html+=`<div class="table-wrap mt"><table><thead><tr><th>INPUT / TARGET</th><th class="numeric">SCORE</th></tr></thead><tbody>${r.examples.map(e=>`<tr><td>${esc(e.prompt)}<br><span class="muted mono">→ ${esc(e.target)}</span></td><td class="numeric">${number(e.score??e.mean_score??e.log_prob)}</td></tr>`).join('')}</tbody></table></div>`;
+    html+='<p class="result-meta">Compare revisions with the same data, tokenizer, and score definition. A higher mean score does not imply improvement on every example.</p>';
+  }else if(kind==='rank'){
+    const candidates=r.candidates||[];
+    html=`<p class="caption">Objective-specific sensitivity ranking within the selected tensor. Select a candidate to test an actual intervention.</p><div class="table-wrap"><table><thead><tr><th>#</th><th>INDEX</th><th class="numeric">GRADIENT</th><th></th></tr></thead><tbody>${candidates.map((c,i)=>`<tr><td class="mono muted">${i+1}</td><td class="mono">[${esc(c.indices?.join(', '))}]</td><td class="numeric ${Number(c.gradient)>=0?'positive':'negative'}">${signed(c.gradient)}</td><td><button class="small" data-action="candidate" data-indices="${esc(JSON.stringify(c.indices))}">Select</button></td></tr>`).join('')}</tbody></table></div>`;
+  }else if(kind==='ablate'){
+    const score=v=>typeof v==='number'?v:v?.mean_score??v?.score;
+    html=`<div class="score-grid"><div class="score-card"><div class="label">Score before ablation</div><div class="value">${number(score(r.baseline))}</div></div><div class="score-card"><div class="label">Score after ablation</div><div class="value">${number(score(r.modified))}</div></div></div><div class="score-card accent mt"><div class="label">Observed change · modified − baseline</div><div class="value">${signed(typeof r.difference==='number'?r.difference:score(r.modified)-score(r.baseline))}</div></div><p class="result-meta">Measured effects of zero ablation. Reversing an ablation direction is not guaranteed to improve a capability.</p>`;
+  }else if(kind==='decompose'){
+    const values=r.singular_values||r.singularValues||[],total=r.explained_variance_ratio||r.energy_ratios||r.components?.map(c=>c.energy_fraction)||[];
+    html=`<div class="callout warning">${icon('info')}<p>Numerical decomposition results. The singular vectors have no verified function or semantic meaning.</p></div>${values.length?`<div class="table-wrap mt"><table><thead><tr><th>COMPONENT</th><th class="numeric">SINGULAR VALUE</th><th class="numeric">ENERGY</th></tr></thead><tbody>${values.map((v,i)=>`<tr><td class="mono">${i+1}</td><td class="numeric">${number(v)}</td><td class="numeric">${Number.isFinite(total[i])?(total[i]*100).toFixed(2)+'%':'—'}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  }else if(kind==='optimize'){
+    html=`<div class="callout neutral">${icon('info')}<p>This proposal has not been applied to the checkpoint. Preservation scores are measurements on this evaluation data only.</p></div>`;
+    const before=r.target_before??r.before?.target??r.baseline_target,after=r.target_after??r.after?.target??r.modified_target;
+    if(before!==undefined)html+=`<div class="score-grid mt"><div class="score-card"><div class="label">Target score · before</div><div class="value">${number(typeof before==='number'?before:before?.mean_score)}</div></div><div class="score-card accent"><div class="label">Target score · after</div><div class="value">${number(typeof after==='number'?after:after?.mean_score)}</div></div></div>`;
+    html+=`<div class="score-grid mt"><div class="score-card"><div class="label">Preservation score change</div><div class="value">${signed(r.preserve_change)}</div></div><div class="score-card"><div class="label">Proposed weight count</div><div class="value">${count(r.proposed_parameters??r.changes?.length)}</div></div></div><p class="result-meta">Local projection and measurement of the edit direction. Applying ${count(r.changes?.length)} changes records one operation.</p>${r.experiment_id?`<button class="primary form-action" data-action="apply-proposal" ${r.applied||resultStale('optimize')?'disabled':''}>${icon('check')}${r.applied?'Proposal applied':resultStale('optimize')?'Model changed · rerun experiment':'Apply measured edit proposal'}</button>`:''}`;
+  }else if(kind==='activations'){
+    html=`<p class="caption">Module outputs observed for the current input. See the raw result for the sampling scope.</p><div class="table-wrap"><table><thead><tr><th>MODULE / SHAPE</th><th class="numeric">MEAN</th><th class="numeric">STD</th><th class="numeric">MIN / MAX</th></tr></thead><tbody>${(r.activations||[]).map(a=>`<tr><td class="mono">${esc(a.module)}<br><span class="faint">${esc(a.shape?.join(' × '))}</span></td><td class="numeric">${number(a.mean,4)}</td><td class="numeric">${number(a.std,4)}</td><td class="numeric">${number(a.min,3)}<br>${number(a.max,3)}</td></tr>`).join('')}</tbody></table></div>`;
+  }else if(kind==='predict'){
+    html=`<div class="section-label">MODEL OUTPUT</div><div class="text-result">${esc(r.text??r.generated_text??'')}</div><p class="result-meta">${esc(r.backend||state.server.runtime?.backend||'')} · Current model r${r.revision??state.server.model.revision}</p>`;
+  }
+  return html+rawDetails(r);
+}
+function historyView(){
+  return `<div class="model-open-strip"><select id="model-select" aria-label="Select another checkpoint">${modelOptions()}</select><button class="small" data-action="open-selected">${icon('folder')}Open</button><button class="small ghost" data-action="refresh-models" title="Refresh list">${icon('refresh')}</button></div><div class="history-layout"><section class="panel"><div class="panel-head"><h2>${icon('clock')}Edit history</h2><div class="inline-actions"><button class="small ghost" data-action="undo" title="Undo">${icon('undo')}</button><button class="small ghost" data-action="redo" title="Redo">${icon('redo')}</button></div></div>${state.history.length?state.history.map((h,i)=>`<div class="history-row ${h.active===false?'inactive':''}"><div class="history-marker">${i+1}</div><div><div class="history-label">${esc(h.label||h.operation||'Weight edit')}</div><div class="history-desc">${count(typeof h.changes==='number'?h.changes:Array.isArray(h.changes)?h.changes.length:h.count||1)} values${h.created_at?' · '+esc(time(h.created_at)):''}</div></div><span class="badge ${h.active===false?'':'accent'}">${h.active===false?'UNDONE':'APPLIED'}</span></div>`).join(''):`<div class="history-empty">No weight edits yet.<br><br>Select a cell in the weight explorer to edit it.</div>`}</section><div class="right-stack" style="grid-template-columns:1fr"><section class="panel"><div class="panel-head"><h2>${icon('down')}Save a new checkpoint</h2></div><div class="panel-body"><p class="caption">Save a new checkpoint with your edits in the server exports directory.</p><form class="form-stack" data-form="export"><label>Export name<input name="exportName" data-field="exportName" value="${esc(state.fields.exportName)}" required pattern="[A-Za-z0-9][A-Za-z0-9_.-]*" title="Use letters, digits, underscores, periods, and hyphens."></label><button type="submit" class="primary">${icon('down')}Export checkpoint</button></form>${state.exportPath?`<div class="export-path">Saved<br>${esc(state.exportPath)}</div>`:''}<p class="file-note">Existing files are not overwritten. Large models require free space comparable to their source size and time to copy.</p></div></section><section class="panel"><div class="panel-head"><h2>${icon('code')}Edit patch</h2><span class="badge">JSON</span></div><div class="panel-body"><p class="caption">Store the source fingerprint and edited values instead of weight files. The patch can be validated and reapplied to the same source.</p><div class="export-actions"><button data-action="download-patch">${icon('down')}Download patch</button><button data-action="import-patch">${icon('up')}Import patch</button><input class="file-input" type="file" id="patch-file" accept="application/json,.json" aria-label="Edit patch JSON file"></div></div></section></div></div>`;
+}
+function experimentsView(){
+  if(!state.experiments.length)return `<section class="panel"><div class="result-placeholder">${icon('flask')}<h3>No recorded experiments yet.</h3><p>Run an intervention experiment to save its model revision and results here.</p><button class="primary mt" data-action="tab" data-tab="analysis">Start an experiment ${icon('arrow')}</button></div></section>`;
+  return state.experiments.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(e=>{const r=e.result||{},metrics=[['mean_score','Mean score'],['actual_change','Observed change'],['absolute_error','Prediction error']].filter(([key])=>r[key]!==undefined);return `<details class="experiment-card"><summary><span class="history-marker">${icon('flask')}</span><div><div class="experiment-title">${esc(({sensitivity:'Weight sensitivity',evaluate:'Dataset evaluation',rank:'Sensitivity candidate search',ablate:'Ablation experiment',decompose:'Singular value decomposition',predict:'Text generation',optimize:'Constrained edit proposal',activations:'Module activation observation'})[e.kind]||e.kind)}</div><div class="experiment-time">${esc(time(e.created_at))} · ${esc(String(e.id||'').slice(0,12))}</div></div><span class="badge neutral">r${e.model_revision??r.revision??'?'}</span></summary>${metrics.length?`<div class="result-metrics">${metrics.map(([key,label])=>`<div class="inline-metric">${label}<strong>${number(r[key])}</strong></div>`).join('')}</div>`:''}<div style="padding:0 20px 15px"><p class="caption mono">${esc(e.checkpoint||'')} · session ${esc(String(e.session_id||'').slice(0,8))}</p>${e.weight_snapshot_sha256?`<button class="small" data-action="download-snapshot" data-snapshot="${esc(e.weight_snapshot_sha256)}">${icon('down')}Weight patch from this experiment</button><p class="hint mono">SHA-256 ${esc(e.weight_snapshot_sha256)}</p>`:''}</div><pre class="json-block">${esc(JSON.stringify(e,null,2))}</pre></details>`;}).join('');
+}
+async function setTab(tab){
+  if(!state.server.model){state.tab=tab;state.menu=false;render();return;}
+  state.tab=tab;state.menu=false;
+  if(tab==='history'){state.history=(await api('/history')).history||[];await loadModels();}
+  if(tab==='experiments')state.experiments=(await api('/experiments')).experiments||[];
+  render();
+}
+function parseExamples(key){let parsed;try{parsed=JSON.parse(state.fields[key]);}catch{throw new Error('Evaluation data is not valid JSON.');}if(!Array.isArray(parsed)||!parsed.length)throw new Error('Provide at least one evaluation example.');for(const e of parsed){if(typeof e.prompt!=='string'||typeof e.target!=='string'||!e.target.length)throw new Error('Every example requires a string prompt and a nonempty string target.');}return parsed;}
+async function runAnalysis(){
+  const kind=state.analysis,f=state.fields;let payload;
+  if(kind==='sensitivity'){if(!state.selection)throw new Error('Select a weight first.');payload={prompt:f.prompt,target:f.target,tensor:state.tensor,indices:state.selection.indices,delta:Number(f.delta)};}
+  else if(kind==='evaluate')payload={examples:parseExamples('examples')};
+  else if(kind==='rank')payload={examples:parseExamples('examples'),tensor:state.tensor,top_k:Number(f.topk)};
+  else if(kind==='ablate')payload={examples:parseExamples('examples'),tensor:state.tensor,row:state.selection?.row??0,col:state.selection?.col??0,rows:Number(f.ablateRows),cols:Number(f.ablateCols)};
+  else if(kind==='decompose')payload={tensor:state.tensor,rank:Number(f.rank)};
+  else if(kind==='optimize')payload={target_examples:parseExamples('examples'),preserve_examples:parseExamples('preserve'),tensor:state.tensor,step_size:Number(f.step),max_parameters:4096};
+  else if(kind==='activations')payload={prompt:f.prompt};
+  else if(kind==='predict')payload={prompt:f.prompt,max_new_tokens:Number(f.maxTokens)};
+  state.results[kind]=await api('/'+kind,payload);state.resultMeta[kind]={revision:state.server.model.revision,session:state.server.session_id};render();toast('Measurement complete. Review the results and experiment history.');
+}
+async function download(path,filename){const result=await api(path);const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+document.addEventListener('input',event=>{
+  const el=event.target;if(el.id==='tensor-search'){state.query=el.value;$('#tensor-list').innerHTML=tensorList();}
+  if(el.dataset.field)state.fields[el.dataset.field]=el.value;
+});
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-action]');if(!button){if(state.menu&&(event.target.classList?.contains('shell')||event.target.closest('.workspace'))){state.menu=false;render();}return;}event.preventDefault();const act=button.dataset.action;
+  if(act==='menu'){state.menu=!state.menu;render();return;}
+  if(act==='home'){state.tab='explorer';state.menu=false;render();return;}
+  if(act==='focus-model'){$('#model-select')?.focus();return;}
+  if(act==='cell'){selectCell(Number(button.dataset.row),Number(button.dataset.col));return;}
+  if(act==='display'){state.numeric=button.dataset.mode==='numeric';render();return;}
+  if(act==='analysis-tab'){state.analysis=button.dataset.kind;render();return;}
+  if(act==='import-patch'){$('#patch-file')?.click();return;}
+  action(act==='demo'?'Preparing the offline demo…':act==='tensor'?'Reading the weight window…':'Processing…',async()=>{
+    if(act==='demo')await openModel('',true);
+    else if(act==='tab')await setTab(button.dataset.tab);
+    else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
+    else if(act==='tensor'){state.tensor=button.dataset.name;state.results={};state.resultMeta={};await loadView(true);if(state.tab!=='analysis')state.tab='explorer';state.menu=false;render();}
+    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('Run an edit proposal first.');await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast('Applied the measured edit proposal. You can undo this operation.');}
+    else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'Undid the latest edit.':'Reapplied the edit.');}
+    else if(act==='page'){const axis=button.dataset.axis;state[axis]=Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols));await loadView();render();}
+    else if(act==='refresh-models'){await loadModels();render();toast(`${state.models.length} checkpoints found.`);}
+    else if(act==='open-selected'){const path=$('#model-select')?.value;if(!path)throw new Error('Select a checkpoint to open.');await openModel(path);}
+    else if(act==='download-snapshot'){const id=button.dataset.snapshot;if(!/^[a-f0-9]{64}$/.test(id))throw new Error('Invalid snapshot identifier.');await download('/snapshots/'+id,`weight-state-${id.slice(0,12)}.json`);}
+    else if(act==='download-patch')await download('/patch',`neural-weight-lab-r${state.server.model.revision}.patch.json`);
+    else if(act==='download-experiments')await download('/experiments/export','neural-weight-lab-experiments.json');
+    else if(act==='refresh-experiments'){state.experiments=(await api('/experiments')).experiments||[];render();}
+    else if(act==='candidate'){
+      const indices=JSON.parse(button.dataset.indices);const shape=state.view.shape;let row=0;for(let i=0;i<indices.length-1;i++)row=row*shape[i]+indices[i];const col=indices.at(-1)??0;
+      state.row=Math.floor(row/state.rows)*state.rows;state.col=Math.floor(col/state.cols)*state.cols;await loadView();selectCell(row-state.row,col-state.col,false);state.analysis='sensitivity';render();toast(`W[${indices.join(', ')}] selected.`);
+    }
+  });
+});
+document.addEventListener('submit',event=>{
+  const form=event.target.closest('[data-form]');if(!form)return;event.preventDefault();const data=new FormData(form),kind=form.dataset.form;
+  action(kind==='analysis'?'Running the model and measuring effects…':kind==='export'?'Saving edits to a new checkpoint…':'Processing…',async()=>{
+    if(kind==='open')await openModel(String(data.get('path')));
+    if(kind==='window'){state.row=Number(data.get('row'));state.col=Number(data.get('col'));await loadView();render();}
+    if(kind==='edit'){if(!state.selection)throw new Error('Select a weight.');const value=Number(data.get('value'));if(!Number.isFinite(value))throw new Error('Enter a finite number.');await api('/edit',{tensor:state.tensor,indices:state.selection.indices,value,revision:state.server.model.revision});await refreshAfterEdit();toast('Updated the selected weight. Source files are preserved.');}
+    if(kind==='transform'){await api('/transform',{tensor:state.tensor,operation:data.get('operation'),value:Number(data.get('value')),row:state.row,col:state.col,rows:state.view.values.length,cols:state.view.values[0]?.length||0,revision:state.server.model.revision});await refreshAfterEdit();toast('Applied the operation to the current window.');}
+    if(kind==='analysis')await runAnalysis();
+    if(kind==='export'){const result=await api('/export',{name:state.fields.exportName});state.exportPath=result.path||result.destination||JSON.stringify(result);render();toast('Saved the new checkpoint.');}
+  });
+});
+document.addEventListener('change',event=>{
+  if(event.target.id!=='patch-file')return;const file=event.target.files?.[0];if(!file)return;
+  action('Validating the source and applying the patch…',async()=>{
+    if(file.size>10*1024*1024)throw new Error('UI patch uploads support files up to 10 MiB.');let patch;try{patch=JSON.parse(await file.text());}catch{throw new Error('Invalid patch JSON file.');}
+    await api('/patch',{patch});await refreshAfterEdit();toast('Validated the source and applied the patch.');
+  });
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();}});
+async function boot(){
+  try{
+    await loadState();await loadModels();
+    if(state.server.model){await loadTensors();state.tensor=state.tensors.find(t=>t.shape?.length===2&&t.editable!==false)?.name||state.tensors[0]?.name;await loadView(true);}
+    render();
+  }catch(error){$('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>Could not connect to the local server.</h1><p>${esc(error.message)}</p><p>Check that the Neural Weight Lab server is running, then refresh this page.</p><button class="primary" id="retry-boot">Reconnect</button></div>`;$('#retry-boot').onclick=boot;}
+}
+boot();
