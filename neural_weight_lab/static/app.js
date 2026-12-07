@@ -52,7 +52,7 @@ const state = {
   history:[],experiments:[],results:{},resultMeta:{},busy:false,menu:false,exportPath:'',
   fields:{prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
-const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit});
+const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit,runAction:action});
 function toast(message, error = false) {
   const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
   node.textContent = message;

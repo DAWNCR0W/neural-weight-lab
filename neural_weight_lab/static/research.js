@@ -1,5 +1,5 @@
 /* Research protocols use real asynchronous jobs; the original editor stays usable. */
-window.NWLResearch = function ({api, state, esc, number, toast, render, refreshAfterEdit}) {
+window.NWLResearch = function ({api, state, esc, number, toast, render, refreshAfterEdit, runAction}) {
   const encode = value => JSON.stringify(value, null, 2);
   const sample = (prompt, target, group = 'sample') => ({prompt, target, group});
   const labels = {benchmark:'Independent evaluation',guarded_optimize:'Validated editing',activation_patch:'Activation patching',profile:'Contrastive profile',sae_train:'Sparse features · SAE',directional:'Directional sensitivity',certificate:'Linear circuit bounds'};
@@ -141,11 +141,11 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
     try{
       const action=button.dataset.action;
       if(action==='research-kind'){s.kind=button.dataset.kind;render();}
-      if(action==='research-load'){await load();render();}
+      if(action==='research-load')await runAction('Reading module and resource information…',async()=>{await load();render();});
       if(action==='research-validate'){s.validation=await api('/datasets/validate',{dataset:s.fields.dataset});render();toast('Data split and overlap checks passed.');}
       if(action==='research-cancel'){await api('/jobs/'+button.dataset.id+'/cancel',{});await poll();}
       if(action==='research-result'){const j=await api('/jobs/'+button.dataset.id);s.kind=j.kind==='sae_evaluate'?'sae_train':j.kind;s.results[s.kind]=j;render();}
-      if(action==='research-apply'){const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('No validated edit proposal is available.');await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast('Applied the validated proposal. Evaluate cumulative effects on independent data.');}
+      if(action==='research-apply')await runAction('Applying the validated proposal…',async()=>{const r=s.results.guarded_optimize?.result;if(!r?.accepted)throw new Error('No validated edit proposal is available.');await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;await refreshAfterEdit();toast('Applied the validated proposal. Evaluate cumulative effects on independent data.');});
     }catch(error){toast(error.message,true);}
   }
   function input(event){const el=event.target;if(el.dataset.researchField){s.fields[el.dataset.researchField]=el.value;if(el.dataset.researchField==='dataset')s.validation=null;}}

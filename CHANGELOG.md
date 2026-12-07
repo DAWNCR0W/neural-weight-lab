@@ -25,6 +25,8 @@ A research expansion connecting actual evaluation with causal experiments. The v
 
 - Reject model changes promptly during long jobs and prevent read requests from occupying the worker.
 - Expose job status/cancellation endpoints independently of the model lock.
+- Derive the job list and busy flag from the same snapshot to prevent polling from stopping just before completion.
+- Share a UI action guard for proposal application and metadata reads to prevent duplicate-click conflicts.
 - Block application of rejected proposals and record proposal application as an experiment.
 - Reject symbolic links in internal workspace paths.
 - Display training overlap, unverified semantics, and conditional-proof scope for SAE and evaluation results.

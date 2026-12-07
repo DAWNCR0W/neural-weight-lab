@@ -203,7 +203,8 @@ def register_research_routes(app, lab):
 
     @app.get("/api/jobs")
     async def jobs():
-        return {"jobs": lab.jobs.list(), "busy": lab.jobs.busy,
+        snapshot = lab.jobs.list()
+        return {"jobs": snapshot, "busy": any(j["status"] in {"queued", "running"} for j in snapshot),
                 "cancellation": "Cooperative: current kernel finishes before temporary state is restored."}
 
     @app.get("/api/jobs/{identifier}")
