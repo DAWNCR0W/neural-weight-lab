@@ -37,12 +37,14 @@ server.stderr.on('data', bytes => { logs = (logs + bytes).slice(-12000); });
 server.on('error', error => { spawnError = error; logs += `\n${error.message}`; });
 let window;
 const checks = [];
+const uiHttpErrors = [];
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitUntil(predicate, label, timeout = 90000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (spawnError) throw new Error(`Could not start ${python}: ${spawnError.message}`);
+    if (uiHttpErrors.length) throw new Error('UI HTTP failure: ' + uiHttpErrors.join('\n'));
     if (await predicate()) return;
     if (server.exitCode !== null) throw new Error(`Server exited (${server.exitCode}):\n${logs}`);
     await delay(25);
@@ -108,7 +110,11 @@ try {
   const pageErrors = [];
   window.addEventListener('error', event => pageErrors.push(event.message));
   // Only adapt relative URLs to Node fetch. Every response comes from the real server.
-  window.fetch = (url, options = {}) => fetch(new URL(url, origin), options);
+  window.fetch = async (url, options = {}) => {
+    const response = await fetch(new URL(url, origin), options);
+    if (!response.ok) uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);
+    return response;
+  };
   const downloads = [];
   window.URL.createObjectURL = blob => { downloads.push({ blob }); return `${origin}/test-download/${downloads.length}`; };
   window.URL.revokeObjectURL = () => {};
@@ -301,8 +307,9 @@ try {
   assert.ok(guarded.holdout_report.worst_example_change >= -1);
   assert.equal((await api('/state')).model.revision, 4);
   click('[data-action=research-apply]');
-  await waitUntil(async () => (await api('/state')).model.revision === 5, 'guarded proposal committed');
-  await waitUntil(() => $('[data-action=research-apply]')?.disabled, 'applied proposal control');
+  // Wait for the user's visible completion before reading model state. Polling
+  // /state concurrently can legitimately race the non-blocking mutation lock.
+  await waitUntil(() => $('[data-action=research-apply]')?.textContent === 'Applied', 'applied proposal control');
   assert.equal((await api('/state')).model.revision, 5);
   assert.equal($('[data-action=research-apply]').disabled, true);
   checks.push('measured guarded proposal, one-time holdout gate, atomic UI application');
