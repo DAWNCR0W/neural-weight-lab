@@ -2,9 +2,28 @@
 
 **가중치를 읽고 수정한 뒤, 그 효과를 실제 모델에서 측정하는 로컬 연구 도구.**
 
-SafeTensors 편집기, 미분 기반 민감도 분석, 임시 개입 실험, 조건부 편집 제안과 실험 기록을 한 화면에 연결했습니다. Python 서버와 정적 웹 UI로 구성되어 별도 프런트엔드 빌드나 클라우드 계정이 필요하지 않습니다.
+SafeTensors 편집기, 실제 성능 비교, 활성화 패칭, 희소 자동인코더(SAE), 조건부 편집 제안과 실험 기록을 한 화면에 연결했습니다. Python 서버와 정적 웹 UI로 구성되어 별도 프런트엔드 빌드나 클라우드 계정이 필요하지 않습니다.
 
-> **v0.1의 범위**: 실행 가능한 연구 워크벤치입니다. 모든 가중치의 의미를 해독하거나, 모든 입력에서 편집 결과와 다른 능력의 보존을 보장하는 제품은 아닙니다. 화면의 분석값은 실제 계산 결과이며, 검증하지 않은 의미 라벨·성능 향상률은 만들지 않습니다.
+> **v0.2.0의 범위**: 가중치 편집, 독립 데이터 평가, 실제 인과적 개입을 수행하는 연구 워크벤치입니다. 모든 가중치의 의미를 해독하거나, 모든 입력에서 다른 능력의 보존을 보장하지는 않습니다. 화면의 분석값은 실제 계산 결과이며, 검증하지 않은 의미 라벨·성능 향상률은 만들지 않습니다.
+
+## v0.2의 새로운 연구 흐름
+
+왼쪽 **연구 프로토콜**에서 실행합니다. 긴 작업은 현재 모델 세션과 revision에 연결된 대기열에서 순서대로 실행하고 취소할 수 있습니다.
+
+| 연구 질문 | 실행하는 기능 | 확인해야 할 범위 |
+|---|---|---|
+| 편집 후 실제 정답이 늘었나? | JSON/JSONL 분할 검증 → 원본/현재 greedy 정답률·F1·로그확률 비교 → paired bootstrap 구간 | 사용한 데이터와 채점 규칙에 대한 결과 |
+| 평균 뒤에 부작용이 숨었나? | 예제별·그룹별 최악 변화, 전체 누적 overlay와 원본 비교 | 평가하지 않은 능력까지 보장하지 않음 |
+| 어떤 내부 위치가 영향을 주나? | 정상 입력의 prompt-only 활성화를 대조 입력에 패칭 | 지정한 corruption·위치·점수에 대한 인과적 효과 |
+| 특징 후보가 다른 입력에서도 나타나나? | discovery 라벨 관련성으로 후보 선정 → holdout 관련성·실제 제거 효과 | 의미는 검증할 가설로 표시 |
+| 희소한 활성화 특징을 학습할 수 있나? | 실제 ReLU SAE 학습·SafeTensors 저장·독립 재구성 및 행동 측정·feature 개입 | 작은 참조 SAE; 자동 의미 해독·외부 SAE 일반 호환 아님 |
+| 큰 텐서의 일부 방향을 검사할 수 있나? | 전체 gradient 없이 최대 4,096개 좌표의 방향 미분·곡률·실측 | 모델 전체 실행 메모리는 여전히 필요 |
+| 손상이 큰 제안을 거부할 수 있나? | dtype-aware trust radius·backtracking·예제별 보존 한도·한 번의 독립 검사 | 기준을 통과한 제안만 적용; 유한 표본의 경험적 조건 |
+| 작은 회로에서 정확한 명제를 증명할 수 있나? | 내장 데모의 고정 활성화·마지막 선형층에 대한 유리수 구간 경계 | 정확한 실수 affine 회로에 한정; 전체 floating-point 모델 증명 아님 |
+
+[변경 내역](CHANGELOG.md) · [평가 프로토콜](docs/evaluation.md) · [해석 실험](docs/interpretability.md) · [편집·경계 수식](docs/editing.md) · [연구 근거](docs/research-notes.md) · [로드맵](docs/research-roadmap.md)
+
+실제 공개 사전 학습 모델 **SmolLM2-135M-Instruct**에서도 생성·편집 비교·방향별 분석·패칭·SAE 경로를 CPU로 실행했습니다. 이 실행에서는 로그확률 개선이 정답률 개선으로 이어지지 않았고, 작은 SAE의 holdout 재구성도 부족했습니다. 고정 revision, 수치, 원본 복구 확인, 재현 코드는 [실제 모델 검증 기록](docs/real-model-validation.md)에 공개했습니다.
 
 ## 빠르게 실행하기
 
@@ -78,6 +97,8 @@ Windows 예:
 9. **패치와 체크포인트** — SHA-256으로 원본을 확인하는 sparse JSON patch, 변경 이력, 별도 경로로의 새 체크포인트 내보내기.
 10. **실험 기록** — 입력, 결과, 시각, 세션, revision, 원본 지문, 정확한 가중치 변경 snapshot을 로컬에 저장합니다.
 
+v0.1의 개입 실험은 호환성을 위해 유지합니다. 실제 적용 전 검사까지 연결하려면 **연구 프로토콜 → 검증한 편집**을 사용하세요. 기존 `optimize`의 측정 제안과 새 `guarded_optimize`의 조건 통과 제안은 서로 구분됩니다.
+
 ### 첫 실험
 
 1. `--demo`로 실행하거나 화면의 데모 버튼을 누릅니다.
@@ -89,9 +110,28 @@ Windows 예:
 
 데모는 함께 제공되는 짧은 합성 문장을 외우도록 학습한 **12,124개 파라미터의 문자 MLP**입니다. 데모 예제는 학습 데이터와 겹칩니다. 잘 맞힌다고 언어·코딩·산술 능력을 입증하는 것은 아닙니다. 실제 LLM 연구에서는 학습/편집에 쓰지 않은 평가셋과 별도 보존셋을 준비하세요.
 
+### 파일로 독립 평가 실행
+
+`examples/holdout-demo.jsonl`은 파일 형식과 실행을 확인하는 데모 데이터이며 사전 학습과 독립된 benchmark가 아닙니다. 실제 데이터는 각 행에 `id`, `prompt`, `target`, `split`을 넣고, 여러 정답은 `answers` 배열에 함께 넣습니다. 같은 정규화 프롬프트를 여러 행으로 반복하면 거부합니다.
+
+```bash
+nwl validate-dataset examples/holdout-demo.jsonl
+nwl evaluate --model models/tiny-demo --dataset examples/holdout-demo.jsonl --split holdout --output evaluation.json
+```
+
+현재 편집을 CLI에서 평가하려면 `--patch weight-patch.json`을 추가합니다. 보고서는 데이터·실행 프로토콜·실제 점수·정확한 가중치 패치를 포함하며 기존 출력 파일을 덮어쓰지 않습니다. 정답률/F1은 0~1 범위이고 로그확률 변화와 구분합니다. bootstrap은 표본의 불확실성 추정이며 데이터 독립성이나 전역 보존의 증명이 아닙니다.
+
+선택적으로 실제 EleutherAI `lm-evaluation-harness`에 연결할 수 있습니다.
+
+```bash
+python -m pip install -e ".[evaluation]"
+```
+
+Python의 `create_lm_eval_adapter(runtime)`는 현재 workspace의 가중치를 사용하는 실제 `lm_eval.api.model.LM` 구현체를 만듭니다. 지원 요청은 `loglikelihood`, `loglikelihood_rolling`, greedy `generate_until`입니다. adapter 이후 편집하면 새 adapter가 필요합니다. 외부 dataset 다운로드나 생성 코드 실행을 앱에서 자동 수행하지 않습니다. [정확한 설치·호출·검증 범위](docs/evaluation.md)를 확인하세요.
+
 ## 평가 점수를 읽는 법
 
-점수는 **목표 문자열의 토큰별 로그확률을 평균한 값**입니다. 0에 가까울수록 그 문자열에 높은 확률을 부여합니다. 여러 예제의 점수는 예제별 평균을 다시 평균합니다.
+기존 개입 실험과 편집 목적 함수의 점수는 **목표 문자열의 토큰별 로그확률을 평균한 값**입니다. 0에 가까울수록 그 문자열에 높은 확률을 부여합니다. 여러 예제의 점수는 예제별 평균을 다시 평균합니다. v0.2 독립 평가는 여기에 자유 생성의 정답률·F1을 별도 지표로 추가합니다.
 
 - `actual_change`는 특정 예제에서 측정한 변화입니다. 정확도 `%p`가 아닙니다.
 - `predicted_change`는 현재 지점의 1차 근사입니다. 큰 변경에는 오차가 커질 수 있습니다.
@@ -105,7 +145,7 @@ Windows 예:
 
 파일 탐색은 mmap과 부분 읽기를 사용합니다. 추론·역전파는 모델을 메모리에 올려야 합니다. **참조 런타임은 기본적으로 float32로 실행하고, 체크포인트에 F64 텐서가 하나라도 있으면 모델 전체를 float64로 실행합니다.** F16/BF16 저장값은 float32로 읽고, 편집·개입 값은 원래 파일 dtype으로 반올림합니다. 따라서 일반 배포 엔진의 F16/BF16 실행과 수치 결과가 완전히 같다고 보장하지 않습니다. GPU 유무와 관계없이 모델 크기·연산 dtype·컨텍스트에 따라 메모리 사용량이 달라집니다.
 
-| 항목 | v0.1 기본값 |
+| 항목 | v0.2 기본값 |
 |---|---:|
 | 실행 모델의 체크포인트 파라미터 수 | 100,000,000 |
 | 선택 텐서 기울기 분석 | 4,194,304 원소 |
@@ -117,6 +157,10 @@ Windows 예:
 | 단일 텐서 전체를 배열로 읽는 상한 | 100,000,000 원소 |
 | 한 번의 조건부 편집 제안 | 최대 4,096좌표 |
 | 한 번의 생성 | 최대 128토큰, 입력과 합쳐 연구용 시퀀스 제한 이내 |
+| 데이터셋 / 한 분할 평가 | 최대 1,024 / 256예제 |
+| Paired bootstrap | 최대 5,000회 |
+| SAE 학습/평가 | 각 64예제, 256특징, 1,000스텝, 모듈 폭 4,096 이내 |
+| 연구 작업 대기열 / 보관 상태 | 실행 중 포함 최대 8개 / 최근 64개 |
 
 실행 모델 제한은 `NWL_MAX_RUNTIME_PARAMETERS`로 조절할 수 있습니다. 이 값을 늘려도 다른 텐서/시퀀스 제한은 자동으로 늘어나지 않습니다. Undo 저장 셀 수는 같은 셀을 여러 번 수정한 기록도 각각 계산합니다. 이력 한도에 도달하면 새 체크포인트로 내보내고 다시 열어 계속 작업합니다. GPU 성능 수치는 이 저장소에서 측정하지 않았습니다.
 
@@ -134,6 +178,8 @@ $env:NWL_MAX_RUNTIME_PARAMETERS = "500000000"
 
 `NWL_DEVICE`는 `auto`(CUDA 사용 가능 시 CUDA, 아니면 CPU), `cpu`, `cuda`, `cuda:N`, `mps`를 지원합니다. 처음에는 작은 체크포인트로 실제 메모리 사용량을 확인하세요.
 
+`NWL_MEMORY_BUDGET_MB`를 설정하면 알려진 파라미터·분석 버퍼 계획값에 대해 사전 검사를 합니다. 이 추정에는 모든 활성화, allocator, 로딩 중간값이 포함되지 않으므로 peak RAM/VRAM 상한은 아닙니다. 자원 계산과 GPU 검증 범위는 [편집 문서](docs/editing.md)에 명시했습니다.
+
 ## 저장과 재현
 
 ```text
@@ -141,6 +187,7 @@ $env:NWL_MAX_RUNTIME_PARAMETERS = "500000000"
   exports/       새로 내보낸 체크포인트
   experiments/   실험 입력·결과·revision·지문
   snapshots/     해당 실험의 검증 가능한 가중치 패치
+  sae/           모델·레이어·revision에 연결된 SAE 가중치와 manifest
 ```
 
 - 원본 가중치는 열기·편집·실험 중에 수정하지 않습니다.
@@ -150,7 +197,8 @@ $env:NWL_MAX_RUNTIME_PARAMETERS = "500000000"
 - 일반 조회는 파일 stat 변경을 확인합니다. Windows에서는 `ctime`이 생성 시각일 수 있어, 이미 원본 지문을 계산한 세션의 패치 생성·검증과 체크포인트 내보내기에서 파일 내용을 다시 해시합니다. 대형 모델은 이 단계에 추가 읽기 시간이 필요합니다. 원본을 다른 프로그램에서 동시에 수정하지 마세요.
 - 새 체크포인트 내보내기는 원본과 다른 경로에만 허용하며 기존 대상을 덮어쓰지 않습니다.
 - 폴더로 내보내면 지원 목록에 있는 config/tokenizer 파일을 함께 복사합니다. `.safetensors` 파일 하나로 내보내면 가중치만 저장하며, sharded 체크포인트는 폴더로 내보내야 합니다.
-- 모델 파일, 실험 프롬프트, 생성 결과, 토큰은 Git에 포함하지 않습니다.
+- 작업 중 생성한 모델·실험 파일과 자격 증명은 Git에 포함하지 않습니다. 문서에는 재현 가능한 합성 예제와 선택한 공개 모델의 검증 결과를 담았습니다.
+- 연구 작업 상태는 서버 세션에만 남습니다. 성공한 실험 기록·패치·SAE artifact는 디스크에 남습니다. 취소는 현재 연산이 끝난 뒤 임시 개입을 복구하고 완료됩니다.
 
 ## 개발 및 검증
 
@@ -158,14 +206,14 @@ $env:NWL_MAX_RUNTIME_PARAMETERS = "500000000"
 python -m pip install -e ".[research,dev]"
 ruff check .
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 pytest
-python -m pip wheel . --no-deps --wheel-dir dist
+python -m build
 ```
 
 테스트는 실제 SafeTensors 파일, 오프라인 데모, 로컬에서 생성한 GPT-2 체크포인트를 사용합니다. 기울기를 central finite difference와 비교하고, 예외 시 임시 개입 복구, BF16 반올림, sharded export, 원본 무변경, 경로 이탈, 오래된 revision 등을 검증합니다. GPT-2 fixture는 런타임 연결을 검증하기 위한 작은 모델이며 품질 벤치마크가 아닙니다.
 
 API 문서는 실행 후 http://127.0.0.1:8765/docs 에서 볼 수 있습니다. API 쓰기 요청은 `/api/state`가 반환한 토큰을 `X-NWL-Token` 헤더로 보내야 합니다. [API 사용 예](examples/api_session.py)는 표준 라이브러리만 사용합니다.
 
-초기 버전의 실제 테스트 결과와 확인하지 못한 환경은 [검증 기록](docs/validation.md)에 정리했습니다. UI 통합 검사는 [별도 실행법](tests/ui/README.md)을 참고하세요.
+v0.2의 실제 테스트 결과와 확인하지 못한 환경은 [검증 기록](docs/validation.md)에 정리했습니다. UI 통합 검사는 [별도 실행법](tests/ui/README.md)을 참고하세요.
 
 ## 운영 경계
 
@@ -177,9 +225,13 @@ API 문서는 실행 후 http://127.0.0.1:8765/docs 에서 볼 수 있습니다.
 |---|---|
 | `neural_weight_lab/tensors.py` | 형식 검증, mmap, overlay, patch, Undo/Redo, export |
 | `neural_weight_lab/runtime.py` | 모델 실행, autograd, 개입, SVD, 조건부 제안 |
+| `neural_weight_lab/evaluation.py`, `lm_eval_adapter.py` | 분할·지표·원본 비교·harness 연결 |
+| `neural_weight_lab/interpretability.py` | 패칭·대조 프로파일·SAE |
+| `neural_weight_lab/certificates.py` | 고정 affine 회로의 정확한 유리수 경계 |
+| `neural_weight_lab/jobs.py`, `research_api.py` | 취소 가능한 직렬 작업·검증된 연구 API |
 | `neural_weight_lab/app.py` | API, 직렬화된 모델 상태, 실험 journal |
 | `neural_weight_lab/static/` | 빌드 없는 로컬 UI |
 | `tests/` | 저장·수치·런타임·HTTP 검증 |
 | `docs/` | 구현 범위, 수식, 다음 연구 단계 |
 
-Private research project. All rights reserved; dependency licenses remain separate.
+Public research repository. All rights reserved; dependency licenses remain separate.

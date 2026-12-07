@@ -52,6 +52,7 @@ const state = {
   history:[],experiments:[],results:{},resultMeta:{},busy:false,menu:false,exportPath:'',
   fields:{prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
+const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit,runAction:action});
 function toast(message, error = false) {
   const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
   node.textContent = message;
@@ -65,7 +66,7 @@ async function api(path, data) {
   let result;try {result=await response.json();} catch {throw new Error(`서버가 읽을 수 없는 응답을 반환했습니다 (${response.status}).`);}
   if (!response.ok) {
     const detail = typeof result.detail === 'string' ? result.detail : result.detail ? JSON.stringify(result.detail) : result.error || `요청 실패 (${response.status})`;
-    throw new Error(detail);
+    const error=new Error(detail);error.status=response.status;throw error;
   }
   return result;
 }
@@ -98,6 +99,7 @@ function selectCell(r,c,paint=true) {
 }
 async function openModel(path,demo=false) {
   state.server=await api(demo?'/demo':'/open',demo?{}:{path});
+  research.reset();
   state.results={};state.resultMeta={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
   await loadTensors();await loadModels();state.tensor=state.tensors.find(t=>t.editable!==false && t.shape?.length===2)?.name || state.tensors[0]?.name || null;
   await loadView(true);state.tab='explorer';state.menu=false;render();toast(demo?'실제 실행 가능한 데모 체크포인트를 열었습니다.':'체크포인트를 열었습니다. 원본 파일은 읽기 전용으로 유지됩니다.');
@@ -116,18 +118,18 @@ function tensorList(){
 function render() {
   if(!state.server)return;
   const m=state.server.model;
-  const names={explorer:'가중치 탐색',analysis:'개입 실험',experiments:'실험 기록',history:'버전 · 내보내기'};
+  const names={explorer:'가중치 탐색',analysis:'개입 실험',experiments:'실험 기록',history:'버전 · 내보내기',research:'연구 프로토콜'};
   $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}">
     <aside class="sidebar" aria-label="워크스페이스 탐색">
       <a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL RESEARCH WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="탐색 메뉴 닫기">${icon('cross')}</button>
-      <nav class="side-nav" aria-label="주 메뉴">${[['explorer','grid','가중치 탐색','01'],['analysis','flask','개입 실험','02'],['experiments','graph','실험 기록','03'],['history','clock','버전 · 내보내기','04']].map(([id,i,label,n])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}">${icon(i)}${label}<span class="nav-number">${n}</span></button>`).join('')}</nav>
+      <nav class="side-nav" aria-label="주 메뉴">${[['explorer','grid','가중치 탐색','01'],['analysis','flask','개입 실험','02'],['research','target','연구 프로토콜','03'],['experiments','graph','실험 기록','04'],['history','clock','버전 · 내보내기','05']].map(([id,i,label,n])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}">${icon(i)}${label}<span class="nav-number">${n}</span></button>`).join('')}</nav>
       <div class="side-section-head"><span>MODEL TENSORS</span><span class="tensor-count">${count(state.tensors.length)}</span></div>
       <div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="텐서 이름으로 찾기" value="${esc(state.query)}" aria-label="텐서 검색" autocomplete="off"></div>
       <div class="tensor-list" id="tensor-list">${tensorList()}</div>
       <div class="sidebar-footer"><span class="live-dot"></span>로컬에서 실행 중<span class="version">v${esc(state.server.version||'0.1.0')}</span></div>
     </aside>
     <div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="탐색 메뉴 열기" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="section-name">Workspace</span><span class="separator">/</span><span class="current">${esc(m?.name||'체크포인트 선택')}</span></div><div class="topbar-right"><span class="local-pill"><span class="live-dot"></span> LOCAL ONLY</span><button class="small" data-action="demo">${icon('play')}데모 열기</button>${m?`<button class="small ghost" data-action="tab" data-tab="history">${icon('down')}내보내기</button>`:''}</div></header>
-    <main id="main" tabindex="-1">${!m?emptyView():`<div class="page-head"><div><div class="page-kicker">${state.tab==='analysis'?'MEASURE, THEN UNDERSTAND':state.tab==='experiments'?'REPRODUCIBLE EVIDENCE':state.tab==='history'?'EVERY CHANGE, ACCOUNTED FOR':'EXPLORE THE WEIGHTS'}</div><h1>${names[state.tab]}</h1><p>${state.tab==='explorer'?'숫자를 관찰하고, 변경하고, 그 영향을 확인하세요.':state.tab==='analysis'?'선택한 가중치에 개입하고 실제 출력 변화와 예측을 비교합니다.':state.tab==='experiments'?'모델 버전과 함께 저장된 실제 실행 결과입니다.':'원본은 보존됩니다. 변경 사항을 검토하고 별도 파일로 저장하세요.'}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="최근 편집 실행 취소">${icon('undo')}실행 취소</button><button class="small" data-action="redo" title="편집 다시 실행">${icon('redo')}다시 실행</button><button class="primary small" data-action="tab" data-tab="analysis">${icon('flask')}실험하기</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}기록 다운로드</button><button class="small" data-action="refresh-experiments">${icon('refresh')}새로고침</button>`:`<span class="badge neutral">${esc(state.server.runtime?.backend||'checkpoint')} · r${m.revision??0}</span>`}</div></div>${state.tab==='explorer'?modelSummary()+explorer():state.tab==='analysis'?analysisView():state.tab==='experiments'?experimentsView():historyView()}`}
+    <main id="main" tabindex="-1">${!m?emptyView():`<div class="page-head"><div><div class="page-kicker">${state.tab==='research'?'TEST YOUR HYPOTHESES':state.tab==='analysis'?'MEASURE, THEN UNDERSTAND':state.tab==='experiments'?'REPRODUCIBLE EVIDENCE':state.tab==='history'?'EVERY CHANGE, ACCOUNTED FOR':'EXPLORE THE WEIGHTS'}</div><h1>${names[state.tab]}</h1><p>${state.tab==='explorer'?'숫자를 관찰하고, 변경하고, 그 영향을 확인하세요.':state.tab==='research'?'독립 평가와 실제 개입으로 해석·편집 가설을 검증합니다.':state.tab==='analysis'?'선택한 가중치에 개입하고 실제 출력 변화와 예측을 비교합니다.':state.tab==='experiments'?'모델 버전과 함께 저장된 실제 실행 결과입니다.':'원본은 보존됩니다. 변경 사항을 검토하고 별도 파일로 저장하세요.'}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="최근 편집 실행 취소">${icon('undo')}실행 취소</button><button class="small" data-action="redo" title="편집 다시 실행">${icon('redo')}다시 실행</button><button class="primary small" data-action="tab" data-tab="analysis">${icon('flask')}실험하기</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}기록 다운로드</button><button class="small" data-action="refresh-experiments">${icon('refresh')}새로고침</button>`:`<span class="badge neutral">${esc(state.server.runtime?.backend||'checkpoint')} · r${m.revision??0}</span>`}</div></div>${state.tab==='explorer'?modelSummary()+explorer():state.tab==='analysis'?analysisView():state.tab==='research'?research.view():state.tab==='experiments'?experimentsView():historyView()}`}
       <div class="evidence-footer">${icon('shield')}<span>관측한 입력과 모델 버전에 대한 결과입니다. 의미 해석과 모든 입력에 대한 성능 보존을 보장하지 않습니다.</span></div>
     </main></div></div>`;
 }
@@ -228,6 +230,7 @@ async function setTab(tab){
   state.tab=tab;state.menu=false;
   if(tab==='history'){state.history=(await api('/history')).history||[];await loadModels();}
   if(tab==='experiments')state.experiments=(await api('/experiments')).experiments||[];
+  if(tab==='research')await research.load();
   render();
 }
 function parseExamples(key){let parsed;try{parsed=JSON.parse(state.fields[key]);}catch{throw new Error('평가 데이터가 올바른 JSON이 아닙니다.');}if(!Array.isArray(parsed)||!parsed.length)throw new Error('평가 데이터에 예제를 1개 이상 입력하세요.');for(const e of parsed){if(typeof e.prompt!=='string'||typeof e.target!=='string'||!e.target.length)throw new Error('모든 예제에 문자열 prompt와 비어 있지 않은 target이 필요합니다.');}return parsed;}
@@ -245,11 +248,13 @@ async function runAnalysis(){
 }
 async function download(path,filename){const result=await api(path);const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('input',event=>{
+  research.input(event);
   const el=event.target;if(el.id==='tensor-search'){state.query=el.value;$('#tensor-list').innerHTML=tensorList();}
   if(el.dataset.field)state.fields[el.dataset.field]=el.value;
 });
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');if(!button){if(state.menu&&(event.target.classList?.contains('shell')||event.target.closest('.workspace'))){state.menu=false;render();}return;}event.preventDefault();const act=button.dataset.action;
+  if(act.startsWith('research-')){research.handleAction(button);return;}
   if(act==='menu'){state.menu=!state.menu;render();return;}
   if(act==='home'){state.tab='explorer';state.menu=false;render();return;}
   if(act==='focus-model'){$('#model-select')?.focus();return;}
@@ -262,7 +267,7 @@ document.addEventListener('click',event=>{
     else if(act==='tab')await setTab(button.dataset.tab);
     else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
     else if(act==='tensor'){state.tensor=button.dataset.name;state.results={};state.resultMeta={};await loadView(true);if(state.tab!=='analysis')state.tab='explorer';state.menu=false;render();}
-    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('먼저 편집 제안을 실행하세요.');await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;await refreshAfterEdit();toast('실측한 편집 제안을 적용했습니다. 실행 취소할 수 있습니다.');}
+    else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('먼저 편집 제안을 실행하세요.');const outcome=await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;state.server.model=outcome.model;toast(outcome.journal_warning?'편집은 적용됐지만 실험 기록 저장을 확인하지 못했습니다. 패치를 내보내 보관하세요.':'실측한 편집 제안을 적용했습니다. 실행 취소할 수 있습니다.',Boolean(outcome.journal_warning));try{await refreshAfterEdit();}catch(error){render();throw new Error('편집은 적용됐지만 화면을 갱신하지 못했습니다. 다시 연결하세요. '+error.message);}}
     else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'최근 편집을 실행 취소했습니다.':'편집을 다시 적용했습니다.');}
     else if(act==='page'){const axis=button.dataset.axis;state[axis]=Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols));await loadView();render();}
     else if(act==='refresh-models'){await loadModels();render();toast(`${state.models.length}개의 체크포인트를 찾았습니다.`);}
@@ -278,6 +283,7 @@ document.addEventListener('click',event=>{
   });
 });
 document.addEventListener('submit',event=>{
+  const researchForm=event.target.closest('[data-research-form]');if(researchForm){event.preventDefault();research.submit(researchForm.dataset.researchForm);return;}
   const form=event.target.closest('[data-form]');if(!form)return;event.preventDefault();const data=new FormData(form),kind=form.dataset.form;
   action(kind==='analysis'?'모델을 실행하고 실제 영향을 측정하는 중…':kind==='export'?'변경 사항을 새 체크포인트로 저장하는 중…':'처리 중…',async()=>{
     if(kind==='open')await openModel(String(data.get('path')));
@@ -289,6 +295,7 @@ document.addEventListener('submit',event=>{
   });
 });
 document.addEventListener('change',event=>{
+  research.change(event);
   if(event.target.id!=='patch-file')return;const file=event.target.files?.[0];if(!file)return;
   action('원본을 검증하고 패치를 적용하는 중…',async()=>{
     if(file.size>10*1024*1024)throw new Error('UI 패치 업로드는 10 MiB 이하 파일을 지원합니다.');let patch;try{patch=JSON.parse(await file.text());}catch{throw new Error('유효한 패치 JSON 파일이 아닙니다.');}
@@ -296,11 +303,34 @@ document.addEventListener('change',event=>{
   });
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();}});
+let bootTimer=null, bootPending=false;
 async function boot(){
+  if(bootPending)return;
+  bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
     if(state.server.model){await loadTensors();state.tensor=state.tensors.find(t=>t.shape?.length===2&&t.editable!==false)?.name||state.tensors[0]?.name;await loadView(true);}
     render();
-  }catch(error){$('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>로컬 서버에 연결하지 못했습니다.</h1><p>${esc(error.message)}</p><p>Neural Weight Lab 서버가 실행 중인지 확인한 뒤 페이지를 새로고침하세요.</p><button class="primary" id="retry-boot">다시 연결</button></div>`;$('#retry-boot').onclick=boot;}
+  }catch(error){
+    if(error.status===409){
+      try{
+        state.server=await api('/session');
+        const response=await api('/jobs');
+        const active=response.jobs.filter(job=>['queued','running'].includes(job.status));
+        $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">RESEARCH IN PROGRESS</div><h1>모델에서 실험을 진행하고 있습니다.</h1><p>작업이 끝나면 화면을 자동으로 엽니다. 진행 중인 작업을 취소할 수도 있습니다.</p>${active.map(job=>`<p>${esc(job.kind)} · ${job.status==='running'?'실행 중':'대기 중'} <button data-boot-cancel="${esc(job.id)}" ${job.cancel_requested?'disabled':''}>${job.cancel_requested?'취소 요청됨':'작업 취소'}</button></p>`).join('')}<button class="primary" id="retry-boot">다시 확인</button></div>`;
+        $('#retry-boot').onclick=boot;
+        document.querySelectorAll('[data-boot-cancel]').forEach(button=>{button.onclick=async()=>{
+          button.disabled=true;
+          try{await api('/jobs/'+button.dataset.bootCancel+'/cancel',{});toast('취소를 요청했습니다. 진행 중인 계산이 안전하게 끝나면 반영됩니다.');}
+          catch(cancelError){toast(cancelError.message,true);button.disabled=false;}
+          await boot();
+        };});
+        bootTimer=setTimeout(boot,1000);
+        return;
+      }catch(sessionError){error=sessionError;}
+    }
+    $('#app').innerHTML=`<div class="error-screen"><div class="page-kicker">CONNECTION REQUIRED</div><h1>로컬 서버에 연결하지 못했습니다.</h1><p>${esc(error.message)}</p><p>Neural Weight Lab 서버가 실행 중인지 확인한 뒤 다시 연결하세요.</p><button class="primary" id="retry-boot">다시 연결</button></div>`;
+    $('#retry-boot').onclick=boot;
+  }finally{bootPending=false;}
 }
 boot();

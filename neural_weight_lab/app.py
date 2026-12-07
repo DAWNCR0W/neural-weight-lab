@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
 import threading
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -27,6 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
+from .jobs import ResearchJobs
 from .runtime import ResearchRuntime, create_demo
 from .tensors import TensorWorkspace
 
@@ -195,14 +197,39 @@ class Lab:
         self.exports_dir = self.work_dir / "exports"
         self.journal_dir = self.work_dir / "experiments"
         self.snapshots_dir = self.work_dir / "snapshots"
-        for path in (self.models_dir, self.exports_dir, self.journal_dir, self.snapshots_dir):
+        self.sae_dir = self.work_dir / "sae"
+        if any(path.is_symlink() for path in (self.exports_dir, self.journal_dir, self.snapshots_dir, self.sae_dir)):
+            raise ValueError("Internal workspace directories must not be symbolic links.")
+        for path in (self.models_dir, self.exports_dir, self.journal_dir, self.snapshots_dir, self.sae_dir):
             path.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        self.jobs = ResearchJobs()
         self.token = secrets.token_urlsafe(32)
         self.workspace: TensorWorkspace | None = None
         self.runtime: ResearchRuntime | None = None
         self.session_id: str | None = None
         self.current_path: str | None = None
+
+    @contextmanager
+    def idle(self):
+        """Never queue a hidden mutation behind a long-running experiment."""
+        if not self.lock.acquire(blocking=False):
+            raise HTTPException(409, "An experiment is running. Cancel it or wait before changing the model.")
+        try:
+            if self.jobs.busy:
+                raise HTTPException(409, "Research jobs are queued or running. Wait for them before changing the model.")
+            yield
+        finally:
+            self.lock.release()
+
+    @contextmanager
+    def readable(self):
+        if not self.lock.acquire(blocking=False):
+            raise HTTPException(409, "An experiment is using the model. Job status and cancellation remain available.")
+        try:
+            yield
+        finally:
+            self.lock.release()
 
     def state(self) -> dict:
         return {
@@ -213,6 +240,9 @@ class Lab:
             "capabilities": [
                 {"id": "weights", "status": "implemented", "label": "SafeTensors read / edit / export"},
                 {"id": "sensitivity", "status": "measured", "label": "Gradient vs actual intervention"},
+                {"id": "holdout", "status": "measured", "label": "Paired held-out task evaluation"},
+                {"id": "activation_patching", "status": "measured", "label": "Prompt-aligned causal interventions"},
+                {"id": "sae", "status": "experimental", "label": "Bounded ReLU SAE with held-out reconstruction and behavior checks"},
                 {"id": "semantics", "status": "not_implemented", "label": "Universal parameter semantics"},
                 {"id": "guarantees", "status": "not_claimed", "label": "Global capability preservation"},
             ],
@@ -281,9 +311,9 @@ class Lab:
     def experiments(self) -> list:
         records = []
         for path in sorted(self.journal_dir.glob("*.json"), reverse=True)[:MAX_EXPERIMENTS]:
-            if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
-                continue
             try:
+                if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
+                    continue
                 records.append(json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError):
                 continue
@@ -304,6 +334,7 @@ def create_app(
             with lab.lock:
                 lab.demo()
         yield
+        lab.jobs.close()
         with lab.lock:
             if lab.workspace:
                 lab.workspace.close()
@@ -361,9 +392,15 @@ def create_app(
     async def capacity(_request: Request, _exc: MemoryError):
         return JSONResponse({"detail": "Insufficient memory. Select a smaller checkpoint or tensor."}, status_code=422)
 
+    @app.get("/api/session")
+    async def session():
+        # Cancellation must remain usable after a page reload while the model
+        # lock is held. This metadata does not inspect or synchronize weights.
+        return {"token": lab.token, "session_id": lab.session_id, "version": __version__}
+
     @app.get("/api/state")
     def state():
-        with lab.lock:
+        with lab.readable():
             return lab.state()
 
     @app.get("/api/models")
@@ -392,23 +429,23 @@ def create_app(
 
     @app.post("/api/open")
     def open_model(data: OpenInput):
-        with lab.lock:
+        with lab.idle():
             return lab.open(data.path)
 
     @app.post("/api/demo")
     def demo():
-        with lab.lock:
+        with lab.idle():
             return lab.demo()
 
     @app.get("/api/tensors")
     def tensors(query: str = Query(default="", max_length=2048)):
-        with lab.lock:
+        with lab.readable():
             return {"tensors": lab.require_workspace().list_tensors(query)}
 
     @app.get("/api/tensor")
     def tensor(name: str, row: int = Query(0, ge=0), col: int = Query(0, ge=0),
                rows: int = Query(16, ge=1, le=256), cols: int = Query(16, ge=1, le=256)):
-        with lab.lock:
+        with lab.readable():
             return lab.require_workspace().view(name, row, col, rows, cols)
 
     def mutation_result(result):
@@ -416,51 +453,51 @@ def create_app(
 
     @app.post("/api/edit")
     def edit(data: EditInput):
-        with lab.lock:
+        with lab.idle():
             return mutation_result(lab.require_workspace().edit(data.tensor, data.indices, data.value, data.revision))
 
     @app.post("/api/transform")
     def transform(data: TransformInput):
-        with lab.lock:
+        with lab.idle():
             return mutation_result(lab.require_workspace().transform(data.tensor, data.operation, data.value,
                 data.row, data.col, data.rows, data.cols, expected_revision=data.revision))
 
     @app.post("/api/undo")
     def undo():
-        with lab.lock:
+        with lab.idle():
             return mutation_result(lab.require_workspace().undo())
 
     @app.post("/api/redo")
     def redo():
-        with lab.lock:
+        with lab.idle():
             return mutation_result(lab.require_workspace().redo())
 
     @app.get("/api/history")
     def history():
-        with lab.lock:
+        with lab.readable():
             return {"history": lab.require_workspace().history()}
 
     @app.get("/api/patch")
     def patch():
-        with lab.lock:
+        with lab.readable():
             return JSONResponse(lab.require_workspace().patch(), headers={"Content-Disposition": 'attachment; filename="weight-patch.json"'})
 
     @app.post("/api/patch")
     def import_patch(data: PatchInput):
-        with lab.lock:
+        with lab.idle():
             return mutation_result(lab.require_workspace().apply_patch(data.patch))
 
     @app.post("/api/export")
     def export(data: ExportInput):
         if not SAFE_NAME.fullmatch(data.name) or ".." in data.name:
             raise ValueError("Export name must use letters, digits, dots, hyphens or underscores without '..'.")
-        with lab.lock:
+        with lab.idle():
             destination = _inside(lab.exports_dir.resolve(), data.name)
             result = lab.require_workspace().export(destination)
             return result if isinstance(result, dict) else {"path": str(result)}
 
     def research(kind: str, payload: BaseModel, function, *args, **kwargs):
-        with lab.lock:
+        with lab.idle():
             result = function(lab.require_runtime(), *args, **kwargs)
             record = lab.record(kind, payload.model_dump(), result)
             return {**result, "experiment_id": record["id"]}
@@ -501,31 +538,41 @@ def create_app(
 
     @app.post("/api/proposals/apply")
     def apply_proposal(data: ApplyProposalInput):
-        with lab.lock:
+        with lab.idle():
             ws = lab.require_workspace()
             candidates = list(lab.journal_dir.glob(f"*_{data.experiment_id}.json"))
             if len(candidates) != 1 or candidates[0].is_symlink():
                 raise ValueError("Measured proposal was not found.")
             record = json.loads(candidates[0].read_text(encoding="utf-8"))
-            if record["kind"] != "optimize" or record["session_id"] != lab.session_id:
+            if record["kind"] not in {"optimize", "guarded_optimize"} or record["session_id"] != lab.session_id:
                 raise ValueError("Proposal belongs to another experiment or model session.")
+            if record["kind"] == "guarded_optimize" and not record["result"].get("accepted"):
+                raise ValueError("This proposal failed its preservation or holdout checks and cannot be applied.")
             if record["model_revision"] != ws.summary()["revision"]:
                 raise ValueError("Weights changed after this proposal. Measure a new proposal first.")
             if self_runtime := lab.runtime:
                 self_runtime.provenance()
             result = ws.apply_changes(record["result"]["changes"], record["model_revision"], label="Apply measured constrained-edit proposal")
-            return mutation_result(result)
+            journal_status, journal_warning = "recorded", None
+            try:
+                lab.record("apply_proposal", {"proposal_experiment_id": record["id"]}, result)
+            except Exception:
+                # The revision-checked edit has already committed. A journal
+                # error must not tell clients the mutation failed or invite a retry.
+                logging.getLogger(__name__).exception("Applied proposal %s; journal persistence failed", record["id"])
+                journal_status = "unconfirmed"
+                journal_warning = "The edit was applied, but its audit record could not be confirmed. Export the patch before closing."
+            return mutation_result({**result, "committed": True, "journal_status": journal_status,
+                "journal_warning": journal_warning})
 
     @app.get("/api/experiments")
     def experiments():
-        with lab.lock:
-            return {"experiments": lab.experiments(), "limit": MAX_EXPERIMENTS}
+        return {"experiments": lab.experiments(), "limit": MAX_EXPERIMENTS}
 
     @app.get("/api/experiments/export")
     def export_experiments():
-        with lab.lock:
-            return JSONResponse({"app_version": __version__, "experiments": lab.experiments()},
-                headers={"Content-Disposition": 'attachment; filename="experiments.json"'})
+        return JSONResponse({"app_version": __version__, "experiments": lab.experiments()},
+            headers={"Content-Disposition": 'attachment; filename="experiments.json"'})
 
     @app.get("/api/snapshots/{snapshot_id}")
     def snapshot(snapshot_id: str):
@@ -535,6 +582,9 @@ def create_app(
         if not path.is_file() or path.is_symlink():
             raise FileNotFoundError("Weight snapshot was not found.")
         return FileResponse(path, media_type="application/json", filename=f"weight-state-{snapshot_id[:12]}.json")
+
+    from .research_api import register_research_routes
+    register_research_routes(app, lab)
 
     static = Path(__file__).with_name("static")
     app.mount("/static", StaticFiles(directory=static), name="static")
