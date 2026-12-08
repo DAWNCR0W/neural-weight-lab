@@ -1,10 +1,10 @@
-# Nine goals: v0.4.0 implementation status and next validation
+# Nine goals: v0.5.0 implementation status and next validation
 
 As of **2026-12-08**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
 
 ## Current status of the nine original goals
 
-| Goal | Working scope in v0.4.0 | Remaining scope and assessment |
+| Goal | Working scope in v0.5.0 | Remaining scope and assessment |
 |---|---|---|
 | Inspect and edit every weight value | Partial inspection/editing of F16/BF16/F32/F64 in single and sharded SafeTensors, sparse overlays, undo/redo, patches, and separate checkpoint export | **Implemented within supported formats.** Integer/bool tensors are read-only. GGUF, packed 4/8-bit, Float8, and universal model-format support remain unavailable. |
 | Calculate output sensitivity of individual weights | Derivatives of specified input/target scores, per-coordinate measurements, and directional finite-difference/curvature estimates using actual dtype-rounded changes | **Restricted analysis implemented.** No sensitivity map for every input across the full model, general blockwise differentiation of large tensors, or global approximation-error guarantee. |
@@ -17,6 +17,18 @@ As of **2026-12-08**. This document distinguishes working repository features fr
 | Improve one intelligence without losing other abilities | Projection onto per-example preservation-score tangent constraints, trust radius/backtracking, worst-change criteria, holdout approval or rejection of one candidate, and cumulative constraints/retention matrices for frozen sequential campaigns | **Empirically constrained editing implemented; the general goal remains research.** No guarantee of preserving abilities outside the sample, creating new intelligence, or avoiding harm to every ability. |
 
 See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](interpretability.md) for execution instructions and schemas. The [research notes](research-notes.md) connect the design to the research.
+
+## Practical execution and workflow work in v0.5
+
+- **Truthful model readiness:** Metadata preflight, exact parameter-binding state and the explicit one-token forward result are separate. Preview a candidate without changing the active session; expose actionable dependency, tokenizer, architecture, device and resource blockers. Inference failures leave checkpoint inspection accessible.
+- **Multiple native causal families:** Dedicated real upstream fixtures cover GPT-2, Llama, Qwen2, Qwen3 dense, Gemma2, OPT, GPT-NeoX and Phi-3. Validate score parity, generation, a nonzero gradient, temporary interventions, actual sparse edit propagation, undo and source restoration. This is architecture integration, not pretrained quality evidence. See [model compatibility](model-compatibility.md).
+- **Simpler user flows:** Start, Weights, Compare effects and Guided edit provide the main routes. Common evaluation and guarded-edit inputs use structured rows. Advanced protocols remain grouped by purpose, with explicit capability restrictions, persistent errors, queued cancellation and downloadable evidence. The [UI record](ui-workflows.md) separates actual backend/DOM checks from unavailable visual-browser verification.
+- **Runtime state correctness:** Restore preexisting gradient flags, honor native generation EOS lists and declared context limits, and normalize runtime output structure without changing source configurations. Explicit checks preserve tested RNG state and reject existing hooks or training-mode modules.
+- **Additional pretrained and editing evidence:** The [multi-model reference protocol](multimodel-reference-validation.md) pins GPT-2, SmolLM2 and Qwen2.5 sources and separates integration measurements from a fixed Qwen/ARC policy-versus-control study. Original attempts and failures remain visible. Historical v0.4 records retain their original source identities.
+
+All three public checkpoints complete actual generation, sensitivity, sparse-edit propagation and exact within-run restoration. The initial Qwen failure exposed a large-embedding materialization defect; bounded synchronization fixes that path while complete model loading remains required. The fixed Qwen editing study accepts one of two campaign steps, but baseline, policy and matched opposite-sign control all retain 23/32 primary-score answers. Its gold-margin interval spans zero and some individual scores regress. This neutral result motivates the next task/decoding comparisons; it does not demonstrate a capability gain.
+
+The [v0.5 primary-source review](v0.5-research-sources.md) connects real decoding, preservation, multi-fact probes and response-subspace work to explicit acceptance gates. Citing SEED, PRISM or UltraEdit does not implement those methods or reproduce their results.
 
 ## Next steps completed in v0.4
 
@@ -33,11 +45,11 @@ See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](i
 - **External SAEs:** Provide a standard/ReLU converter validating original configuration and weight hashes, explicit formulas, and model/module/revision binding. Unknown training overlap is reported as `null`. The [public GPT-2 SAE measurement](external-sae-reference-validation.md) checks formula parity and results on the captured HF activations, not equivalence to the original TransformerLens execution.
 - **Real checkpoint compatibility:** Resolve base-model prefixes unambiguously and check that official GPT-2 legacy causal masks exactly match the architecture. Do not pretend that edited derived masks affect execution. Do not convert or overwrite source files.
 
-Next priorities after the v0.4 evidence are:
+Next priorities after the v0.5 implementation and evidence are:
 
 | Priority | Concrete next experiment or implementation | Acceptance criterion |
 |---|---|---|
-| 1. Broader editing evidence | Predeclare another model or task, a licensed untouched holdout and explicit edit/control conditions | Report every condition, actual accuracy and worst preservation outcomes, resource cost and uncertainty appropriate to the sampling design; do not select a winner on the final test |
+| 1. Multiple-task editing evidence | Predeclare another licensed task and untouched inputs, actual decoded-answer scoring, multiple fixed controls and same-entity/paraphrase probes | Report every condition, actual accuracy and worst preservation outcomes, resource cost and uncertainty appropriate to the sampling design; do not select a winner on the final test |
 | 2. Identifiable SAE training space | Obtain an artifact with explicit original training BOS/hook/folding/centering metadata or train a small matched artifact | Execute that exact pipeline, compare activations and interventions independently, and bind the artifact only if the predefined contract passes |
 | 3. Semantic replication | Use independently authored/curated labels, paraphrases and negative controls across layers and dictionary sizes | Freeze candidate selection before holdout; reproduce detection and target/preservation effects across disjoint inputs; retain absorption and counterexamples; measure metric repeatability |
 | 4. Numerical alignment diagnosis | Isolate attention/softmax rounding causes of the raw GPT-2 maximum-error miss | Keep existing failed evidence immutable. A new protocol may declare different kernels/metrics before new inference, but must not retroactively widen the old tolerance |
@@ -75,11 +87,11 @@ Coding accuracy evaluation requires a separately reviewed execution sandbox. Thi
 
 **Next acceptance criteria**
 
-CPU generation, edit comparisons, directional analysis, patching, and SAE workflows were run on a pinned **SmolLM2-135M-Instruct with 134,515,008 parameters**. Source hashes and state restoration were checked; increased log probability without higher accuracy and poor small-SAE holdout reconstruction were also recorded. The [real-model validation record](real-model-validation.md) supports integration with a small pretrained model and does not replace the scale-expansion validation below.
+Historical CPU generation, edit comparisons, directional analysis, patching, and SAE workflows were run on a pinned **SmolLM2-135M-Instruct with 134,515,008 parameters**. Source hashes and state restoration were checked; increased log probability without higher accuracy and poor small-SAE holdout reconstruction were also recorded. The [real-model validation record](real-model-validation.md) supports integration with a small pretrained model and does not replace the scale-expansion validation below.
 
 Measure peak allocated/reserved memory, time, cancellation latency, and loading/analysis OOM recovery on real GPUs and larger models. Current buffer estimates do not bound peaks including all activations and library intermediates. Cancellation does not forcibly interrupt a running GPU kernel or Python thread.
 
-Blockwise differentiation, activation checkpointing, chunked mmap-to-device transfer, and distributed model execution are not implemented. GGUF and packed quantization require separate adapters and round-trip validation of scales, blocks, and requantization errors. Raising existing size limits alone does not complete large-model support.
+v0.5 synchronizes checkpoint-backed execution tensors in owned chunks of at most 1,048,576 elements, including dtype conversion, sparse overlays, tied aliases, derived masks and bounded strided copies. The original 100-million-element full-materialization limit remains in place. This solves large individual tensors during workspace-to-runtime synchronization; the native Hugging Face constructor still loads the complete execution model and has separate temporary allocations. Blockwise differentiation, activation checkpointing, complete model streaming/offloading, and distributed execution are not implemented. GGUF and packed quantization require separate adapters and round-trip validation of scales, blocks, and requantization errors. Raising size limits alone does not complete large-model support.
 
 ### 3. Input-dependent functional profiles — interventions and separate evaluation implemented
 
@@ -133,7 +145,9 @@ This does not prove robustness to floating-point rounding, upstream weight edits
 
 ## Completion and reporting principles
 
-v0.4 results are linked to the [current validation record](validation-v0.4.md), [replication tests](../tests/test_replication.py), [semantic tests](../tests/test_semantic_validation.py), [actual framework tests](../tests/test_framework_alignment.py), and [API/CLI integration](../tests/test_v04_api_cli.py).
+v0.5 results are linked to the [current validation record](validation-v0.5.md), [model compatibility contract](model-compatibility.md), [native-family tests](../tests/test_model_compatibility.py), [readiness API/CLI tests](../tests/test_model_readiness_api_cli.py), and [public-model protocol](multimodel-reference-validation.md).
+
+Historical v0.4 results are linked to the [v0.4 validation record](validation-v0.4.md), [replication tests](../tests/test_replication.py), [semantic tests](../tests/test_semantic_validation.py), [actual framework tests](../tests/test_framework_alignment.py), and [API/CLI integration](../tests/test_v04_api_cli.py).
 
 Historical v0.3 results are linked to the [validation record](validation-v0.3.md), [multiple-choice tests](../tests/test_multiple_choice.py), [campaign tests](../tests/test_campaigns.py), and [external SAE tests](../tests/test_sae_adapters.py). Existing implementation validation is linked to [evaluation tests](../tests/test_evaluation.py), [editing tests](../tests/test_runtime_v02.py), [interpretability tests](../tests/test_interpretability.py), [queue tests](../tests/test_jobs.py), and [certification tests](../tests/test_certificates.py). These tests check the specified computations, restoration, and boundaries; they do not establish improved general intelligence or replace large-scale research results.
 

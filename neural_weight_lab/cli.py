@@ -2,10 +2,39 @@
 
 import argparse
 import json
+import os
 import uuid
 from pathlib import Path
 
 from . import __version__
+
+
+def _positive_integer(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def _runtime_options(parser) -> None:
+    parser.add_argument("--device", choices=["cpu", "cuda", "mps"],
+                        help="Execution device; overrides NWL_DEVICE for this process")
+    parser.add_argument("--max-runtime-parameters", type=_positive_integer,
+                        help="Explicit execution size limit; overrides NWL_MAX_RUNTIME_PARAMETERS")
+    parser.add_argument("--memory-budget-mb", type=_positive_integer,
+                        help="Known-buffer preflight budget in MiB, not a bound on total peak memory")
+
+
+def _apply_runtime_options(args) -> None:
+    for field, variable in (("device", "NWL_DEVICE"),
+                            ("max_runtime_parameters", "NWL_MAX_RUNTIME_PARAMETERS"),
+                            ("memory_budget_mb", "NWL_MEMORY_BUDGET_MB")):
+        value = getattr(args, field, None)
+        if value is not None:
+            os.environ[variable] = str(value)
 
 
 def main() -> None:
@@ -17,6 +46,12 @@ def main() -> None:
     serve.add_argument("--workspace", type=Path, default=Path(".nwl"))
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--demo", action="store_true", help="Create and open the tiny offline demo")
+    _runtime_options(serve)
+    check = commands.add_parser("check-model", help="Inspect local compatibility; optionally load and verify one forward pass")
+    check.add_argument("model", type=Path)
+    check.add_argument("--load", action="store_true", help="Validate exact parameter binding and a bounded finite forward pass")
+    check.add_argument("--output", type=Path, help="New JSON report; otherwise print JSON to stdout")
+    _runtime_options(check)
     demo = commands.add_parser("demo", help="Create the reproducible offline model")
     demo.add_argument("--output", type=Path, default=Path("models/tiny-demo"))
     validate = commands.add_parser("validate-dataset", help="Validate JSON/JSONL splits and duplicate prompts")
@@ -33,6 +68,11 @@ def main() -> None:
     from .cli_research import add_research_commands, run_research_command
     add_research_commands(commands)
     args = parser.parse_args()
+    _apply_runtime_options(args)
+    if args.command == "check-model":
+        from .cli_models import check_model
+        check_model(args, parser)
+        return
     if run_research_command(args, parser):
         return
     if args.command in {"evaluate", "validate-dataset"}:

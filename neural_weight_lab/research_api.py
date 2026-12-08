@@ -18,6 +18,10 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class RuntimeCheckInput(Input):
+    """The bounded readiness check has no user-tunable inference parameters."""
+
+
 Index = Annotated[int, Field(ge=0, strict=True)]
 
 
@@ -167,11 +171,13 @@ MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
           "campaign": CampaignInput, "sae_import": SAEImportInput,
           "replication": CampaignInput, "semantic_validate": SemanticInput,
-          "framework_alignment": FrameworkAlignmentInput}
+          "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput}
+
+COMPLETE_EVIDENCE_KINDS = {"replication", "semantic_validate", "framework_alignment", "runtime_check"}
 
 
 class JobInput(Input):
-    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment"]
+    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -358,6 +364,8 @@ def register_research_routes(app, lab):
     def run(kind, payload, check_cancel):
         runtime = lab.require_runtime()
         values = payload.model_dump()
+        if kind == "runtime_check":
+            return runtime.verify(cancel_check=check_cancel)
         if kind == "benchmark":
             from .evaluation import compare_evaluation, parse_dataset
             dataset = parse_dataset(values.pop("dataset"))
@@ -497,12 +505,12 @@ def register_research_routes(app, lab):
                 artifact_committed = data.kind in {"sae_train", "sae_import"}
                 if artifact_committed:
                     result = {**result, "committed": True}
-                elif data.kind not in {"replication", "semantic_validate", "framework_alignment"}:
+                elif data.kind not in COMPLETE_EVIDENCE_KINDS:
                     check_cancel()
                 try:
                     record = lab.record(data.kind, payload.model_dump(), result)
                 except Exception:
-                    if data.kind in {"replication", "semantic_validate", "framework_alignment"}:
+                    if data.kind in COMPLETE_EVIDENCE_KINDS:
                         logging.getLogger(__name__).exception("Completed %s measurement; journal persistence failed", data.kind)
                         return {**result, "experiment_id": None, "journal_status": "unconfirmed",
                                 "journal_warning": "Measurement completed and its evidence remains in this job, but journal persistence could not be confirmed. Save this result before closing the server; repeating the run observes the same data again and does not create fresh evidence."}
@@ -513,7 +521,7 @@ def register_research_routes(app, lab):
                             "journal_warning": "The SAE artifact was saved, but its experiment record could not be confirmed. Use the existing artifact_id or artifact_directory to inspect or evaluate it; repeating this operation creates another artifact."}
                 if artifact_committed:
                     return {**result, "experiment_id": record["id"], "journal_status": "recorded", "journal_warning": None}
-                if data.kind in {"replication", "semantic_validate", "framework_alignment"}:
+                if data.kind in COMPLETE_EVIDENCE_KINDS:
                     return {**result, "experiment_id": record["id"], "journal_status": "recorded", "journal_warning": None}
                 return {**result, "experiment_id": record["id"]}
 

@@ -1,57 +1,19 @@
 # Neural Weight Lab
 
-**A local research tool for reading and editing weights, then measuring their effects on a real model.**
+**Inspect a model's weights, make reversible edits, and measure what actually changes.**
 
-SafeTensors editing, actual performance comparisons, activation patching, sparse autoencoders (SAEs), constrained edit proposals, and experiment records are connected in one interface. The application consists of a Python server and a static web UI, with no separate frontend build or cloud account required.
+A local Python workbench with a web interface. Open an existing SafeTensors checkpoint or start the download-free demo. No separate frontend build or cloud account is required.
 
-> **Scope of v0.4.0**: A research workbench connecting weight editing, measured performance, frozen replication studies, controlled SAE hypotheses, and independent framework comparisons. It does not decode the meaning of every weight or guarantee preservation of other abilities across all inputs. Measurements retain neutral and negative outcomes, incomplete studies, counterexamples, and explicit assumptions.
+| Start here | What you can do |
+|---|---|
+| **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
+| **Weights** | Search tensors, inspect values, edit a coordinate or region, and undo changes |
+| **Compare effects** | Enter prompt/answer rows and compare source versus current edits on a declared data split |
+| **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
 
-## New research workflows in v0.4
+Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
 
-| Research question | Working functionality | Interpretation scope |
-|---|---|---|
-| Does an editing result recur across predefined conditions? | Up to 12 fixed campaign cells, one initial-current baseline, all proposals frozen before common holdout scoring, equal-weight aggregation and paired question bootstrap | Fixed seeds/tensors share evaluation questions. Rejected cells remain; failed/cancelled studies have no aggregate. No best-cell selection or population-of-models claim |
-| Does a proposed feature meaning survive separate examples and interventions? | Discovery-only calibration, held-out confusion/counterexamples, residual-preserving removal/addition, exact sham, norm-matched random controls, target and preservation scores | The label remains an unverified hypothesis. External SAE training overlap is unknown; classification and continuation effects are separate |
-| Does an external hook behave like its stated reference? | Actual pinned TransformerLens execution beside HF GPT-2; exact BOS/token IDs, raw/centered coordinates, full log probabilities, no-op and fixed intervention checks | Finite CPU float32 comparisons under fixed tolerances. Output agreement does not identify an external SAE's training coordinates |
-
-All three workflows are available in **Research protocols**, the HTTP job API, and the CLI. Failed or cancelled replication jobs retain bounded partial evidence in the job and attempt to persist it in the experiment journal. Queued cancellations release queue capacity immediately; active interventions unwind cooperatively.
-
-[Replication](docs/replication.md) · [Semantic hypotheses](docs/semantic-validation.md) · [Framework alignment](docs/framework-alignment.md) · [v0.4 validation](docs/validation-v0.4.md) · [Release notes](docs/releases/v0.4.0.md)
-
-The actual pretrained-model studies are documented separately: [six-cell SmolLM2/ARC replication](docs/replication-reference-validation.md), [GPT-2/SAE semantic hypothesis](docs/semantic-reference-validation.md), and [independent HF/TransformerLens comparison](docs/framework-alignment-reference-validation.md). These use frozen settings and pinned inputs. Their results do not establish general intelligence improvement, complete semantic decoding, or formal SAEBench performance.
-
-## Public evaluation and cumulative editing foundation
-
-| Research question | New functionality | Interpretation scope |
-|---|---|---|
-| Do answers to real multiple-choice questions improve? | Conditional candidate loglikelihood, summed/character/token-normalized scores, accuracy, gold margin, answer changes, and paired bootstrap | Results for the model revision and fixed dataset, preprocessing, and normalization |
-| Do later edits forget earlier successes? | Frozen campaigns of at most 8 steps, previous-target score matrices, cumulative preservation checks, and a final audit of the last candidate | Interference on the supplied finite sample; no search retries after seeing the final audit |
-| Can a public SAE be inspected directly? | Explicit SAELens standard/ReLU F32 conversion, provenance/weight hashes, formula parity, reconstruction/output changes, and residual-preserving interventions | Restricted formats and shape checks for the user-declared module; training overlap and equivalence to the original framework are separate questions |
-
-The ARC importer records the official revision and selection seed. It distinguishes scientifically different choices such as `Rr`/`rr` and `mW`/`MW`, and rejects candidates with identical actual token sequences. Ordinary application commands do not automatically download models or benchmarks.
-
-[Multiple-choice evaluation and ARC import](docs/multiple-choice.md) · [Cumulative editing](docs/campaigns.md) · [External SAEs](docs/sae-adapters.md) · [Historical v0.3 validation](docs/validation-v0.3.md)
-
-Reproduction scripts verify SHA-256 hashes of pinned public files and accompany actual measurement records. The [ARC subset and SmolLM2 editing campaign](docs/arc-reference-validation.md) and [GPT-2 with a public SAE](docs/external-sae-reference-validation.md) document successes, rejections, side effects, and scope. These are not full official ARC scores or formal SAEBench results.
-
-## Existing research workflows
-
-Open **Research protocols** in the left navigation. Long-running jobs are queued sequentially, bound to the current model session and revision, and can be cancelled.
-
-| Research question | Working functionality | Scope to check |
-|---|---|---|
-| Do edits increase the number of correct answers? | Validate JSON/JSONL splits → compare source/current greedy accuracy, F1, and log probabilities → paired bootstrap intervals | Results depend on the supplied data and scoring rules |
-| Can averages hide side effects? | Worst per-example/per-group changes and comparison of the entire cumulative overlay with the source | No guarantee for abilities not evaluated |
-| Which internal locations affect the result? | Patch prompt-only activations from a clean input into a contrasting input | Causal effects for the specified corruption, locations, and score |
-| Do feature candidates recur on other inputs? | Select candidates by discovery-label association → measure holdout association and actual removal effects | Meanings remain hypotheses to validate |
-| Can sparse activation features be learned? | Actually train a ReLU SAE, save SafeTensors, measure reconstruction/behavior on separate data, and intervene on features | Small reference SAE; external conversion has a separate explicit standard/ReLU contract |
-| Can selected directions in large tensors be examined? | Directional derivatives, curvature, and measurements for at most 4,096 coordinates without a full gradient | Memory for executing the full model is still required |
-| Can proposals with large side effects be rejected? | Dtype-aware trust radius, backtracking, per-example preservation limits, and one separate validation check | Apply only proposals that pass; empirical conditions on finite samples |
-| Can an exact statement be proved for a small circuit? | Rational interval bounds for the built-in demo's fixed activation and final linear layer | Exact-real affine circuit only; not a proof for the full floating-point model |
-
-[Changelog](CHANGELOG.md) · [Evaluation protocol](docs/evaluation.md) · [Interpretability experiments](docs/interpretability.md) · [Editing and bound equations](docs/editing.md) · [Research basis](docs/research-notes.md) · [Roadmap](docs/research-roadmap.md)
-
-v0.2 also executed generation, edit comparison, directional analysis, patching, and SAE workflows on CPU with the public pretrained **SmolLM2-135M-Instruct** model. In that run, improved log probability did not improve accuracy, and the small SAE's holdout reconstruction was poor. The pinned revision, measurements, restoration checks, and reproduction code are preserved in the [v0.2 real-model validation record](docs/real-model-validation.md).
+> **Scope of v0.5.0:** Model readiness, broader causal-architecture validation and simpler experiment workflows. A successful execution check covers exact parameter binding and one bounded forward pass. It does not certify model quality, every analysis, every weight's meaning, or preservation of abilities outside the measured examples.
 
 ## Quick start
 
@@ -100,6 +62,29 @@ Windows example:
 
 Select a checkpoint from the model list or enter a path relative to the configured models directory. Place previously downloaded files in that directory. The application does not sign in to Hugging Face or download models.
 
+### Check before loading
+
+Use **Start → Choose model → Check** to inspect local metadata without replacing the active model. **Verify execution** then runs a queued, cancellable load and one-token finite-output check. The interface keeps weight inspection available when inference is unsupported, and reports the specific missing file, dependency, device or resource limit.
+
+The same checks are available in the CLI:
+
+```bash
+nwl check-model /path/to/local/model
+nwl check-model /path/to/local/model --load --output model-check.json
+```
+
+The execution-size default is deliberately conservative: 100 million stored scalar values. For a locally prepared 0.5B-class model on a sufficiently provisioned CPU machine, an explicit configuration might be:
+
+```bash
+nwl serve --models-dir /path/to/local/models --device cpu --max-runtime-parameters 600000000 --memory-budget-mb 4096
+```
+
+These flags also work with `check-model`. The memory budget covers known planning buffers, not total peak memory: loading, activations and framework overhead need additional capacity. Raising a limit does not establish compatibility or make insufficient hardware sufficient. These portable flags override `NWL_DEVICE`, `NWL_MAX_RUNTIME_PARAMETERS` and `NWL_MEMORY_BUDGET_MB` for the current process.
+
+Compatibility states distinguish **ready to load**, **loaded at the current revision**, and **inspection only**. A passed forward check is separately bound to its exact revision. Eight native causal families have dedicated small, offline integration fixtures: GPT-2, Llama, Qwen2, Qwen3, Gemma2, OPT, GPT-NeoX and Phi-3. These fixtures test real execution and edit propagation, not pretrained model quality. See the [compatibility matrix and limits](docs/model-compatibility.md) and [public-model validation](docs/multimodel-reference-validation.md).
+
+Inputs are raw text. Chat templates are not silently applied, and prompt and target are tokenized separately. Use the intended model-specific formatting explicitly and keep it fixed across comparisons.
+
 | File/model | Browsing and editing | Execution and analysis |
 |---|---|---|
 | Single `.safetensors` file | Supported | Requires a complete checkpoint, execution configuration, and tokenizer |
@@ -112,12 +97,25 @@ Select a checkpoint from the model list or enter a path relative to the configur
 
 Running a pretrained model requires `config.json`, tokenizer files, and the complete SafeTensors checkpoint. **For execution and analysis, open a checkpoint directory containing all files for one model.** For a sharded model, open the checkpoint directory rather than an individual shard. Even when an architecture is unsupported, standard SafeTensors weight browsing remains available. If multiple names sharing the same parameter are stored separately in the checkpoint, interventions on that parameter require a checkpoint with the duplicate storage resolved.
 
+## Research protocols and evidence
+
+The advanced tool groups retain multiple-choice evaluation, cumulative edit campaigns, fixed-condition replication, sensitivity and activation interventions, SAE training/import/evaluation, semantic hypotheses and independent framework comparisons. Jobs run sequentially, can be cancelled cooperatively, and retain measured evidence with explicit persistence status.
+
+The v0.5 public checks execute pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct through actual generation, sensitivity, sparse edits and undo. In the separate fixed Qwen/ARC experiment, the original model, accepted one-coordinate policy and matched opposite-sign control all answer **23/32** test questions correctly under the primary score, with no answer changes. This is a neutral measured outcome; local score gains and losses are retained. See the source-bound reports below for identities, uncertainty and limits.
+
+- [v0.5 release notes](docs/releases/v0.5.0.md), [validation scope](docs/validation-v0.5.md), [guided UI workflows](docs/ui-workflows.md), and [multi-model reference protocol](docs/multimodel-reference-validation.md).
+- [Evaluation](docs/evaluation.md), [multiple-choice evaluation](docs/multiple-choice.md), [constrained editing](docs/editing.md), [campaigns](docs/campaigns.md), and [fixed-condition replication](docs/replication.md).
+- [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
+- [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
+
+Historical [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) remain bound to their recorded source versions. Negative outcomes remain visible. They are not silently relabeled as measurements of the latest code.
+
 ## What the interface supports
 
 1. **Weight browsing** — Search names, inspect dtype/shape/size, and view two-dimensional slices and heatmaps. Leading axes of higher-dimensional tensors are flattened into rows. Statistics describe the currently visible window.
 2. **Numerical editing** — Set a cell value directly, or add, scale, or zero a selected region. Stored values are rounded to the actual dtype. Supports Undo/Redo per change group and revision conflict checks.
 3. **Sensitivity** — Specify a prompt, target output, weight coordinate, and perturbation. Compare the `gradient × effective_delta` prediction with the measured score change after intervention.
-4. **Evaluation** — Measure target-token log probabilities on a JSON example set. Groups are user-supplied names, not automatically identified coding or mathematical abilities.
+4. **Compare** — Enter structured prompt/answer rows, or import JSON/JSONL in advanced settings. Measure actual greedy answer accuracy/F1 separately from target-token log probabilities. Groups are user-supplied names, not automatically identified coding or mathematical abilities.
 5. **Candidate search** — Find coordinates with large absolute gradients of the mean evaluation score in the selected tensor. Select a candidate to continue with a real intervention experiment.
 6. **Ablation / activations** — Compare the effects of temporarily zeroing a region and collect activation statistics using actual forward hooks. The model is restored after the experiment.
 7. **Numerical SVD** — Compute singular values, energy fractions, and reconstruction errors for small matrices. SVD is not a semantic decomposition or an implementation of VPD.
@@ -125,14 +123,14 @@ Running a pretrained model requires `config.json`, tokenizer files, and the comp
 9. **Patches and checkpoints** — Sparse JSON patches that verify the source with SHA-256, change history, and export of a new checkpoint to a separate path.
 10. **Experiment records** — Save inputs, results, timestamps, sessions, revisions, source fingerprints, and exact weight-change snapshots locally.
 
-The v0.1 intervention workflows remain for compatibility. Use **Research protocols → Validated editing** to include checks before applying a proposal. The measured proposals from the original `optimize` and the condition-passing proposals from the new `guarded_optimize` are distinct.
+The v0.1 intervention workflows remain for compatibility. Use **Guided edit** to include preservation and held-out checks before applying a proposal. The measured proposals from the original `optimize` and the condition-passing proposals from the new `guarded_optimize` are distinct.
 
 ### Your first experiment
 
 1. Start with `--demo` or click the demo button.
-2. Select `head.weight`.
+2. Open **Weights**, select `head.weight`, then choose **Analyze this weight**.
 3. Enter prompt `hello` and target string ` world`. **The leading space is part of the data.**
-4. Run candidate search and select a top coordinate.
+4. Open the candidate-search tool and select a measured coordinate.
 5. Run sensitivity analysis with a perturbation of `0.01`.
 6. Compare the prediction with the measurement, then apply the weight change. Use Undo to check whether the original output returns.
 
@@ -276,11 +274,11 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 pytest
 python -m build
 ```
 
-Tests use real SafeTensors files, the offline demo, and locally generated GPT-2 checkpoints. They compare gradients with central finite differences and check restoration after intervention errors, BF16 rounding, sharded export, unchanged source files, path traversal, and stale revisions. The GPT-2 fixture is a small model for validating runtime integration, not a quality benchmark.
+Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eight native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [v0.4 validation record](docs/validation-v0.4.md) for current checks and unverified environments. Historical [v0.3](docs/validation-v0.3.md), [v0.2](docs/validation.md), and [UI integration instructions](tests/ui/README.md) remain available. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
+See the [v0.5 validation record](docs/validation-v0.5.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM suite. Historical [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records remain available. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
 
 ## Operational boundaries
 

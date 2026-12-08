@@ -1,0 +1,79 @@
+{
+  "schema": "nwl-v05-reference-scientific-predeclaration-v1",
+  "model_repositories": [
+    "openai-community/gpt2",
+    "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "Qwen/Qwen2.5-0.5B-Instruct"
+  ],
+  "integration": {
+    "tensor_selection": "Final model layer norm; source tensor ln_f.weight for GPT-2 and model.norm.weight otherwise",
+    "coordinate": [
+      0
+    ],
+    "requested_delta": 0.02,
+    "examples": [
+      {
+        "prompt": "The archivist carefully placed the map inside the",
+        "target": " drawer."
+      },
+      {
+        "prompt": "The electric motor stopped when the battery was",
+        "target": " empty."
+      }
+    ],
+    "completion_prompt": "The small observatory opened its doors at",
+    "max_new_tokens": 16,
+    "chat_user_prompt": "Name one material that can be recycled. Answer with one word.",
+    "chat_system_prompt": "You are a helpful assistant."
+  },
+  "editing": {
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "model_revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "dataset": "allenai/ai2_arc",
+    "dataset_revision": "210d026faf9955653af8916fad021475a3f00453",
+    "configuration": "ARC-Easy",
+    "selection_seed": 5029,
+    "train_count": 12,
+    "validation_count": 4,
+    "test_count": 32,
+    "prior_exclusion": "Exclude all known selected IDs in the v0.3 ARC and v0.4 replication records from every source split before seeded hash selection. Reject normalized/token duplicate inputs; never replace based on outcomes or length.",
+    "tensor": "model.norm.weight",
+    "steps": 2,
+    "step_size": 0.05,
+    "max_parameters": 64,
+    "max_backtracks": 4,
+    "min_target_gain": 0.0,
+    "max_preserve_drop": 0.01,
+    "max_holdout_drop": 0.01,
+    "max_cumulative_preserve_drop": 0.01,
+    "max_previous_target_drop": 0.01,
+    "max_audit_drop": 0.01,
+    "control": "One sign-randomized control on the accepted support with exactly equal effective coordinate magnitudes and L2 norm; flip only if opposite displacement is exactly representable. Seeded signs, then force the first reversible sign flip only if all sampled signs reproduce the proposed edit. If none is reversible, keep the identical control and explicitly report degeneracy. If the policy is rejected, both conditions equal baseline. Construct control before any final test measurement.",
+    "control_seed": 6221,
+    "primary_normalization": "sum",
+    "secondary_normalizations": [
+      "char",
+      "token"
+    ],
+    "bootstrap_samples": 1000,
+    "bootstrap_seed": 1729,
+    "condition_order": [
+      "baseline",
+      "accepted_policy_or_baseline",
+      "norm_matched_sign_control"
+    ],
+    "retuning_allowed": false,
+    "winner_selection_allowed": false,
+    "apply_to_workspace_allowed": false
+  },
+  "environment": {
+    "device": "cpu",
+    "compute_dtype": "float32",
+    "intra_op_threads": 2,
+    "inter_op_threads": 2,
+    "runtime_parameter_limit": 600000000,
+    "known_buffer_budget_mib": 4096,
+    "torch_seed": 1729
+  },
+  "scope": "Compatibility and one fixed small-model finite-task editing study. No independent-model population, general intelligence or universal preservation claims."
+}

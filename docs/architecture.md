@@ -1,4 +1,4 @@
-# Analysis design and reproducibility · v0.2
+# Analysis design and reproducibility · v0.5
 
 ## Data flow
 
@@ -163,3 +163,45 @@ HF checkpoint mapping uses an exact name or a unique name formed by adding `base
 - [Transformers AutoModel and local_files_only / trust_remote_code](https://huggingface.co/docs/transformers/model_doc/auto)
 
 Implementation guarantees are limited to the tested code and its stated scope. These references do not validate the interpretability or performance of the project as a whole.
+
+## Model readiness and bounded synchronization in v0.5
+
+`compatibility.py` inspects bounded local metadata and the installed native
+causal-model registry. It returns actionable blockers and separates an eligible
+load attempt from exact parameter binding and an explicit finite forward check.
+`POST /api/models/check` opens a temporary workspace without replacing the active
+session; `GET /api/compatibility` describes the current workspace. The latter
+shares the normal model-read lock, so status and cancellation remain available
+through the independent job endpoints when a long operation holds that lock.
+
+The new `runtime_check` job follows the same session/revision queue contract as
+other experiments. Its result is recorded before the UI attempts to refresh
+current model metadata. If another job now holds the lock, the completed evidence
+remains visible and metadata refresh is deferred until the queue is idle. A
+journal failure preserves the completed check in its job with an unconfirmed
+persistence status. CLI `check-model` prints a bounded failed report for ordinary
+native loader exceptions, creates requested report files exclusively, and uses a
+nonzero status when execution is unavailable or verification fails.
+
+`TensorWorkspace.iter_tensor_chunks` yields owned flat arrays of at most
+1,048,576 elements with the current sparse overlay applied. It checks the source
+identity and workspace revision across iteration, including at exhaustion. A
+consumer stopping iteration early has not established the final check. The
+runtime consumes the whole iterator while copying into an already allocated
+model. Contiguous tensors use direct slices; strided tensors use bounded logical
+indices. Tied copies and GPT-2 derived causal masks still have to agree exactly.
+Partial synchronization is discarded after failure or cooperative cancellation,
+while the workspace edits remain intact. The standalone full-tensor read cap is
+unchanged.
+
+This transfer path does not stream or offload the entire native model constructor.
+The resource report adds chunk-staging costs to known planning buffers and still
+excludes upstream construction/loading temporaries, activation workspaces and
+allocator overhead. Actual large GPU loading and recovery need separate evidence.
+
+Basic score-gradient methods temporarily enable the selected parameter and restore
+all preexisting `requires_grad` flags in `finally`. They do not accumulate into
+existing gradient buffers. Explicit readiness checks also preserve the tested
+random-state scope and reject existing forward hooks or non-evaluation modules.
+See [the precise model contract](model-compatibility.md) and
+[public source-bound validation](multimodel-reference-validation.md).

@@ -279,6 +279,15 @@ class Lab:
         path = create_demo(self.models_dir / "tiny-demo")
         return self.open(str(Path(path).resolve().relative_to(self.models_dir)))
 
+    def check_model(self, relative: str) -> dict:
+        """Inspect a candidate's metadata without replacing the active session."""
+        path = _inside(self.models_dir, relative)
+        if not path.exists():
+            raise FileNotFoundError("Checkpoint does not exist in the models directory.")
+        with TensorWorkspace(path) as candidate:
+            report = ResearchRuntime(candidate).compatibility()
+            return {"path": relative, "model": candidate.summary(), "compatibility": report}
+
     def record(self, kind: str, inputs: dict, result: Any) -> dict:
         ws = self.require_workspace()
         patch = ws.patch()
@@ -419,13 +428,23 @@ def create_app(
                 break
             st_files = sorted(f for f in files if f.endswith(".safetensors") and not (base / f).is_symlink())
             indexes = sorted(f for f in files if f.endswith(".safetensors.index.json"))
-            if indexes or (len(st_files) == 1 and (base / "config.json").exists()):
+            if indexes or (len(st_files) == 1 and any((base / name).is_file()
+                    for name in ("config.json", "nwl_model.json"))):
                 relative = str(base.relative_to(lab.models_dir))
                 result.append({"path": relative, "name": base.name, "format": "SafeTensors checkpoint"})
                 dirs.clear()
             else:
                 result.extend({"path": str((base / f).relative_to(lab.models_dir)), "name": f, "format": "SafeTensors"} for f in st_files[:200-len(result)])
         return {"models": result, "models_dir": str(lab.models_dir)}
+
+    @app.post("/api/models/check")
+    def check_model(data: OpenInput):
+        return lab.check_model(data.path)
+
+    @app.get("/api/compatibility")
+    def compatibility():
+        with lab.readable():
+            return lab.require_runtime().compatibility()
 
     @app.post("/api/open")
     def open_model(data: OpenInput):

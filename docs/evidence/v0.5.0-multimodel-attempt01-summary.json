@@ -1,0 +1,1991 @@
+{
+  "schema": "nwl-multimodel-attempt-history-v1",
+  "attempt": 1,
+  "status": "retained_engineering_attempt",
+  "reason_for_repeat": "The public Qwen checkpoint exposed a large tied-embedding load failure: materializing its 136134656-value source tensor exceeded the unchanged 100-million-value read_tensor bound. The loader must transfer bounded chunks. GPT2/SmolLM2 completed on the earlier implementation; Qwen failed inside initial execution verification before any forward result or scientific evaluation.",
+  "scientific_settings_changed": false,
+  "new_independent_samples_from_repeat": 0,
+  "qwen_final_evaluation_observed": false,
+  "records": [
+    {
+      "condition": "gpt2-integration",
+      "original_summary_bytes": 26484,
+      "original_summary_sha256": "85c5e42994d2463c62f46f4314b59b4a075f92a734ff7623bf0401db3d41f858",
+      "summary": {
+        "schema": "nwl-multimodel-reference-summary-v1",
+        "status": "completed",
+        "task": "integration",
+        "model": {
+          "repository": "openai-community/gpt2",
+          "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+          "license": "MIT",
+          "tensor": "ln_f.weight"
+        },
+        "protocol_sha256": "d4fac1b12fa56ae2c88bb1c76653facd76df0fddd8d608796e6476a45d206834",
+        "source_code_sha256": {
+          "neural_weight_lab/runtime.py": "0113c095b870a958effb246ddb0b6bb7758aa959319c8f3e70fe92b8c74270cf",
+          "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+          "neural_weight_lab/compatibility.py": "e2dc3b3afbe207097185676b6e9d3c65c34f0c1847366ad296d1af6e913d60ae",
+          "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
+          "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+          "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+          "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+          "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+          "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+          "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+          "scripts/validate_multimodel_reference.py": "f37fe21db61968586158e0f649b1ef6dbaf1c8fd1f783e442896ff54fa8ccb17"
+        },
+        "assets": [
+          {
+            "kind": "model",
+            "name": "model.safetensors",
+            "bytes": 548105171,
+            "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/model.safetensors"
+          },
+          {
+            "kind": "model",
+            "name": "config.json",
+            "bytes": 665,
+            "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json"
+          },
+          {
+            "kind": "model",
+            "name": "generation_config.json",
+            "bytes": 124,
+            "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/generation_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer.json",
+            "bytes": 1355256,
+            "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/tokenizer.json"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer_config.json",
+            "bytes": 26,
+            "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/tokenizer_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "vocab.json",
+            "bytes": 1042301,
+            "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/vocab.json"
+          },
+          {
+            "kind": "model",
+            "name": "merges.txt",
+            "bytes": 456318,
+            "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+            "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/merges.txt"
+          }
+        ],
+        "scientific_predeclaration_sha256": "c1f4655687be409243af7325046b8c6c9cba10670e08055671c048d7f85ec47d",
+        "environment": {
+          "device": "cpu",
+          "compute_dtype": "float32",
+          "intra_op_threads": 2,
+          "inter_op_threads": 2,
+          "runtime_parameter_limit": 600000000,
+          "known_buffer_budget_mib": 4096,
+          "torch_seed": 1729,
+          "deterministic_algorithms": true
+        },
+        "packages": {
+          "torch": "2.15.0+cpu",
+          "transformers": "4.57.6",
+          "tokenizers": "0.22.2",
+          "safetensors": "0.8.0",
+          "numpy": "2.5.5",
+          "pyarrow": "26.0.1"
+        },
+        "python": "3.12.16",
+        "protocol": {
+          "examples": [
+            {
+              "prompt": "The archivist carefully placed the map inside the",
+              "target": " drawer."
+            },
+            {
+              "prompt": "The electric motor stopped when the battery was",
+              "target": " empty."
+            }
+          ],
+          "coordinate": [
+            0
+          ],
+          "requested_delta": 0.02,
+          "completion_prompt": "The small observatory opened its doors at",
+          "max_new_tokens": 16,
+          "chat_user_prompt": "Name one material that can be recycled. Answer with one word.",
+          "chat_system_prompt": "You are a helpful assistant.",
+          "scope": "Authored engineering fixtures; not an ability benchmark or verified pretraining holdout"
+        },
+        "compatibility_before_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "ready_to_load",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "gpt2",
+          "architectures": [
+            "GPT2LMHeadModel"
+          ],
+          "demo": false,
+          "parameters": 137022720,
+          "revision": 0,
+          "storage_dtypes": [
+            "F32"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 1024,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 548105171,
+            "checkpoint_parameters": 137022720,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": false,
+            "estimated_parameter_bytes": 548090880,
+            "largest_tensor_runtime_bytes": 154389504,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 548090880,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "loaded",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "gpt2",
+          "architectures": [
+            "GPT2LMHeadModel"
+          ],
+          "demo": false,
+          "parameters": 137022720,
+          "revision": 2,
+          "storage_dtypes": [
+            "F32"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 1024,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 2,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 548105171,
+            "checkpoint_parameters": 137022720,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": true,
+            "estimated_parameter_bytes": 548090880,
+            "largest_tensor_runtime_bytes": 154389504,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 548090880,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_error": null,
+        "initial_execution_check": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "loaded",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "gpt2",
+          "architectures": [
+            "GPT2LMHeadModel"
+          ],
+          "demo": false,
+          "parameters": 137022720,
+          "revision": 0,
+          "storage_dtypes": [
+            "F32"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 1024,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 548105171,
+            "checkpoint_parameters": 137022720,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": true,
+            "estimated_parameter_bytes": 548090880,
+            "largest_tensor_runtime_bytes": 154389504,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 548090880,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": {
+            "status": "passed",
+            "revision": 0,
+            "checked_revision": 0,
+            "input_tokens": 1,
+            "input_token_id": 50256,
+            "output_vocabulary": 50257,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "finite_logits": true,
+            "scope": "Exact checkpoint parameter binding and one token forward only; no model-quality or general analysis guarantee."
+          },
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "result": {
+          "baseline": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -2.9723843336105347,
+            "groups": {
+              "default": {
+                "mean_score": -2.9723843336105347,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -3.4321253299713135,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.512643337249756,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 0,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "generation": {
+            "text": "The small observatory opened its doors at the end of the 19th century, and the first observatory was built in",
+            "completion": " the end of the 19th century, and the first observatory was built in",
+            "token_scores": [
+              -2.0695767402648926,
+              -0.6250234842300415,
+              -0.0035239283461123705,
+              -1.3576878309249878,
+              -2.1512515544891357,
+              -0.0021630956325680017,
+              -0.048596300184726715,
+              -1.1848448514938354,
+              -1.3473559617996216,
+              -2.4652321338653564,
+              -2.729381799697876,
+              -3.0105268955230713,
+              -0.0954652726650238,
+              -1.2755634784698486,
+              -0.9364732503890991,
+              -0.6761890649795532
+            ],
+            "backend": "transformers",
+            "revision": 0,
+            "decoding": "greedy",
+            "generated_tokens": 16
+          },
+          "chat_template_generation": {
+            "available": false,
+            "reason": "The pinned tokenizer has no chat template; no template was invented."
+          },
+          "sensitivity": {
+            "baseline_score": -3.4321253299713135,
+            "gradient": -0.0018431966891512275,
+            "delta": 0.02,
+            "effective_delta": 0.019999980926513672,
+            "predicted_change": -3.68638986268377e-05,
+            "actual_change": -4.124641418457031e-05,
+            "edited_score": -3.432166576385498,
+            "absolute_error": 4.382515557732614e-06,
+            "original_value": 1.397080421447754,
+            "new_value": 1.4170804023742676,
+            "tensor": "ln_f.weight",
+            "indices": [
+              0
+            ],
+            "score_name": "mean_target_token_log_probability",
+            "revision": 0,
+            "method": "Autograd first-order approximation versus a temporary, dtype-rounded intervention.",
+            "interpretation": "Local sensitivity of this prompt-target score, not a semantic label or global capability prediction."
+          },
+          "edit": {
+            "revision": 1,
+            "changes": 1,
+            "edits": 1,
+            "requested_value": 1.417080421447754,
+            "effective_value": 1.4170804023742676,
+            "indices": [
+              0
+            ],
+            "tensor": "ln_f.weight"
+          },
+          "edited": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -2.9724128246307373,
+            "groups": {
+              "default": {
+                "mean_score": -2.9724128246307373,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -3.432166576385498,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.5126590728759766,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 1,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "undo": {
+            "revision": 2,
+            "changes": 1,
+            "label": "Set ln_f.weight[0]"
+          },
+          "restored": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -2.9723843336105347,
+            "groups": {
+              "default": {
+                "mean_score": -2.9723843336105347,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -3.4321253299713135,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.512643337249756,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 2,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "measured_mean_score_delta": -2.849102020263672e-05,
+          "checks": {
+            "temporary_analysis_restored": true,
+            "loaded_values_and_flags_restored": true,
+            "scores_exactly_restored": true,
+            "overlay_empty_after_undo": true,
+            "edit_and_undo_revision_sequence": true,
+            "effective_edit_propagated": true,
+            "finite_nonzero_gradient": true,
+            "finite_generation_scores": true
+          },
+          "source_tensor_selection": [
+            "ln_f.weight"
+          ],
+          "loaded_state_before_sha256": "1a5d20c0646a2a2d3dd2136703f1a15f1c32473da0524230a68eee0e3d5cf650",
+          "loaded_state_after_sha256": "1a5d20c0646a2a2d3dd2136703f1a15f1c32473da0524230a68eee0e3d5cf650",
+          "workspace_final": {
+            "patch": {
+              "schema": "neural-weight-lab.patch.v1",
+              "base": {
+                "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+                "files": [
+                  {
+                    "name": "model.safetensors",
+                    "size": 548105171,
+                    "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+                  }
+                ]
+              },
+              "revision": 2,
+              "edits": []
+            },
+            "history": [
+              {
+                "id": 1,
+                "label": "Set ln_f.weight[0]",
+                "created_at": "2026-12-08T06:02:01.142475+00:00",
+                "changes": 1,
+                "active": false
+              }
+            ],
+            "revision": 2
+          },
+          "executable_parameters": 124439808,
+          "attention_implementation": "sdpa",
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "cuda_available": false
+        },
+        "error": null,
+        "source_files_unchanged": true,
+        "implementation_files_unchanged": true,
+        "source_verification_error": null,
+        "implementation_verification_error": null,
+        "cost": {
+          "elapsed_seconds": 6.960327650002,
+          "process_peak_rss_bytes": 1942429696
+        },
+        "external_pretraining_overlap": null,
+        "raw_result_sha256": "d4420b042ae194f207b8d5aad1d57e99a3e2e509dc063ff0fc73d08646f3ea48",
+        "attribution": {
+          "model": "https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e",
+          "dataset": null
+        }
+      }
+    },
+    {
+      "condition": "smollm2-integration",
+      "original_summary_bytes": 28044,
+      "original_summary_sha256": "3a5aa7aaceba08415e05a377570497c7c3cfe930e1a223f7a8098ecf6b6010cc",
+      "summary": {
+        "schema": "nwl-multimodel-reference-summary-v1",
+        "status": "completed",
+        "task": "integration",
+        "model": {
+          "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+          "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+          "license": "Apache-2.0",
+          "tensor": "model.norm.weight"
+        },
+        "protocol_sha256": "96d58f30a88e065b9bef9f9a1369f29ed67fe89df714b454d6badd02c8bef35b",
+        "source_code_sha256": {
+          "neural_weight_lab/runtime.py": "0113c095b870a958effb246ddb0b6bb7758aa959319c8f3e70fe92b8c74270cf",
+          "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+          "neural_weight_lab/compatibility.py": "e2dc3b3afbe207097185676b6e9d3c65c34f0c1847366ad296d1af6e913d60ae",
+          "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
+          "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+          "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+          "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+          "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+          "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+          "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+          "scripts/validate_multimodel_reference.py": "f37fe21db61968586158e0f649b1ef6dbaf1c8fd1f783e442896ff54fa8ccb17"
+        },
+        "assets": [
+          {
+            "kind": "model",
+            "name": "config.json",
+            "bytes": 861,
+            "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json"
+          },
+          {
+            "kind": "model",
+            "name": "generation_config.json",
+            "bytes": 132,
+            "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/generation_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "merges.txt",
+            "bytes": 466391,
+            "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/merges.txt"
+          },
+          {
+            "kind": "model",
+            "name": "model.safetensors",
+            "bytes": 269060552,
+            "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/model.safetensors"
+          },
+          {
+            "kind": "model",
+            "name": "special_tokens_map.json",
+            "bytes": 655,
+            "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/special_tokens_map.json"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer.json",
+            "bytes": 2104556,
+            "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer.json"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer_config.json",
+            "bytes": 3764,
+            "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "vocab.json",
+            "bytes": 800662,
+            "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79",
+            "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/vocab.json"
+          }
+        ],
+        "scientific_predeclaration_sha256": "c1f4655687be409243af7325046b8c6c9cba10670e08055671c048d7f85ec47d",
+        "environment": {
+          "device": "cpu",
+          "compute_dtype": "float32",
+          "intra_op_threads": 2,
+          "inter_op_threads": 2,
+          "runtime_parameter_limit": 600000000,
+          "known_buffer_budget_mib": 4096,
+          "torch_seed": 1729,
+          "deterministic_algorithms": true
+        },
+        "packages": {
+          "torch": "2.15.0+cpu",
+          "transformers": "4.57.6",
+          "tokenizers": "0.22.2",
+          "safetensors": "0.8.0",
+          "numpy": "2.5.5",
+          "pyarrow": "26.0.1"
+        },
+        "python": "3.12.16",
+        "protocol": {
+          "examples": [
+            {
+              "prompt": "The archivist carefully placed the map inside the",
+              "target": " drawer."
+            },
+            {
+              "prompt": "The electric motor stopped when the battery was",
+              "target": " empty."
+            }
+          ],
+          "coordinate": [
+            0
+          ],
+          "requested_delta": 0.02,
+          "completion_prompt": "The small observatory opened its doors at",
+          "max_new_tokens": 16,
+          "chat_user_prompt": "Name one material that can be recycled. Answer with one word.",
+          "chat_system_prompt": "You are a helpful assistant.",
+          "scope": "Authored engineering fixtures; not an ability benchmark or verified pretraining holdout"
+        },
+        "compatibility_before_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "ready_to_load",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "llama",
+          "architectures": [
+            "LlamaForCausalLM"
+          ],
+          "demo": false,
+          "parameters": 134515008,
+          "revision": 0,
+          "storage_dtypes": [
+            "BF16"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 8192,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 269060552,
+            "checkpoint_parameters": 134515008,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": false,
+            "estimated_parameter_bytes": 538060032,
+            "largest_tensor_runtime_bytes": 113246208,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 538060032,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "loaded",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "llama",
+          "architectures": [
+            "LlamaForCausalLM"
+          ],
+          "demo": false,
+          "parameters": 134515008,
+          "revision": 2,
+          "storage_dtypes": [
+            "BF16"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 8192,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 2,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 269060552,
+            "checkpoint_parameters": 134515008,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": true,
+            "estimated_parameter_bytes": 538060032,
+            "largest_tensor_runtime_bytes": 113246208,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 538060032,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_error": null,
+        "initial_execution_check": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "loaded",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "llama",
+          "architectures": [
+            "LlamaForCausalLM"
+          ],
+          "demo": false,
+          "parameters": 134515008,
+          "revision": 0,
+          "storage_dtypes": [
+            "BF16"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 8192,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 269060552,
+            "checkpoint_parameters": 134515008,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": true,
+            "estimated_parameter_bytes": 538060032,
+            "largest_tensor_runtime_bytes": 113246208,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 538060032,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": {
+            "status": "passed",
+            "revision": 0,
+            "checked_revision": 0,
+            "input_tokens": 1,
+            "input_token_id": 1,
+            "output_vocabulary": 49152,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "finite_logits": true,
+            "scope": "Exact checkpoint parameter binding and one token forward only; no model-quality or general analysis guarantee."
+          },
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "result": {
+          "baseline": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -3.3944184780120854,
+            "groups": {
+              "default": {
+                "mean_score": -3.3944184780120854,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -4.368459701538086,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.420377254486084,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 0,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "generation": {
+            "text": "The small observatory opened its doors at 10:00 a.m. on January 1, ",
+            "completion": " 10:00 a.m. on January 1, ",
+            "token_scores": [
+              -0.7590354681015015,
+              -0.8760035634040833,
+              -1.6517391204833984,
+              -1.2829433679580688,
+              -1.0243889093399048,
+              -0.08792660385370255,
+              -1.698809266090393,
+              -7.259582343976945e-05,
+              -0.003058638656511903,
+              -0.22388237714767456,
+              -1.1610339879989624,
+              -2.6614444255828857,
+              -0.0022122215013951063,
+              -0.9736611247062683,
+              -1.6691817045211792,
+              -0.1793432980775833
+            ],
+            "backend": "transformers",
+            "revision": 0,
+            "decoding": "greedy",
+            "generated_tokens": 16
+          },
+          "chat_template_generation": {
+            "available": true,
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a helpful assistant."
+              },
+              {
+                "role": "user",
+                "content": "Name one material that can be recycled. Answer with one word."
+              }
+            ],
+            "rendered_prompt": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nName one material that can be recycled. Answer with one word.<|im_end|>\n<|im_start|>assistant\n",
+            "result": {
+              "text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nName one material that can be recycled. Answer with one word.<|im_end|>\n<|im_start|>assistant\nOne material that can be recycled is plastic.",
+              "completion": "One material that can be recycled is plastic.",
+              "token_scores": [
+                -0.27316582202911377,
+                -0.03366536647081375,
+                -0.03115987405180931,
+                -0.06040704995393753,
+                -0.0027883481234312057,
+                -0.007318473421037197,
+                -0.05901768058538437,
+                -1.6347049474716187,
+                -0.5037903785705566,
+                -0.061591293662786484
+              ],
+              "backend": "transformers",
+              "revision": 0,
+              "decoding": "greedy",
+              "generated_tokens": 10
+            }
+          },
+          "sensitivity": {
+            "baseline_score": -4.368459701538086,
+            "gradient": -0.001977059990167618,
+            "delta": 0.02,
+            "effective_delta": 0.0234375,
+            "predicted_change": -4.633734351955354e-05,
+            "actual_change": -4.673004150390625e-05,
+            "edited_score": -4.36850643157959,
+            "absolute_error": 3.9269798435270786e-07,
+            "original_value": 1.7578125,
+            "new_value": 1.78125,
+            "tensor": "model.norm.weight",
+            "indices": [
+              0
+            ],
+            "score_name": "mean_target_token_log_probability",
+            "revision": 0,
+            "method": "Autograd first-order approximation versus a temporary, dtype-rounded intervention.",
+            "interpretation": "Local sensitivity of this prompt-target score, not a semantic label or global capability prediction."
+          },
+          "edit": {
+            "revision": 1,
+            "changes": 1,
+            "edits": 1,
+            "requested_value": 1.7778125,
+            "effective_value": 1.78125,
+            "indices": [
+              0
+            ],
+            "tensor": "model.norm.weight"
+          },
+          "edited": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -3.3945564031600957,
+            "groups": {
+              "default": {
+                "mean_score": -3.3945564031600957,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -4.36850643157959,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.4206063747406006,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 1,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "undo": {
+            "revision": 2,
+            "changes": 1,
+            "label": "Set model.norm.weight[0]"
+          },
+          "restored": {
+            "score_name": "mean_target_token_log_probability",
+            "mean_score": -3.3944184780120854,
+            "groups": {
+              "default": {
+                "mean_score": -3.3944184780120854,
+                "examples": 2
+              }
+            },
+            "examples": [
+              {
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "group": "default",
+                "score": -4.368459701538086,
+                "target_tokens": 2
+              },
+              {
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "group": "default",
+                "score": -2.420377254486084,
+                "target_tokens": 2
+              }
+            ],
+            "revision": 2,
+            "higher_is_better": true,
+            "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+          },
+          "measured_mean_score_delta": -0.0001379251480102539,
+          "checks": {
+            "temporary_analysis_restored": true,
+            "loaded_values_and_flags_restored": true,
+            "scores_exactly_restored": true,
+            "overlay_empty_after_undo": true,
+            "edit_and_undo_revision_sequence": true,
+            "effective_edit_propagated": true,
+            "finite_nonzero_gradient": true,
+            "finite_generation_scores": true
+          },
+          "source_tensor_selection": [
+            "model.norm.weight"
+          ],
+          "loaded_state_before_sha256": "024ccffb3b0762bf110002e313a9a806df96892ec6f9ce304c37d9e7cd77c288",
+          "loaded_state_after_sha256": "024ccffb3b0762bf110002e313a9a806df96892ec6f9ce304c37d9e7cd77c288",
+          "workspace_final": {
+            "patch": {
+              "schema": "neural-weight-lab.patch.v1",
+              "base": {
+                "sha256": "42aa0b2f40719ba7eff156770e758a4fce74fd59e61b91202069683fdf5c5769",
+                "files": [
+                  {
+                    "name": "model.safetensors",
+                    "size": 269060552,
+                    "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
+                  }
+                ]
+              },
+              "revision": 2,
+              "edits": []
+            },
+            "history": [
+              {
+                "id": 1,
+                "label": "Set model.norm.weight[0]",
+                "created_at": "2026-12-08T06:02:17.695874+00:00",
+                "changes": 1,
+                "active": false
+              }
+            ],
+            "revision": 2
+          },
+          "executable_parameters": 134515008,
+          "attention_implementation": "sdpa",
+          "device": "cpu",
+          "dtype": "torch.float32",
+          "cuda_available": false
+        },
+        "error": null,
+        "source_files_unchanged": true,
+        "implementation_files_unchanged": true,
+        "source_verification_error": null,
+        "implementation_verification_error": null,
+        "cost": {
+          "elapsed_seconds": 8.623208787001204,
+          "process_peak_rss_bytes": 1566420992
+        },
+        "external_pretraining_overlap": null,
+        "raw_result_sha256": "12ec65c0a3adedfbbed083f5c266dc838b59f5033f6b079180bbec93fe092174",
+        "attribution": {
+          "model": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/tree/12fd25f77366fa6b3b4b768ec3050bf629380bac",
+          "dataset": null
+        }
+      }
+    },
+    {
+      "condition": "qwen2.5-integration",
+      "original_summary_bytes": 15526,
+      "original_summary_sha256": "91e26834c87aaec909e02d832abf00c1f92c18e503c17b5c3e8b59ec96c9879c",
+      "summary": {
+        "schema": "nwl-multimodel-reference-summary-v1",
+        "status": "failed",
+        "task": "integration",
+        "model": {
+          "repository": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+          "license": "Apache-2.0",
+          "tensor": "model.norm.weight"
+        },
+        "protocol_sha256": "85f8e2f5348fd3b80f82a3191325971aa69fa589cd77189acc060feb9548b638",
+        "source_code_sha256": {
+          "neural_weight_lab/runtime.py": "0113c095b870a958effb246ddb0b6bb7758aa959319c8f3e70fe92b8c74270cf",
+          "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+          "neural_weight_lab/compatibility.py": "e2dc3b3afbe207097185676b6e9d3c65c34f0c1847366ad296d1af6e913d60ae",
+          "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
+          "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+          "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+          "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+          "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+          "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+          "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+          "scripts/validate_multimodel_reference.py": "f37fe21db61968586158e0f649b1ef6dbaf1c8fd1f783e442896ff54fa8ccb17"
+        },
+        "assets": [
+          {
+            "kind": "model",
+            "name": "LICENSE",
+            "bytes": 11343,
+            "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE"
+          },
+          {
+            "kind": "model",
+            "name": "config.json",
+            "bytes": 659,
+            "sha256": "18e18afcaccafade98daf13a54092927904649e1dd4eba8299ab717d5d94ff45",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/config.json"
+          },
+          {
+            "kind": "model",
+            "name": "generation_config.json",
+            "bytes": 242,
+            "sha256": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/generation_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "merges.txt",
+            "bytes": 1671839,
+            "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/merges.txt"
+          },
+          {
+            "kind": "model",
+            "name": "model.safetensors",
+            "bytes": 988097824,
+            "sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/model.safetensors"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer.json",
+            "bytes": 7031645,
+            "sha256": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/tokenizer.json"
+          },
+          {
+            "kind": "model",
+            "name": "tokenizer_config.json",
+            "bytes": 7305,
+            "sha256": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/tokenizer_config.json"
+          },
+          {
+            "kind": "model",
+            "name": "vocab.json",
+            "bytes": 2776833,
+            "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+            "url": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/vocab.json"
+          }
+        ],
+        "scientific_predeclaration_sha256": "c1f4655687be409243af7325046b8c6c9cba10670e08055671c048d7f85ec47d",
+        "environment": {
+          "device": "cpu",
+          "compute_dtype": "float32",
+          "intra_op_threads": 2,
+          "inter_op_threads": 2,
+          "runtime_parameter_limit": 600000000,
+          "known_buffer_budget_mib": 4096,
+          "torch_seed": 1729,
+          "deterministic_algorithms": true
+        },
+        "packages": {
+          "torch": "2.15.0+cpu",
+          "transformers": "4.57.6",
+          "tokenizers": "0.22.2",
+          "safetensors": "0.8.0",
+          "numpy": "2.5.5",
+          "pyarrow": "26.0.1"
+        },
+        "python": "3.12.16",
+        "protocol": {
+          "examples": [
+            {
+              "prompt": "The archivist carefully placed the map inside the",
+              "target": " drawer."
+            },
+            {
+              "prompt": "The electric motor stopped when the battery was",
+              "target": " empty."
+            }
+          ],
+          "coordinate": [
+            0
+          ],
+          "requested_delta": 0.02,
+          "completion_prompt": "The small observatory opened its doors at",
+          "max_new_tokens": 16,
+          "chat_user_prompt": "Name one material that can be recycled. Answer with one word.",
+          "chat_system_prompt": "You are a helpful assistant.",
+          "scope": "Authored engineering fixtures; not an ability benchmark or verified pretraining holdout"
+        },
+        "compatibility_before_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "ready_to_load",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "qwen2",
+          "architectures": [
+            "Qwen2ForCausalLM"
+          ],
+          "demo": false,
+          "parameters": 494032768,
+          "revision": 0,
+          "storage_dtypes": [
+            "BF16"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 32768,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 988097824,
+            "checkpoint_parameters": 494032768,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": false,
+            "estimated_parameter_bytes": 1976131072,
+            "largest_tensor_runtime_bytes": 544538624,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 1976131072,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_load": {
+          "schema": "nwl-model-compatibility-v1",
+          "status": "ready_to_load",
+          "available": true,
+          "backend": "transformers",
+          "model_type": "qwen2",
+          "architectures": [
+            "Qwen2ForCausalLM"
+          ],
+          "demo": false,
+          "parameters": 494032768,
+          "revision": 0,
+          "storage_dtypes": [
+            "BF16"
+          ],
+          "compute_dtype": "float32",
+          "dependencies": {
+            "torch": {
+              "installed": true,
+              "version": "2.15.0+cpu"
+            },
+            "transformers": {
+              "installed": true,
+              "version": "4.57.6"
+            },
+            "transformer_lens": {
+              "installed": false,
+              "version": null
+            }
+          },
+          "blockers": [],
+          "warnings": [
+            {
+              "code": "raw_text",
+              "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+            },
+            {
+              "code": "reference_precision",
+              "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+            }
+          ],
+          "capabilities": [
+            "predict",
+            "evaluate",
+            "sensitivity",
+            "rank",
+            "ablate",
+            "activations",
+            "decompose",
+            "optimize",
+            "directional_sensitivity",
+            "optimize_guarded",
+            "resource_estimate"
+          ],
+          "context": {
+            "model_limit": 32768,
+            "runtime_limit": 512,
+            "effective_limit": 512
+          },
+          "device": "cpu",
+          "resources": {
+            "revision": 0,
+            "analysis": "inference",
+            "tensor": null,
+            "checkpoint_bytes": 988097824,
+            "checkpoint_parameters": 494032768,
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "model_loaded": false,
+            "estimated_parameter_bytes": 1976131072,
+            "largest_tensor_runtime_bytes": 544538624,
+            "estimated_analysis_buffer_bytes": 0,
+            "estimated_known_bytes": 1976131072,
+            "selected_parameters": 0,
+            "budget_bytes": 4294967296,
+            "within_configured_budget": true,
+            "cuda": null,
+            "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+            "excluded": [
+              "forward activations and attention workspaces",
+              "autograd saved tensors",
+              "loading/conversion temporaries",
+              "allocator fragmentation and framework overhead",
+              "architecture buffers absent from the checkpoint"
+            ],
+            "limits": {
+              "runtime_parameters": 600000000,
+              "gradient_tensor_elements": 4194304,
+              "direction_coordinates": 4096
+            }
+          },
+          "execution_check": null,
+          "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+          "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+          "synthetic_architecture_tested": true,
+          "tokenization": {
+            "mode": "raw_text",
+            "chat_template_applied": false,
+            "prompt_target": "encoded_separately"
+          },
+          "tokenizer_files": [
+            "merges.txt",
+            "tokenizer.json",
+            "vocab.json"
+          ],
+          "last_load_error": "Full tensor materialization exceeds 100 million elements; use a bounded view.",
+          "operations": {
+            "inspect": {
+              "available": true,
+              "reason": "Checkpoint metadata and supported tensor values are available without inference."
+            },
+            "edit": {
+              "available": true,
+              "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+            },
+            "export": {
+              "available": true,
+              "reason": "Export writes a separate checkpoint and preserves original source files."
+            },
+            "inference": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply."
+            },
+            "research": {
+              "available": true,
+              "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+            },
+            "certificate": {
+              "available": false,
+              "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+            },
+            "framework_alignment": {
+              "available": false,
+              "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+            }
+          }
+        },
+        "compatibility_after_error": null,
+        "initial_execution_check": null,
+        "result": null,
+        "error": {
+          "type": "ValueError",
+          "message": "Full tensor materialization exceeds 100 million elements; use a bounded view."
+        },
+        "source_files_unchanged": true,
+        "implementation_files_unchanged": true,
+        "source_verification_error": null,
+        "implementation_verification_error": null,
+        "cost": {
+          "elapsed_seconds": 6.250986662002106,
+          "process_peak_rss_bytes": 3503398912
+        },
+        "external_pretraining_overlap": null,
+        "raw_result_sha256": null,
+        "attribution": {
+          "model": "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/tree/7ae557604adf67be50417f59c2c2f167def9a775",
+          "dataset": null
+        }
+      }
+    }
+  ]
+}
