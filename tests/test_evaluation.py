@@ -245,7 +245,8 @@ def test_baseline_shared_storage_aliases_and_buffer_restore():
             self.first = torch.nn.Parameter(torch.tensor([3.0, 4.0]))
             self.second = self.first
             self.register_buffer("buffer", torch.tensor(8.0))
-    runtime = SimpleNamespace(model=Shared())
+    model = Shared()
+    runtime = SimpleNamespace(model=model, _checkpoint_state=model.state_dict)
     edits = [{"tensor": name, "indices": [0], "old": 1.0} for name in ("first", "second")]
     edits.append({"tensor": "buffer", "indices": [], "old": 2.0})
     with _checkpoint_baseline(runtime, {"edits": edits}):

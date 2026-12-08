@@ -1,6 +1,6 @@
 {
   "name": "neural-weight-lab-ui-tests",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "DOM integration tests against the real local Python research server",

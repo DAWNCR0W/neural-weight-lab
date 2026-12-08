@@ -1,7 +1,9 @@
 """Validated research protocols and asynchronous job routes."""
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -35,6 +37,26 @@ class BenchmarkInput(DatasetInput):
     stop: list[str] = Field(default_factory=lambda: ["\n"], max_length=8)
     bootstrap_samples: int = Field(default=1000, ge=100, le=5000)
     seed: int = Field(default=1729, ge=0, le=2**32 - 1)
+
+
+class MultipleChoiceInput(DatasetInput):
+    split: Literal["edit", "validation", "holdout"] = "holdout"
+    normalization: Literal["sum", "char", "token"] = "sum"
+    bootstrap_samples: int = Field(default=1000, ge=100, le=5000)
+    seed: int = Field(default=1729, ge=0, le=2**32 - 1)
+
+
+class CampaignInput(Input):
+    plan: str | dict[str, Any]
+
+
+class SAEImportInput(Input):
+    source_path: str = Field(min_length=1, max_length=4096)
+    module: str = Field(min_length=1, max_length=2048)
+    source_url: str = Field(min_length=1, max_length=2048)
+    source_revision: str = Field(min_length=1, max_length=256)
+    license_id: str = Field(min_length=1, max_length=256)
+    probe_prompt: str = Field(default="", max_length=8192)
 
 
 class Coordinate(Input):
@@ -110,14 +132,110 @@ class CertificateInput(Input):
 MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
-          "certificate": CertificateInput}
+          "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
+          "campaign": CampaignInput, "sae_import": SAEImportInput}
 
 
 class JobInput(Input):
-    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate"]
+    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
+
+
+def _audit_tokenizer_identity(result):
+    """Conservative token comparability; absent provenance never means equal."""
+    provenance = result.get("runtime")
+    leakage = result.get("leakage_checks")
+    if not isinstance(provenance, dict) or not isinstance(leakage, dict):
+        return None
+    from .campaigns import PROMPT_FINGERPRINT_SCHEME
+    if leakage.get("prompt_fingerprint_scheme") != PROMPT_FINGERPRINT_SCHEME:
+        return None
+    metadata = provenance.get("metadata")
+    backend = provenance.get("backend")
+    if backend not in {"torch-demo", "transformers"} or not isinstance(metadata, list) or not 1 <= len(metadata) <= 128:
+        return None
+    entries = []
+    for entry in metadata:
+        if not isinstance(entry, dict):
+            return None
+        name, digest = entry.get("name"), entry.get("sha256")
+        if (not isinstance(name, str) or not name or len(name) > 512
+                or not isinstance(digest, str) or re.fullmatch(r"[a-f0-9]{64}", digest) is None):
+            return None
+        entries.append((name, digest))
+    names = {name for name, _ in entries}
+    if len(names) != len(entries):
+        return None
+    if backend == "torch-demo" and "nwl_model.json" not in names:
+        return None
+    if backend == "transformers" and not any(
+        name in {"tokenizer.json", "vocab.json", "vocab.txt"} or name.endswith((".model", ".tiktoken")) for name in names
+    ):
+        return None
+    # Include all recorded metadata, including fallback-token/model config. This
+    # may miss a shared tokenizer, but never treats bare integer IDs as identity.
+    payload = {"backend": backend, "metadata": sorted(entries), "scheme": PROMPT_FINGERPRINT_SCHEME}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _audit_normalized_prompts(result):
+    from .evaluation import normalized_text
+    plan = result.get("plan")
+    rows = plan.get("audit_examples") if isinstance(plan, dict) else None
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 32:
+        return set()
+    prompts = [row.get("prompt") if isinstance(row, dict) else None for row in rows]
+    if any(not isinstance(prompt, str) or len(prompt) > 8192 for prompt in prompts):
+        return set()
+    return {hashlib.sha256(normalized_text(prompt).encode("utf-8")).hexdigest() for prompt in prompts}
+
+
+def _audit_token_hashes(result):
+    values = result.get("audit_prompt_token_sha256")
+    if (not isinstance(values, list) or not 1 <= len(values) <= 32
+            or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None for value in values)):
+        return set()
+    return set(values)
+
+
+def _saved_audit_reuse(result, records):
+    """Classify declared overlap separately from previously evaluated audits."""
+    identity = _audit_tokenizer_identity(result)
+    tokens, texts = _audit_token_hashes(result), _audit_normalized_prompts(result)
+    campaigns = [record for record in records if isinstance(record, dict) and record.get("kind") == "campaign"
+                 and isinstance(record.get("result"), dict) and isinstance(record.get("id"), str)]
+    reused, token_reused, text_reused, declared, unknown = [], [], [], [], []
+    evaluated, comparable = 0, 0
+    for record in campaigns:
+        previous = record["result"]
+        token_compatible = identity is not None and identity == _audit_tokenizer_identity(previous)
+        token_overlap = token_compatible and bool(tokens.intersection(_audit_token_hashes(previous)))
+        text_overlap = bool(texts.intersection(_audit_normalized_prompts(previous)))
+        observed = previous.get("audit_evaluated")
+        if observed is True:
+            evaluated += 1
+            comparable += int(token_compatible)
+            if token_overlap:
+                token_reused.append(record["id"])
+            if text_overlap:
+                text_reused.append(record["id"])
+            if token_overlap or text_overlap:
+                reused.append(record["id"])
+        elif token_overlap or text_overlap:
+            (declared if observed is False else unknown).append(record["id"])
+    return {"overlapping_experiment_ids": reused,
+            "evaluated_token_overlap_experiment_ids": token_reused,
+            "evaluated_normalized_text_overlap_experiment_ids": text_reused,
+            "declared_only_overlap_experiment_ids": declared,
+            "unknown_evaluation_overlap_experiment_ids": unknown,
+            "records_checked": len(campaigns), "evaluated_records_checked": evaluated,
+            "token_compatible_evaluated_records_checked": comparable,
+            "current_audit_evaluated": result.get("audit_evaluated") is True,
+            "tokenizer_identity_sha256": identity,
+            "audit_normalized_prompt_sha256": sorted(texts),
+            "scope": "Saved campaigns in this workspace's bounded journal only. Evaluated overlaps require audit_evaluated=true; declared-only overlaps do not establish observation. Token matches require identical backend, recorded model/tokenizer metadata and fingerprint scheme. Text matches compare exact NFKC/casefold/whitespace-normalized prompts across models, irrespective of targets. Failed, cancelled, missing and external uses are unknown; zero matches is not proof of an untouched audit."}
 
 
 def register_research_routes(app, lab):
@@ -136,6 +254,24 @@ def register_research_routes(app, lab):
             from .evaluation import compare_evaluation, parse_dataset
             dataset = parse_dataset(values.pop("dataset"))
             return compare_evaluation(runtime, dataset, check_cancel=check_cancel, **values)
+        if kind == "multiple_choice":
+            from .multiple_choice import compare_multiple_choice
+            return compare_multiple_choice(runtime, check_cancel=check_cancel, **values)
+        if kind == "campaign":
+            from .campaigns import run_campaign
+            result = run_campaign(runtime, values["plan"], cancel_check=check_cancel)
+            result["saved_audit_reuse"] = _saved_audit_reuse(result, lab.experiments())
+            if result["saved_audit_reuse"]["overlapping_experiment_ids"]:
+                observation = "This run evaluated its audit." if result["audit_evaluated"] else "This run did not evaluate its declared audit."
+                result.setdefault("warnings", []).append("Final audit inputs overlap an evaluated audit in a previous saved campaign. " + observation + " Reusing observed audit results for tuning compromises independence.")
+            return result
+        if kind == "sae_import":
+            from .app import _inside
+            from .sae_adapters import import_saelens
+            source = _inside(lab.models_dir.resolve(), values.pop("source_path"))
+            identifier = uuid.uuid4().hex
+            result = import_saelens(runtime, source, artifact_path(identifier), cancel=check_cancel, **values)
+            return {**result, "artifact_id": identifier}
         if kind == "directional":
             return runtime.directional_sensitivity(cancel_check=check_cancel, **values)
         if kind == "guarded_optimize":
@@ -160,6 +296,16 @@ def register_research_routes(app, lab):
     def validate_dataset(data: DatasetInput):
         from .evaluation import parse_dataset
         return parse_dataset(data.dataset)
+
+    @app.post("/api/datasets/validate-choices")
+    def validate_choices(data: DatasetInput):
+        from .multiple_choice import validate_multiple_choice
+        return validate_multiple_choice(data.dataset)
+
+    @app.post("/api/campaigns/validate")
+    def validate_campaign_plan(data: CampaignInput):
+        from .campaigns import validate_campaign
+        return validate_campaign(data.plan)
 
     @app.get("/api/resources")
     def resources(tensor: str | None = None, analysis: str = "inference",
@@ -194,9 +340,21 @@ def register_research_routes(app, lab):
                 result = run(data.kind, payload, check_cancel)
                 # SAE save is itself a complete result. A late cancellation
                 # after its atomic rename still records that finished artifact.
-                if data.kind != "sae_train":
+                artifact_committed = data.kind in {"sae_train", "sae_import"}
+                if not artifact_committed:
                     check_cancel()
-                record = lab.record(data.kind, payload.model_dump(), result)
+                else:
+                    result = {**result, "committed": True}
+                try:
+                    record = lab.record(data.kind, payload.model_dump(), result)
+                except Exception:
+                    if not artifact_committed:
+                        raise
+                    logging.getLogger(__name__).exception("Saved SAE artifact %s; journal persistence failed", result["artifact_id"])
+                    return {**result, "experiment_id": None, "journal_status": "unconfirmed",
+                            "journal_warning": "The SAE artifact was saved, but its experiment record could not be confirmed. Use the existing artifact_id or artifact_directory to inspect or evaluate it; repeating this operation creates another artifact."}
+                if artifact_committed:
+                    return {**result, "experiment_id": record["id"], "journal_status": "recorded", "journal_warning": None}
                 return {**result, "experiment_id": record["id"]}
 
         return lab.jobs.submit(data.kind, data.session_id, data.revision, runner)
@@ -238,7 +396,7 @@ def register_research_routes(app, lab):
         return {"artifacts": artifacts}
 
     @app.get("/api/sae/{identifier}/{filename}")
-    def download_sae(identifier: str, filename: Literal["nwl_sae.json", "sae.safetensors"]):
+    def download_sae(identifier: str, filename: Literal["nwl_sae.json", "sae.safetensors", "source_cfg.json"]):
         path = artifact_path(identifier) / filename
         if not path.is_file() or path.is_symlink():
             raise FileNotFoundError("SAE artifact not found.")

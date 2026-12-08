@@ -30,7 +30,11 @@ def main() -> None:
     evaluate.add_argument("--bootstrap-samples", type=int, default=1000)
     evaluate.add_argument("--seed", type=int, default=1729)
     evaluate.add_argument("--output", type=Path, help="New JSON report; existing files are never overwritten")
+    from .cli_research import add_research_commands, run_research_command
+    add_research_commands(commands)
     args = parser.parse_args()
+    if run_research_command(args, parser):
+        return
     if args.command in {"evaluate", "validate-dataset"}:
         from .evaluation import MAX_DATASET_BYTES, compare_evaluation, parse_dataset
         try:

@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
@@ -161,6 +162,8 @@ class ResearchRuntime:
         self._config = None
         self._backend = None
         self._params = {}
+        self._checkpoint_name_map = {}
+        self._derived_buffers = set()
         self._tensor_meta = {x["name"]: x for x in workspace.list_tensors()}
         source = Path(workspace.summary()["source"])
         self._source_name = source.name
@@ -204,7 +207,10 @@ class ResearchRuntime:
         return {"backend": self._backend or self.info().get("backend"), "compute_dtype": self._execution_dtype_name,
                 "device": str(getattr(self, "_device", os.getenv("NWL_DEVICE", "auto"))), "metadata": self._metadata_hashes,
                 "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
-                "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype."}
+                "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+                "checkpoint_binding": {"renamed_parameters": sum(a != b for a, b in self._checkpoint_name_map.items() if a not in self._derived_buffers),
+                                       "validated_derived_buffers": sorted(self._derived_buffers),
+                                       "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."}}
 
     @property
     def revision(self):
@@ -268,6 +274,7 @@ class ResearchRuntime:
         except Exception as exc:
             self.model, self.tokenizer, self._params = None, None, {}
             self._loaded_revision, self._backend = None, None
+            self._checkpoint_name_map, self._derived_buffers = {}, set()
             if isinstance(exc, (MemoryError, torch.OutOfMemoryError)):
                 raise ValueError("Model loading ran out of memory; the executable runtime was discarded and workspace edits were retained. Use a smaller model or a larger memory budget.") from exc
             raise
@@ -301,12 +308,13 @@ class ResearchRuntime:
             self._params = dict(self.model.named_parameters(remove_duplicate=False))
             self._device = next(self.model.parameters()).device
         if self._loaded_revision != self.revision:
-            state = self.model.state_dict()
-            if self._backend == "torch-demo" and set(state) != set(self._tensor_meta):
+            if self._backend == "torch-demo" and set(self.model.state_dict()) != set(self._tensor_meta):
                 raise ValueError("Demo checkpoint tensors do not match the declared architecture")
-            unexpected = set(self._tensor_meta) - set(state)
-            if unexpected:
-                raise ValueError(f"Checkpoint contains tensors not present in the executable model: {', '.join(sorted(unexpected)[:5])}")
+            state = self._checkpoint_state()
+            parameters = dict(self.model.named_parameters(remove_duplicate=False))
+            self._params = dict(parameters)
+            self._params.update({source: parameters[target] for source, target in self._checkpoint_name_map.items()
+                                 if target in parameters})
             for name, meta in self._tensor_meta.items():
                 if tuple(meta["shape"]) != tuple(state[name].shape):
                     raise ValueError(f"Model shape mismatch for {name}")
@@ -322,7 +330,17 @@ class ResearchRuntime:
             aliases = {}
             with torch.no_grad():
                 for name in self._tensor_meta:
-                    value = torch.as_tensor(np.array(self.workspace.read_tensor(name), copy=True), device=self._device).to(state[name].dtype)
+                    value = torch.as_tensor(np.array(self.workspace.read_tensor(name), copy=True), device=self._device)
+                    if name in self._derived_buffers:
+                        # Legacy GPT-2 stores an F32 causal mask that modern HF
+                        # derives as a nonpersistent bool buffer. Some attention
+                        # backends do not read that buffer; accepting an edited
+                        # mask would falsely imply it affects execution.
+                        expected = torch.tril(torch.ones(state[name].shape, dtype=torch.bool, device=self._device))
+                        if not torch.equal(state[name], expected) or not torch.equal(value, expected.to(value.dtype)):
+                            raise ValueError(f"Legacy GPT-2 causal mask {name} differs from the architecture; edited derived buffers cannot be executed")
+                        continue
+                    value = value.to(state[name].dtype)
                     if value.shape != state[name].shape:
                         raise ValueError(f"Model shape mismatch for {name}")
                     ptr = (state[name].untyped_storage().data_ptr(), state[name].storage_offset(), tuple(state[name].shape))
@@ -332,6 +350,41 @@ class ResearchRuntime:
                     aliases[ptr] = name
             self._loaded_revision = self.revision
         return self.model
+
+    def _checkpoint_state(self):
+        """Map stored names to executable tensors without rewriting source bytes.
+
+        All learned parameters still require exact workspace storage coverage.
+        Only the explicitly recognized GPT-2 causal-mask compatibility buffer
+        may be absent from state_dict; its actual values are checked on sync.
+        """
+        state = self.model.state_dict()
+        buffers = dict(self.model.named_buffers(remove_duplicate=False))
+        prefix = getattr(self.model, "base_model_prefix", "") if self._backend == "transformers" else ""
+        names, derived, result = {}, set(), {}
+        gpt2 = getattr(getattr(self.model, "config", None), "model_type", None) == "gpt2"
+        for source in self._tensor_meta:
+            candidates = [source]
+            if prefix and not source.startswith(prefix + "."):
+                candidates.append(prefix + "." + source)
+            matches = [name for name in candidates if name in state or (
+                gpt2 and re.fullmatch(r"transformer\.h\.\d+\.attn\.bias", name)
+                and name in buffers and buffers[name].dtype == _torch().bool
+                and buffers[name].ndim == 4 and tuple(buffers[name].shape[:2]) == (1, 1)
+                and buffers[name].shape[-1] == buffers[name].shape[-2])]
+            if not matches:
+                raise ValueError(f"Checkpoint contains tensors not present in the executable model: {source}")
+            if len(matches) != 1:
+                raise ValueError(f"Ambiguous checkpoint name mapping for {source}")
+            target = matches[0]
+            names[source] = target
+            if target in state:
+                result[source] = state[target]
+            else:
+                derived.add(source)
+                result[source] = buffers[target]
+        self._checkpoint_name_map, self._derived_buffers = names, derived
+        return result
 
     @staticmethod
     def _requested_device():
@@ -503,6 +556,8 @@ class ResearchRuntime:
         return score, len(target_ids)
 
     def _executable_parameter(self, tensor, gradient_limit=True):
+        if tensor not in self._tensor_meta:
+            raise ValueError(f"{tensor} is not a stored checkpoint tensor; use the source name shown in the tensor browser")
         self._ensure_model()
         if tensor not in self._params:
             raise ValueError(f"{tensor} is not an executable model parameter")

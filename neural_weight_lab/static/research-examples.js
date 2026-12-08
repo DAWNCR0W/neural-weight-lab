@@ -1,0 +1,120 @@
+/* Authored protocol examples; these overlap the offline demo training corpus. */
+window.NWLExamples = {
+  "multipleChoice": {
+    "name": "Authored demonstration of candidate scoring",
+    "description": "Small examples authored for this project. They are not an external benchmark or independent test of the demo model, whose disclosed training corpus overlaps these questions.",
+    "examples": [
+      {
+        "id": "demo-greeting",
+        "prompt": "hello",
+        "choices": [
+          " world",
+          " blue",
+          " morning"
+        ],
+        "answer": 0,
+        "group": "greeting",
+        "split": "holdout"
+      },
+      {
+        "id": "demo-morning",
+        "prompt": "good",
+        "choices": [
+          " world",
+          " morning",
+          " blue"
+        ],
+        "answer": 1,
+        "group": "greeting",
+        "split": "holdout"
+      },
+      {
+        "id": "demo-sum",
+        "prompt": "1 + 1 =",
+        "choices": [
+          " 1",
+          " 2",
+          " 3"
+        ],
+        "answer": 1,
+        "group": "arithmetic",
+        "split": "holdout"
+      }
+    ]
+  },
+  "campaign": {
+    "schema": "nwl-edit-campaign-v1",
+    "name": "Two measured demo edits",
+    "preserve_examples": [
+      {
+        "prompt": "the sky is",
+        "target": " blue",
+        "group": "preserve"
+      }
+    ],
+    "audit_examples": [
+      {
+        "prompt": "안녕",
+        "target": " 세계",
+        "group": "audit"
+      },
+      {
+        "prompt": "the",
+        "target": " sky",
+        "group": "audit"
+      }
+    ],
+    "max_cumulative_preserve_drop": 0.1,
+    "max_previous_target_drop": 0.1,
+    "max_audit_drop": 0.1,
+    "protect_previous_targets": true,
+    "steps": [
+      {
+        "id": "greeting-blue",
+        "tensor": "head.weight",
+        "target_examples": [
+          {
+            "prompt": "hello",
+            "target": " blue",
+            "group": "first-target"
+          }
+        ],
+        "holdout_examples": [
+          {
+            "prompt": "1 + 1 =",
+            "target": " 2",
+            "group": "first-gate"
+          }
+        ],
+        "step_size": 0.01,
+        "max_parameters": 64,
+        "max_preserve_drop": 0.05,
+        "max_holdout_drop": 0.05,
+        "max_backtracks": 2
+      },
+      {
+        "id": "greeting-world",
+        "tensor": "head.weight",
+        "target_examples": [
+          {
+            "prompt": "good",
+            "target": " world",
+            "group": "second-target"
+          }
+        ],
+        "holdout_examples": [
+          {
+            "prompt": "2 + 2 =",
+            "target": " 4",
+            "group": "second-gate"
+          }
+        ],
+        "step_size": 0.01,
+        "max_parameters": 64,
+        "max_preserve_drop": 0.05,
+        "max_holdout_drop": 0.05,
+        "max_backtracks": 2
+      }
+    ]
+  }
+};

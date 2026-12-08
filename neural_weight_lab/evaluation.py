@@ -235,7 +235,7 @@ def _checkpoint_baseline(runtime, patch):
     must agree on their original value. This also supports edited float buffers.
     """
     torch = _torch()
-    state = runtime.model.state_dict()
+    state = runtime._checkpoint_state()
     grouped, originals, changes = defaultdict(list), {}, []
     for entry in patch["edits"]:
         name = entry["tensor"]

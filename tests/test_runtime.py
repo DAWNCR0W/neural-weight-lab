@@ -209,9 +209,9 @@ def test_almost_zero_projection_is_not_normalized_into_noise(runtime, monkeypatc
 def test_unused_parameter_gradient_is_zero(runtime):
     runtime._ensure_model()
     runtime.model.register_parameter("unused", torch.nn.Parameter(torch.ones(2)))
-    runtime._params["unused"] = runtime.model.unused
-    result = runtime.rank([{"prompt": "hello", "target": " world"}], "unused", top_k=2)
-    assert all(item["gradient"] == 0 for item in result["candidates"])
+    examples = runtime._validate_examples([{"prompt": "hello", "target": " world"}])
+    gradient = runtime._gradient(examples, runtime.model.unused)
+    assert torch.equal(gradient, torch.zeros_like(runtime.model.unused))
 
 
 def test_config_changes_invalidate_runtime_but_not_tensor_browsing(demo_dir, tmp_path):
@@ -328,3 +328,82 @@ def test_huggingface_runtime_requires_exact_workspace_parameter_coverage(hf_dir,
             research.evaluate([{"prompt": "hello", "target": " world"}])
     finally:
         workspace.close()
+
+
+def _legacy_gpt2_checkpoint(hf_dir, invalid_mask=False, unknown_buffer=False):
+    """Mirror the official GPT-2 source naming and old F32 causal mask."""
+    from safetensors.torch import load_file, save_file
+    tensors = {name.removeprefix("transformer."): value
+               for name, value in load_file(str(hf_dir / "model.safetensors")).items()}
+    mask = torch.tril(torch.ones(1, 1, 64, 64))
+    if invalid_mask:
+        mask[0, 0, 0, 0] = 0.5  # Casting to bool before checking would miss this.
+    tensors["h.0.attn.bias"] = mask
+    if unknown_buffer:
+        tensors["h.0.attn.masked_bias"] = torch.tensor(-1e4)
+    save_file(tensors, str(hf_dir / "model.safetensors"), metadata={"format": "pt"})
+
+
+def test_legacy_hf_names_preserve_logits_edit_baseline_and_source(hf_dir):
+    import hashlib
+    from neural_weight_lab.evaluation import _checkpoint_baseline
+
+    example = {"prompt": "hello", "target": " world"}
+    with TensorWorkspace(hf_dir) as original:
+        expected = ResearchRuntime(original).evaluate([example])["mean_score"]
+    _legacy_gpt2_checkpoint(hf_dir)
+    path = hf_dir / "model.safetensors"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    with TensorWorkspace(hf_dir) as workspace:
+        runtime = ResearchRuntime(workspace)
+        assert runtime.evaluate([example])["mean_score"] == pytest.approx(expected, abs=1e-7)
+        assert runtime._executable_parameter("wte.weight") is runtime.model.lm_head.weight
+        assert runtime.provenance()["checkpoint_binding"]["validated_derived_buffers"] == ["h.0.attn.bias"]
+        proposal = runtime.sensitivity("hello", " world", "ln_f.weight", [0], 0.01)
+        assert proposal["absolute_error"] < 0.001
+        old = float(workspace.read_tensor("ln_f.weight")[0])
+        workspace.edit("ln_f.weight", [0], old + 0.5, expected_revision=0)
+        current = runtime.evaluate([example])["mean_score"]
+        assert current != expected
+        with _checkpoint_baseline(runtime, workspace.patch()):
+            assert runtime.evaluate([example])["mean_score"] == pytest.approx(expected, abs=1e-7)
+        assert runtime.evaluate([example])["mean_score"] == current
+        assert workspace.summary()["revision"] == 1
+        workspace.undo()
+        assert runtime.evaluate([example])["mean_score"] == pytest.approx(expected, abs=1e-7)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_legacy_gpt2_modified_causal_masks_cannot_be_silently_ignored(hf_dir, edited):
+    _legacy_gpt2_checkpoint(hf_dir, invalid_mask=not edited)
+    with TensorWorkspace(hf_dir) as workspace:
+        runtime = ResearchRuntime(workspace)
+        if edited:
+            runtime.evaluate([{"prompt": "hello", "target": " world"}])
+            workspace.edit("h.0.attn.bias", [0, 0, 0, 0], 0.5, expected_revision=0)
+        with pytest.raises(ValueError, match="causal mask.*differs from the architecture"):
+            runtime.evaluate([{"prompt": "hello", "target": " world"}])
+        assert runtime.model is None
+        assert workspace.summary()["revision"] == int(edited)
+
+
+def test_legacy_gpt2_does_not_allow_arbitrary_nonpersistent_buffers(hf_dir):
+    _legacy_gpt2_checkpoint(hf_dir, unknown_buffer=True)
+    with TensorWorkspace(hf_dir) as workspace:
+        with pytest.raises(ValueError, match="not present in the executable model"):
+            ResearchRuntime(workspace).evaluate([{"prompt": "hello", "target": " world"}])
+
+
+@pytest.mark.parametrize("alias", ["transformer.ln_f.weight", "lm_head.weight"])
+def test_parameter_interventions_require_stored_source_names(hf_dir, alias):
+    _legacy_gpt2_checkpoint(hf_dir)
+    with TensorWorkspace(hf_dir) as workspace:
+        runtime = ResearchRuntime(workspace)
+        before = runtime.evaluate([{"prompt": "hello", "target": " world"}])
+        flags = [parameter.requires_grad for parameter in runtime.model.parameters()]
+        with pytest.raises(ValueError, match="not a stored checkpoint tensor"):
+            runtime.sensitivity("hello", " world", alias, [0], 0.01)
+        assert [parameter.requires_grad for parameter in runtime.model.parameters()] == flags
+        assert runtime.evaluate([{"prompt": "hello", "target": " world"}]) == before
+        assert workspace.summary()["revision"] == 0

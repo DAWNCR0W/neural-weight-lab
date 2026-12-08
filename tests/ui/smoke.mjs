@@ -127,6 +127,7 @@ try {
   const html = (await fs.readFile(path.join(staticRoot, 'index.html'), 'utf8'))
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
   window.document.write(html);
+  window.eval(await fs.readFile(path.join(staticRoot, 'research-examples.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'research.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.matrix'), 'actual tensor rendering');
@@ -331,7 +332,74 @@ try {
   assert.equal(applyRequests.filter(request => ['/api/modules', '/api/resources', '/api/sae'].includes(request.path)).length, 0);
   checks.push('measured guarded proposal, one-time holdout gate, atomic UI application');
 
-  assert.deepEqual(await sourceHashes(modelsRoot), originals, 'Original checkpoint bytes changed');
+  click('[data-action=research-kind][data-kind=multiple_choice]');
+  click('[data-action=research-validate]');
+  await waitUntil(() => $('.research-layout .callout')?.textContent.includes('객관식 데이터 검증 완료'), 'choice validation');
+  const choice = await researchRun('multiple_choice');
+  assert.equal(choice.current.aggregate.examples, 3);
+  assert.equal(choice.current.examples[0].scores.sum.length, 3);
+  assert.ok(Number.isFinite(choice.current.aggregate.accuracy_sum));
+  assert.ok($('#research-result').textContent.includes('accuracy_char'));
+  assert.equal((await api('/state')).model.revision, 5);
+  checks.push('choice validation, actual conditional scores, all normalization metrics and immutable revision');
+
+  click('[data-action=research-kind][data-kind=campaign]');
+  click('[data-action=research-validate]');
+  await waitUntil(() => $('.research-layout .callout')?.textContent.includes('캠페인 검증 완료'), 'campaign validation');
+  const campaign = await researchRun('campaign');
+  assert.equal(campaign.accepted, true);
+  assert.equal(campaign.audit_evaluated, true);
+  assert.ok(campaign.accepted_steps > 0);
+  assert.equal(campaign.target_score_matrix.rows.length, campaign.accepted_steps + 1);
+  assert.ok($('#research-result').textContent.includes('누적 편집 후 이전 목표 점수'));
+  assert.ok($('#research-result').textContent.includes('최종 감사를 통과한'));
+  assert.equal((await api('/state')).model.revision, 5);
+  const reportOnlyPlan = JSON.parse($('[data-research-field=campaignPlan]').value);
+  reportOnlyPlan.max_audit_drop = null;
+  input('[data-research-field=campaignPlan]', JSON.stringify(reportOnlyPlan));
+  const reportOnlyCampaign = await researchRun('campaign', 1);
+  assert.equal(reportOnlyCampaign.accepted, true);
+  assert.equal(reportOnlyCampaign.audit_gate_enforced, false);
+  assert.ok($('#research-result').textContent.includes('최종 감사는 기록만'));
+  assert.ok(!$('#research-result .callout').textContent.includes('최종 감사를 통과한'));
+  assert.equal((await api('/state')).model.revision, 5);
+  click('[data-action=research-apply]');
+  await waitUntil(() => $('[data-action=research-apply]')?.textContent === '적용됨', 'applied campaign control');
+  assert.equal((await api('/state')).model.revision, 6);
+  assert.equal($('[data-action=research-apply]').disabled, true);
+  checks.push('sequential campaign matrix, final audit, restored simulation and single proposal transaction');
+
+  const externalPath = path.join(modelsRoot, 'authored-ui-sae');
+  const prepare = spawn(python, [path.join(repoRoot, 'tests/ui/make_external_sae.py'), externalPath],
+    { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+  let preparationLog = '';
+  prepare.stderr.on('data', data => { preparationLog += data; });
+  const [preparationExit] = await once(prepare, 'exit');
+  assert.equal(preparationExit, 0, preparationLog);
+  const externalBefore = await sourceHashes(externalPath);
+  click('[data-action=research-kind][data-kind=sae_import]');
+  input('[data-research-field=module]', 'mlp');
+  input('[data-research-field=saeSource]', 'authored-ui-sae');
+  input('[data-research-field=saeSourceURL]', 'https://example.org/authored-ui-fixture');
+  input('[data-research-field=saeRevision]', '1'.repeat(40));
+  input('[data-research-field=saeLicense]', 'LicenseRef-TestFixture');
+  input('[data-research-field=clean]', 'hello');
+  const imported = await researchRun('sae_import');
+  assert.equal(imported.manifest.origin, 'external');
+  assert.equal(imported.is_sae_holdout, null);
+  await waitUntil(() => $('[data-research-form=sae_evaluate]'), 'external feature intervention form');
+  input('[data-research-field=featureScale]', 1);
+  const externalEvaluation = await researchRun('sae_evaluate', 1, 'sae_evaluate');
+  assert.equal(externalEvaluation.is_sae_holdout, null);
+  assert.equal(externalEvaluation.behavior.mean_feature_score_change, 0);
+  assert.ok($('#research-result').textContent.includes('학습 중복 미확인'));
+  assert.equal($('#research-result').textContent.includes('독립 재구성 지표'), false);
+  assert.equal((await api('/state')).model.revision, 6);
+  assert.deepEqual(await sourceHashes(externalPath), externalBefore);
+  checks.push('external SAE import and intervention, visible unknown training overlap, unchanged source weights');
+
+  const finalSources = await sourceHashes(modelsRoot);
+  for (const [filename, digest] of Object.entries(originals)) assert.equal(finalSources[filename], digest, 'Original checkpoint bytes changed');
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));
   assert.equal(window.document.querySelectorAll('.toast.error').length, 0);
   checks.push('immutable original checkpoint bytes and no JavaScript errors');

@@ -163,7 +163,9 @@ manifest에는 원본 checkpoint SHA-256, 현재 sparse edit 상태의 SHA-256, 
 
 `load_sae`는 위 계약을 검증하며 shape·dtype·유한성·모델 identity·revision·파일 hash가 다르면 거부합니다. checkpoint를 편집한 뒤에는 새 artifact가 필요합니다. Undo로 수치를 되돌려도 revision이 바뀌므로 기존 artifact는 자동 재승인하지 않습니다. 적용 중인 외부 hook이나 환경 전체를 암호학적으로 증명하는 장치는 아니며, 외부 manifest의 학습 데이터 주장은 제공자의 선언입니다.
 
-외부 SAE도 이 계약과 같은 연산을 사용하는 경우에만 변환하여 읽을 수 있습니다. **SAELens, Gemma Scope, JumpReLU, gated SAE, Top-K SAE 파일을 그대로 읽는 일반 adapter는 아닙니다.** bias·centering·scale·방향·학습된 레이어가 다른 사전을 단순히 텐서 이름만 바꾸어 사용할 수 없습니다. 원본 프로젝트의 라이선스와 체크포인트 조건도 별도로 확인해야 합니다.
+v0.3은 별도의 `nwl-external-sae-v1` 계약으로 **명시적 SAELens standard/ReLU F32, activation normalization 없음**을 변환합니다. `cfg.json`과 네 개 원본 텐서의 방향·bias·input centering을 검사하고 원본 설정을 보존합니다. 외부 학습 입력을 알 수 없으므로 `is_sae_holdout`과 overlap 인덱스는 `null`이며, 사용자 지정 모듈은 실제 activation 차원을 확인한 연결입니다. 프레임워크 간 hook·전처리의 동등성을 뜻하지 않습니다. 상세 계약과 수식은 [외부 SAE adapter](sae-adapters.md)를 참고하세요.
+
+Gemma Scope, JumpReLU, gated SAE, Top-K와 모호한 legacy config는 지원하지 않습니다. bias·centering·scale·방향·학습된 레이어가 다른 사전을 단순히 텐서 이름만 바꾸어 사용할 수 없습니다. 원본 프로젝트의 라이선스와 체크포인트 조건도 별도로 확인해야 합니다. 아래 학습 상한과 외부 변환 상한은 서로 다릅니다.
 
 ## 자원 제한과 정리
 

@@ -4,9 +4,23 @@
 
 SafeTensors 편집기, 실제 성능 비교, 활성화 패칭, 희소 자동인코더(SAE), 조건부 편집 제안과 실험 기록을 한 화면에 연결했습니다. Python 서버와 정적 웹 UI로 구성되어 별도 프런트엔드 빌드나 클라우드 계정이 필요하지 않습니다.
 
-> **v0.2.0의 범위**: 가중치 편집, 독립 데이터 평가, 실제 인과적 개입을 수행하는 연구 워크벤치입니다. 모든 가중치의 의미를 해독하거나, 모든 입력에서 다른 능력의 보존을 보장하지는 않습니다. 화면의 분석값은 실제 계산 결과이며, 검증하지 않은 의미 라벨·성능 향상률은 만들지 않습니다.
+> **v0.3.0의 범위**: 가중치 편집, 공개 데이터 평가, 누적 편집의 간섭 측정, 외부 SAE의 명시적 변환을 연결하는 연구 워크벤치입니다. 모든 가중치의 의미를 해독하거나, 모든 입력에서 다른 능력의 보존을 보장하지는 않습니다. 화면의 분석값은 실제 계산 결과이며, 검증하지 않은 의미 라벨·성능 향상률은 만들지 않습니다.
 
-## v0.2의 새로운 연구 흐름
+## v0.3의 새로운 연구 흐름
+
+| 연구 질문 | 새 기능 | 결과를 해석할 범위 |
+|---|---|---|
+| 실제 객관식 문제의 답이 개선됐나? | 조건부 선택지 로그확률, 합·문자·토큰 정규화 점수, 정답률·gold margin·정답 변경·paired bootstrap | 모델 revision과 고정한 데이터·전처리·정규화에 대한 결과 |
+| 편집을 이어가면 앞의 성공을 잊나? | 고정 계획의 최대 8단계 캠페인, 이전 목표 점수 행렬, 누적 보존 검사, 마지막 후보의 최종 감사 | 사용한 유한 표본의 간섭 측정; 최종 감사를 보고 재탐색하지 않음 |
+| 공개 SAE를 직접 확인할 수 있나? | 명시적 SAELens standard/ReLU F32 변환, 출처·가중치 해시, 수식 대응, 재구성·출력 변화·잔차 보존 개입 | 제한된 포맷과 사용자가 지정한 모듈의 차원 검사; 학습 중복·원래 프레임워크와의 동등성은 별도 |
+
+ARC importer는 공식 revision과 선택 seed를 기록합니다. 과학적 의미가 다른 `Rr`/`rr`, `mW`/`MW`는 구분하고 실제 토큰이 동일한 선택지는 거부합니다. 모델·벤치마크의 자동 다운로드는 일반 앱 명령에서 수행하지 않습니다.
+
+[객관식 평가·ARC 가져오기](docs/multiple-choice.md) · [누적 편집](docs/campaigns.md) · [외부 SAE](docs/sae-adapters.md) · [v0.3 검증](docs/validation-v0.3.md) · [릴리스 노트](docs/releases/v0.3.0.md)
+
+고정된 공개 파일의 SHA-256을 확인한 재현 스크립트와 실제 측정 기록을 제공합니다. [ARC 표본과 SmolLM2 편집 캠페인](docs/arc-reference-validation.md), [GPT-2와 공개 SAE](docs/external-sae-reference-validation.md)에 성공·거부·부작용과 적용 범위를 함께 기록합니다. 전체 ARC 공식 점수나 정식 SAEBench 결과로 해석하지 않습니다.
+
+## 기존 연구 흐름
 
 왼쪽 **연구 프로토콜**에서 실행합니다. 긴 작업은 현재 모델 세션과 revision에 연결된 대기열에서 순서대로 실행하고 취소할 수 있습니다.
 
@@ -16,14 +30,14 @@ SafeTensors 편집기, 실제 성능 비교, 활성화 패칭, 희소 자동인�
 | 평균 뒤에 부작용이 숨었나? | 예제별·그룹별 최악 변화, 전체 누적 overlay와 원본 비교 | 평가하지 않은 능력까지 보장하지 않음 |
 | 어떤 내부 위치가 영향을 주나? | 정상 입력의 prompt-only 활성화를 대조 입력에 패칭 | 지정한 corruption·위치·점수에 대한 인과적 효과 |
 | 특징 후보가 다른 입력에서도 나타나나? | discovery 라벨 관련성으로 후보 선정 → holdout 관련성·실제 제거 효과 | 의미는 검증할 가설로 표시 |
-| 희소한 활성화 특징을 학습할 수 있나? | 실제 ReLU SAE 학습·SafeTensors 저장·독립 재구성 및 행동 측정·feature 개입 | 작은 참조 SAE; 자동 의미 해독·외부 SAE 일반 호환 아님 |
+| 희소한 활성화 특징을 학습할 수 있나? | 실제 ReLU SAE 학습·SafeTensors 저장·분리 데이터의 재구성 및 행동 측정·feature 개입 | 작은 참조 SAE; 외부 변환은 별도의 명시적 standard/ReLU 계약 |
 | 큰 텐서의 일부 방향을 검사할 수 있나? | 전체 gradient 없이 최대 4,096개 좌표의 방향 미분·곡률·실측 | 모델 전체 실행 메모리는 여전히 필요 |
 | 손상이 큰 제안을 거부할 수 있나? | dtype-aware trust radius·backtracking·예제별 보존 한도·한 번의 독립 검사 | 기준을 통과한 제안만 적용; 유한 표본의 경험적 조건 |
 | 작은 회로에서 정확한 명제를 증명할 수 있나? | 내장 데모의 고정 활성화·마지막 선형층에 대한 유리수 구간 경계 | 정확한 실수 affine 회로에 한정; 전체 floating-point 모델 증명 아님 |
 
 [변경 내역](CHANGELOG.md) · [평가 프로토콜](docs/evaluation.md) · [해석 실험](docs/interpretability.md) · [편집·경계 수식](docs/editing.md) · [연구 근거](docs/research-notes.md) · [로드맵](docs/research-roadmap.md)
 
-실제 공개 사전 학습 모델 **SmolLM2-135M-Instruct**에서도 생성·편집 비교·방향별 분석·패칭·SAE 경로를 CPU로 실행했습니다. 이 실행에서는 로그확률 개선이 정답률 개선으로 이어지지 않았고, 작은 SAE의 holdout 재구성도 부족했습니다. 고정 revision, 수치, 원본 복구 확인, 재현 코드는 [실제 모델 검증 기록](docs/real-model-validation.md)에 공개했습니다.
+v0.2에서도 공개 사전 학습 모델 **SmolLM2-135M-Instruct**의 생성·편집 비교·방향별 분석·패칭·SAE 경로를 CPU로 실행했습니다. 당시 로그확률 개선이 정답률 개선으로 이어지지 않았고, 작은 SAE의 holdout 재구성도 부족했습니다. 고정 revision, 수치, 원본 복구 확인, 재현 코드는 [v0.2 실제 모델 검증 기록](docs/real-model-validation.md)에 보존했습니다.
 
 ## 빠르게 실행하기
 
@@ -129,6 +143,19 @@ python -m pip install -e ".[evaluation]"
 
 Python의 `create_lm_eval_adapter(runtime)`는 현재 workspace의 가중치를 사용하는 실제 `lm_eval.api.model.LM` 구현체를 만듭니다. 지원 요청은 `loglikelihood`, `loglikelihood_rolling`, greedy `generate_until`입니다. adapter 이후 편집하면 새 adapter가 필요합니다. 외부 dataset 다운로드나 생성 코드 실행을 앱에서 자동 수행하지 않습니다. [정확한 설치·호출·검증 범위](docs/evaluation.md)를 확인하세요.
 
+### 객관식 평가와 누적 편집 실행
+
+```bash
+nwl validate-choices examples/multiple-choice-demo.json
+nwl evaluate-choices --model models/tiny-demo --dataset examples/multiple-choice-demo.json --normalization sum --output choices-report.json
+nwl validate-campaign examples/edit-campaign-demo.json
+nwl campaign --model models/tiny-demo --plan examples/edit-campaign-demo.json --output campaign-report.json
+```
+
+위 예제는 형식과 동작 확인용입니다. `campaign`은 원래 편집 상태를 보존하는 **제안 생성 명령**입니다. UI의 누적 편집 화면에서는 승인된 제안을 현재 revision에서 한 번의 변경으로 적용하고 Undo할 수 있습니다. 최종 감사에 사용한 데이터를 다시 사용하면 새로운 독립 감사가 되지 않습니다. UI의 재사용 표시는 같은 workspace에 남은 유한한 기록 범위입니다.
+
+이미 받은 공식 ARC Parquet 파일을 변환하려면 `nwl prepare-arc /path/to/test-00000-of-00001.parquet --config ARC-Easy --source-split test --limit 64 --seed 1729 --output arc64.json`을 사용합니다. Parquet에는 `pyarrow`가 필요합니다. 외부 SAE는 UI의 **외부 SAE** 화면이나 `nwl import-sae --help`를 사용합니다. 앱에서 가져오는 소스 경로는 설정한 모델 디렉터리 안에 있어야 합니다.
+
 ## 평가 점수를 읽는 법
 
 기존 개입 실험과 편집 목적 함수의 점수는 **목표 문자열의 토큰별 로그확률을 평균한 값**입니다. 0에 가까울수록 그 문자열에 높은 확률을 부여합니다. 여러 예제의 점수는 예제별 평균을 다시 평균합니다. v0.2 독립 평가는 여기에 자유 생성의 정답률·F1을 별도 지표로 추가합니다.
@@ -137,7 +164,7 @@ Python의 `create_lm_eval_adapter(runtime)`는 현재 workspace의 가중치를 
 - `predicted_change`는 현재 지점의 1차 근사입니다. 큰 변경에는 오차가 커질 수 있습니다.
 - `effective_delta`는 파일 dtype의 반올림을 반영합니다. BF16에서는 요청한 작은 변경이 0이 될 수 있습니다.
 - 보존 예제 점수가 유지돼도 모든 출력이나 다른 능력이 보존됐다는 보장은 없습니다.
-- prompt와 target은 분리하여 토큰화합니다. 서로 다른 토크나이저/모델 간 절대 점수를 일반 성능 지표로 비교하지 마세요.
+- 기존 개입의 prompt/target은 분리하여 토큰화합니다. 새 객관식 평가는 연결한 문자열의 토큰 경계와 조건부 로그확률 합을 검사합니다. 두 점수는 다른 프로토콜입니다. 서로 다른 토크나이저/모델 간 절대 점수를 일반 성능 지표로 비교하지 마세요.
 
 수식·측정 범위·재현 방법은 [분석 설계](docs/architecture.md), 9가지 목표별 구현 경계는 [연구 로드맵](docs/research-roadmap.md)에 정리했습니다.
 
@@ -145,9 +172,9 @@ Python의 `create_lm_eval_adapter(runtime)`는 현재 workspace의 가중치를 
 
 파일 탐색은 mmap과 부분 읽기를 사용합니다. 추론·역전파는 모델을 메모리에 올려야 합니다. **참조 런타임은 기본적으로 float32로 실행하고, 체크포인트에 F64 텐서가 하나라도 있으면 모델 전체를 float64로 실행합니다.** F16/BF16 저장값은 float32로 읽고, 편집·개입 값은 원래 파일 dtype으로 반올림합니다. 따라서 일반 배포 엔진의 F16/BF16 실행과 수치 결과가 완전히 같다고 보장하지 않습니다. GPU 유무와 관계없이 모델 크기·연산 dtype·컨텍스트에 따라 메모리 사용량이 달라집니다.
 
-| 항목 | v0.2 기본값 |
+| 항목 | v0.3 기본값 |
 |---|---:|
-| 실행 모델의 체크포인트 파라미터 수 | 100,000,000 |
+| 실행 체크포인트의 저장 원소 수 · buffer 포함 | 100,000,000 |
 | 선택 텐서 기울기 분석 | 4,194,304 원소 |
 | SVD 행렬 | 262,144 원소 |
 | 연구용 시퀀스 | 최대 512토큰, 모델 컨텍스트 이내 |
@@ -160,6 +187,9 @@ Python의 `create_lm_eval_adapter(runtime)`는 현재 workspace의 가중치를 
 | 데이터셋 / 한 분할 평가 | 최대 1,024 / 256예제 |
 | Paired bootstrap | 최대 5,000회 |
 | SAE 학습/평가 | 각 64예제, 256특징, 1,000스텝, 모듈 폭 4,096 이내 |
+| 외부 SAE 변환 | 최대 65,536특징, encoder 32,000,000좌표, 파일 256 MiB |
+| 객관식 선택지 | 문항당 2–8개, 데이터 2 MiB |
+| 누적 편집 계획 | 최대 8단계, 전체 요청 좌표 16,384개, 계획 256 KiB |
 | 연구 작업 대기열 / 보관 상태 | 실행 중 포함 최대 8개 / 최근 64개 |
 
 실행 모델 제한은 `NWL_MAX_RUNTIME_PARAMETERS`로 조절할 수 있습니다. 이 값을 늘려도 다른 텐서/시퀀스 제한은 자동으로 늘어나지 않습니다. Undo 저장 셀 수는 같은 셀을 여러 번 수정한 기록도 각각 계산합니다. 이력 한도에 도달하면 새 체크포인트로 내보내고 다시 열어 계속 작업합니다. GPU 성능 수치는 이 저장소에서 측정하지 않았습니다.
@@ -213,7 +243,7 @@ python -m build
 
 API 문서는 실행 후 http://127.0.0.1:8765/docs 에서 볼 수 있습니다. API 쓰기 요청은 `/api/state`가 반환한 토큰을 `X-NWL-Token` 헤더로 보내야 합니다. [API 사용 예](examples/api_session.py)는 표준 라이브러리만 사용합니다.
 
-v0.2의 실제 테스트 결과와 확인하지 못한 환경은 [검증 기록](docs/validation.md)에 정리했습니다. UI 통합 검사는 [별도 실행법](tests/ui/README.md)을 참고하세요.
+현재의 실제 테스트 결과와 확인하지 못한 환경은 [v0.3 검증 기록](docs/validation-v0.3.md)에 정리했습니다. [v0.2 기록](docs/validation.md)과 UI 통합 검사의 [별도 실행법](tests/ui/README.md)도 제공합니다.
 
 ## 운영 경계
 
@@ -226,7 +256,10 @@ v0.2의 실제 테스트 결과와 확인하지 못한 환경은 [검증 기록]
 | `neural_weight_lab/tensors.py` | 형식 검증, mmap, overlay, patch, Undo/Redo, export |
 | `neural_weight_lab/runtime.py` | 모델 실행, autograd, 개입, SVD, 조건부 제안 |
 | `neural_weight_lab/evaluation.py`, `lm_eval_adapter.py` | 분할·지표·원본 비교·harness 연결 |
+| `neural_weight_lab/multiple_choice.py`, `benchmarks.py` | 조건부 선택지 평가·고정 ARC 변환 |
+| `neural_weight_lab/campaigns.py` | 고정 순차 편집·보존·기억 유지 행렬·최종 감사 |
 | `neural_weight_lab/interpretability.py` | 패칭·대조 프로파일·SAE |
+| `neural_weight_lab/sae_adapters.py`, `cli_research.py` | 명시적 외부 SAE 변환·파일 연구 명령 |
 | `neural_weight_lab/certificates.py` | 고정 affine 회로의 정확한 유리수 경계 |
 | `neural_weight_lab/jobs.py`, `research_api.py` | 취소 가능한 직렬 작업·검증된 연구 API |
 | `neural_weight_lab/app.py` | API, 직렬화된 모델 상태, 실험 journal |

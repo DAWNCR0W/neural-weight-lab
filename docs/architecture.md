@@ -141,6 +141,20 @@ d = g - V^\top Vg,\qquad\Delta\theta=\eta\frac{d}{\|d\|_2}.
 
 평가 보고서에는 데이터 지문, split, 생성·채점·bootstrap 설정과 라이브러리 버전도 포함됩니다. SAE artifact는 `sae/<id>/nwl_sae.json`과 `sae.safetensors`에 저장하며 모델/overlay/메타데이터 지문, revision, 레이어·shape·normalization, 학습 설정, 데이터 지문과 가중치 checksum을 검증합니다. 다른 revision에서 자동 재사용하지 않으며 학습 표본 중복을 독립 평가로 표시하지 않습니다. 파일 계약은 [해석 실험](interpretability.md#5-artifact-계약과-외부-사전)을 참고하세요.
 
+## v0.3의 추가 실행 계약
+
+`multiple_choice.py`는 선택지별 조건부 로그확률 합과 명시적인 문자/토큰 정규화를 계산합니다. 연결 토큰화 경계가 합쳐지거나 서로 다른 선택지가 동일 토큰으로 해석되는 입력은 거부합니다. 원본 비교는 실행 모델에만 임시 값을 복원하고 현재 overlay·revision·history를 보존합니다. `benchmarks.py`는 공식 ARC의 answer label을 실제 선택지 index로 매핑하고 고정 seed의 SHA 순서로 표본을 선택합니다. CLI는 Parquet/JSON 원본 파일 해시를 기록하며, Python importer가 받는 출처 선언 자체를 원격 원본 인증이라고 표현하지 않습니다.
+
+`campaigns.py`는 계획의 canonical hash를 고정하고 target·preserve·step holdout·final audit의 정규화 문자열과 실제 토큰 중복을 검사합니다. 임시 sparse 개입을 중첩하여 승인된 단계만 이어가고 모든 단계의 이전 목표 점수를 남깁니다. 획득 시점과 이전 최고 점수에 대한 손실을 구분합니다. 마지막 후보의 최종 감사는 탐색 이후 한 번만 평가하며 결과를 보고 재탐색하지 않습니다. 예외·취소에도 임시 값과 requires_grad 상태를 복구합니다. 실제 적용은 승인된 net changes를 현재 revision에 한 번의 원자적 변경으로 저장합니다.
+
+감사 재사용 표시는 같은 workspace의 유한한 저장 journal만 확인합니다. 실제 평가된 감사와 선언만 된 감사를 구분하고, 토큰 지문은 호환되는 모델·토크나이저 identity에서만 비교합니다. 정규화된 텍스트 중복은 별도로 비교합니다. 기록 밖 사용과 사전학습 오염은 확인하지 못합니다.
+
+`sae_adapters.py`는 명시적 standard/ReLU F32 계약을 내부 encoder/decoder로 변환하고 원본 config·가중치 hash와 출처 선언을 보존합니다. `nwl-external-sae-v1`은 외부 학습 중복을 `null`로 표시합니다. width가 같다는 사실만으로 원래 hook과 동등하다고 표시하지 않습니다. SAE 파일의 atomic rename 이후 journal/report 쓰기가 실패하면 파일 저장 완료와 기록 미확인을 따로 반환하며 artifact id와 경로를 잃지 않습니다.
+
+추가 job kind는 `multiple_choice`, `campaign`, `sae_import`입니다. 검증 endpoint는 `/api/datasets/validate-choices`와 `/api/campaigns/validate`입니다. 기존 직렬 큐·세션·revision·취소 계약을 공유합니다. 외부 SAE 소스 경로는 설정한 모델 디렉터리 안으로 제한하고 source config 다운로드를 지원합니다.
+
+HF checkpoint 연결은 exact name 또는 `base_model_prefix`를 한 번 붙인 유일한 이름을 사용합니다. 모든 실행 parameter는 여전히 workspace의 실제 storage로 덮여야 합니다. 공식 GPT-2의 legacy F32 causal mask는 현재 구조의 bool 삼각 mask와 값까지 같을 때만 허용하며 수정된 mask는 거부합니다. 이 mask는 학습 parameter가 아니므로 source element 수와 executable parameter 수가 다를 수 있습니다. 원본 가중치 파일은 변경하지 않습니다.
+
 ## 참고한 1차 문서
 
 - [SafeTensors 공식 문서](https://huggingface.co/docs/safetensors/index)

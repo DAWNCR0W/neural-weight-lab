@@ -49,18 +49,43 @@ def main():
                 raise ValueError(f"Wheel file differs from this checkout: {name}")
     prefix = f"neural_weight_lab-{version}/"
     required = {prefix + "docs/releases/v" + version + ".md",
+                prefix + "pyproject.toml", prefix + "MANIFEST.in", prefix + "README.md", prefix + "LICENSE",
                 prefix + "docs/real-model-validation.md",
+                prefix + "docs/validation-v0.3.md",
+                prefix + "docs/arc-reference-validation.md",
+                prefix + "docs/external-sae-reference-validation.md",
+                prefix + "docs/evidence/v0.3.0-arc-summary.json",
+                prefix + "docs/evidence/v0.3.0-external-sae-summary.json",
                 prefix + "examples/holdout-demo.jsonl",
+                prefix + "examples/multiple-choice-demo.json",
+                prefix + "examples/edit-campaign-demo.json",
                 prefix + "tests/ui/smoke.mjs",
+                prefix + "tests/ui/make_external_sae.py",
+                prefix + "scripts/validate_arc_reference.py",
+                prefix + "scripts/validate_external_sae_reference.py",
                 prefix + "scripts/prepare_release.py"}
     with tarfile.open(source) as archive:
-        members = {member.name: member for member in archive.getmembers()}
+        listed = archive.getmembers()
+        members = {member.name: member for member in listed}
+        if len(members) != len(listed):
+            raise ValueError("Source distribution contains duplicate member names.")
+        source_package = {name for name, member in members.items()
+                          if name.startswith(prefix + "neural_weight_lab/") and not member.isdir()}
+        if source_package != {prefix + name for name in expected}:
+            raise ValueError("Source distribution package files do not match this checkout.")
+        required.update(source_package)
         if not required.issubset(members):
             raise ValueError("Source distribution lacks reproduction files.")
         for name in required:
             member = members[name]
             if not member.isfile() or archive.extractfile(member).read() != (root / name[len(prefix):]).read_bytes():
                 raise ValueError(f"Source reproduction file differs: {name}")
+        package_info = members.get(prefix + "PKG-INFO")
+        if package_info is None or not package_info.isfile():
+            raise ValueError("Source distribution lacks regular package metadata.")
+        source_metadata = BytesParser().parsebytes(archive.extractfile(package_info).read())
+        if source_metadata["Version"] != version or source_metadata["Name"] != project["name"]:
+            raise ValueError("Source distribution metadata does not match the project.")
         if any(name.endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in members):
             raise ValueError("Model weights must not be bundled.")
     checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (wheel, source)]

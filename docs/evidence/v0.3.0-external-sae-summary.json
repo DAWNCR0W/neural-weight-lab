@@ -1,0 +1,395 @@
+{
+  "schema": "nwl-external-sae-reference-v1",
+  "executed_at_utc": "2026-12-08T02:06:01.757187+00:00",
+  "purpose": "Real pretrained artifact integration and numerical conversion check; not an ability benchmark",
+  "source_files": {
+    "gpt2": {
+      "model.safetensors": {
+        "bytes": 548105171,
+        "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+      },
+      "config.json": {
+        "bytes": 665,
+        "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+      },
+      "generation_config.json": {
+        "bytes": 124,
+        "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+      },
+      "tokenizer.json": {
+        "bytes": 1355256,
+        "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+      },
+      "tokenizer_config.json": {
+        "bytes": 26,
+        "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+      },
+      "vocab.json": {
+        "bytes": 1042301,
+        "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+      },
+      "merges.txt": {
+        "bytes": 456318,
+        "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+      }
+    },
+    "external-sae": {
+      "cfg.json": {
+        "bytes": 520,
+        "sha256": "da2bd812bc9d9b5aeed5a2f13027b1aa3a012d411e98c6540abbdde8d6057a3a"
+      },
+      "sae_weights.safetensors": {
+        "bytes": 151096640,
+        "sha256": "0f59f9b8baa40b8ae042b731f801b41115e3aea38bb12d9ec304fd323e32c0a5"
+      }
+    }
+  },
+  "model": {
+    "repository": "openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "declared_license": "MIT"
+  },
+  "sae": {
+    "repository": "chanind/sae-lens-upload-demo",
+    "revision": "6544cd0850f3da0c0e57a746b815fec922acebe2",
+    "subdirectory": "blocks.0.hook_resid_pre",
+    "original_weights_repository": "jbloom/GPT2-Small-SAEs-Reformatted",
+    "original_weights_revision": "57d08a4fd333fbf18caf3fbea63ceeb88e2f50d9",
+    "original_weights_declared_license": "MIT",
+    "weights_attribution_basis": "Exact SHA-256 equality with the MIT-labelled original repository",
+    "modern_config_license": "undocumented; no blanket MIT assertion for the config",
+    "reference_implementation_revision": "16f5346208e084f518d362de2804f1918735d87e"
+  },
+  "declared_binding": {
+    "source_hook": "blocks.0.hook_resid_pre",
+    "runtime_module": "transformer.drop",
+    "status": "user_declared_shape_checked",
+    "framework_equivalence_verified": false
+  },
+  "limitations": [
+    "TransformerLens weight centering, folding and activation equivalence were not verified.",
+    "Source config declares prepend_bos=true; this runtime does not prepend BOS to nonempty prompts.",
+    "Four authored inputs have unknown overlap with external SAE and base-model training data.",
+    "Feature zero is a prespecified coordinate with no verified semantic label.",
+    "Behavior measures mean teacher-forced target-token log probability, not general capability.",
+    "Replacement affects only the last prompt position, not subsequent target positions.",
+    "No source configurations, pretrained weights or external dataset text are redistributed."
+  ],
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "packages": {
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "safetensors": "0.8.0",
+      "numpy": "2.5.5"
+    },
+    "device": "cpu",
+    "dtype": "float32",
+    "torch_threads": 2,
+    "max_runtime_parameters": 160000000,
+    "planning_memory_budget_mib": 4096
+  },
+  "implementation_files_sha256": {
+    "neural_weight_lab/runtime.py": "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+    "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+    "neural_weight_lab/interpretability.py": "0db12ef21d55b1fdf1bb8fa893eb7a9d5196e3431245dccd439d840845eb9c29",
+    "neural_weight_lab/sae_adapters.py": "618d21bbfea8e4405cceae14d1bafcbd8463ecbe76293b45779702e4e2895578",
+    "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1"
+  },
+  "measurement": {
+    "nwl_version": "0.3.0",
+    "executable_parameters": 124439808,
+    "checkpoint_tensor_elements": 137022720,
+    "runtime_provenance": {
+      "backend": "transformers",
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "metadata": [
+        {
+          "name": "config.json",
+          "bytes": 665,
+          "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 124,
+          "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+        },
+        {
+          "name": "merges.txt",
+          "bytes": 456318,
+          "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 1355256,
+          "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 26,
+          "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+        },
+        {
+          "name": "vocab.json",
+          "bytes": 1042301,
+          "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+        }
+      ],
+      "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+      "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+      "checkpoint_binding": {
+        "renamed_parameters": 148,
+        "validated_derived_buffers": [
+          "h.0.attn.bias",
+          "h.1.attn.bias",
+          "h.10.attn.bias",
+          "h.11.attn.bias",
+          "h.2.attn.bias",
+          "h.3.attn.bias",
+          "h.4.attn.bias",
+          "h.5.attn.bias",
+          "h.6.attn.bias",
+          "h.7.attn.bias",
+          "h.8.attn.bias",
+          "h.9.attn.bias"
+        ],
+        "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+      }
+    },
+    "artifact_manifest": {
+      "schema": "nwl-external-sae-v1",
+      "architecture": "linear_relu",
+      "origin": "external",
+      "module": "transformer.drop",
+      "input_width": 768,
+      "n_features": 24576,
+      "model_identity": {
+        "base_sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+        "weight_state_sha256": "2c0ba037288e754dcf5a0f873c46009e1954eb93975f06e6a5c130ab2d29c11d",
+        "metadata_sha256": "5610ee78d9a211b87662841fafda25111dc2d941a5491108f9c7f0283ad55543",
+        "backend": "transformers",
+        "compute_dtype": "float32"
+      },
+      "bound_revision": 0,
+      "normalization": "explicit_source_center_and_unit_scale",
+      "activation_scope": "last_prompt_token",
+      "training": null,
+      "training_overlap_status": "unknown_external_training_data",
+      "semantic_status": "unverified_dictionary_features",
+      "warnings": [
+        "External training examples are unavailable; overlap with evaluation inputs is unknown.",
+        "The chosen model and module binding is user-declared. Shape and checkpoint identity checks do not prove equivalence to the source model, preprocessing, or hook.",
+        "Feature coordinates are not verified semantic labels; measure reconstruction and behavioral effects on your data.",
+        "The source license has not been established; the declared identifier is unknown."
+      ],
+      "source": {
+        "url": "https://huggingface.co/chanind/sae-lens-upload-demo",
+        "revision": "6544cd0850f3da0c0e57a746b815fec922acebe2",
+        "license_id": "unknown",
+        "metadata_status": "user_declared_not_independently_verified",
+        "adapter": "saelens-standard-relu-v1",
+        "config_sha256": "da2bd812bc9d9b5aeed5a2f13027b1aa3a012d411e98c6540abbdde8d6057a3a",
+        "weights_sha256": "0f59f9b8baa40b8ae042b731f801b41115e3aea38bb12d9ec304fd323e32c0a5",
+        "config_file": "source_cfg.json",
+        "model_name": "gpt2-small",
+        "hook_name": "blocks.0.hook_resid_pre",
+        "apply_b_dec_to_input": true,
+        "reference_implementation": "https://github.com/decoderesearch/SAELens/tree/16f5346208e084f518d362de2804f1918735d87e"
+      },
+      "binding": {
+        "status": "user_declared_shape_checked",
+        "probe_prompt_sha256": "272fdf974abcefe29179bd7801773bbb3ce28d976cb351b0509675cee45ab579",
+        "measured_module_width": 768
+      },
+      "versions": {
+        "torch": "2.15.0+cpu"
+      },
+      "weights_sha256": "bfe0a02a8a47cfbb0100622d3b775d9941f2b272effecc702811b98e90465286"
+    },
+    "import_resource_estimate": {
+      "model_estimated_bytes": 548090880,
+      "source_file_bytes": 151096640,
+      "converted_sae_tensor_bytes": 151099396,
+      "estimated_sae_buffers_bytes": 610882892,
+      "estimated_known_bytes": 1158973772,
+      "budget_bytes": 4294967296,
+      "scope": "Model storage plus source bytes, CPU/conversion/device SAE copies, and bounded feature samples; not peak memory or a memory guarantee."
+    },
+    "numerical_parity": {
+      "reference": "Independent torch.nn.functional.linear implementation of pinned SAELens formula",
+      "upstream_package_executed": false,
+      "activation_shape": [
+        4,
+        768
+      ],
+      "features_shape": [
+        4,
+        24576
+      ],
+      "feature_max_absolute_error": 1.1920928955078125e-07,
+      "reconstruction_max_absolute_error": 1.1920928955078125e-07,
+      "comparison_rtol": 1e-05,
+      "comparison_atol": 1e-05,
+      "feature_index": 0,
+      "feature_zero_activations": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "residual_preserving_ablation_score_max_absolute_error": 0.0
+    },
+    "reconstruction": {
+      "samples": 4,
+      "mse": 0.00012585244457623593,
+      "relative_squared_error": 0.005948194083625378,
+      "mean_active_features": 10.5,
+      "dead_features_on_samples": 24553,
+      "reference_center": "source decoder bias",
+      "explained_variance_against_reference_center": 0.9940518059163747
+    },
+    "feature_scale_one": {
+      "examples": [
+        {
+          "prompt": "The ceramic cup was placed beside the",
+          "target": " plate.",
+          "group": "default",
+          "token_position": 6,
+          "baseline_score": -3.3765709400177,
+          "reconstructed_score": -3.3742685317993164,
+          "reconstruction_score_change": 0.002302408218383789,
+          "feature_score": -3.3765709400177,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "A small rover stopped when its battery became",
+          "target": " empty.",
+          "group": "default",
+          "token_position": 7,
+          "baseline_score": -2.6772210597991943,
+          "reconstructed_score": -2.6692559719085693,
+          "reconstruction_score_change": 0.007965087890625,
+          "feature_score": -2.6772210597991943,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "The librarian sorted the returned books by",
+          "target": " title.",
+          "group": "default",
+          "token_position": 7,
+          "baseline_score": -2.3056435585021973,
+          "reconstructed_score": -2.2860751152038574,
+          "reconstruction_score_change": 0.019568443298339844,
+          "feature_score": -2.3056435585021973,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "After the rain, the narrow path was covered in",
+          "target": " mud.",
+          "group": "default",
+          "token_position": 9,
+          "baseline_score": -2.210385799407959,
+          "reconstructed_score": -2.206390857696533,
+          "reconstruction_score_change": 0.003994941711425781,
+          "feature_score": -2.210385799407959,
+          "feature_score_change": 0.0
+        }
+      ],
+      "mean_reconstruction_score_change": 0.008457720279693604,
+      "worst_reconstruction_score_change": 0.002302408218383789,
+      "max_absolute_reconstruction_score_change": 0.019568443298339844,
+      "replacement_scope": "Only the final prompt position is replaced; later teacher-forced target positions remain unmodified.",
+      "feature_index": 0,
+      "feature_scale": 1.0,
+      "mean_feature_score_change": 0.0,
+      "worst_feature_score_change": 0.0,
+      "feature_intervention": "Residual-preserving decoder-component scaling at the last prompt token."
+    },
+    "feature_scale_zero": {
+      "examples": [
+        {
+          "prompt": "The ceramic cup was placed beside the",
+          "target": " plate.",
+          "group": "default",
+          "token_position": 6,
+          "baseline_score": -3.3765709400177,
+          "reconstructed_score": -3.3742685317993164,
+          "reconstruction_score_change": 0.002302408218383789,
+          "feature_score": -3.3765709400177,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "A small rover stopped when its battery became",
+          "target": " empty.",
+          "group": "default",
+          "token_position": 7,
+          "baseline_score": -2.6772210597991943,
+          "reconstructed_score": -2.6692559719085693,
+          "reconstruction_score_change": 0.007965087890625,
+          "feature_score": -2.6772210597991943,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "The librarian sorted the returned books by",
+          "target": " title.",
+          "group": "default",
+          "token_position": 7,
+          "baseline_score": -2.3056435585021973,
+          "reconstructed_score": -2.2860751152038574,
+          "reconstruction_score_change": 0.019568443298339844,
+          "feature_score": -2.3056435585021973,
+          "feature_score_change": 0.0
+        },
+        {
+          "prompt": "After the rain, the narrow path was covered in",
+          "target": " mud.",
+          "group": "default",
+          "token_position": 9,
+          "baseline_score": -2.210385799407959,
+          "reconstructed_score": -2.206390857696533,
+          "reconstruction_score_change": 0.003994941711425781,
+          "feature_score": -2.210385799407959,
+          "feature_score_change": 0.0
+        }
+      ],
+      "mean_reconstruction_score_change": 0.008457720279693604,
+      "worst_reconstruction_score_change": 0.002302408218383789,
+      "max_absolute_reconstruction_score_change": 0.019568443298339844,
+      "replacement_scope": "Only the final prompt position is replaced; later teacher-forced target positions remain unmodified.",
+      "feature_index": 0,
+      "feature_scale": 0.0,
+      "mean_feature_score_change": 0.0,
+      "worst_feature_score_change": 0.0,
+      "feature_intervention": "Residual-preserving decoder-component scaling at the last prompt token."
+    },
+    "feature_scale_one_prompt_logits_exact": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "is_sae_holdout": null,
+    "training_overlap_status": "unknown_external_training_data",
+    "restoration": {
+      "model_state_sha256_before": "6469cb1afe148ad8f04539a238920b792ab1e90de7a0157b185fcfd6c3e996af",
+      "model_state_sha256_after": "6469cb1afe148ad8f04539a238920b792ab1e90de7a0157b185fcfd6c3e996af",
+      "model_parameters_and_buffers_identical": true,
+      "hooks_restored": true,
+      "remaining_forward_hooks": 0,
+      "revision_before": 0,
+      "revision_after": 0,
+      "revision_unchanged": true,
+      "history_unchanged": true,
+      "workspace_patch_unchanged": true,
+      "probe_logits_identical": true,
+      "source_files_unchanged": true,
+      "imported_artifact_files_unchanged": true
+    },
+    "measurement_wall_seconds": 16.835304779000126,
+    "process_peak_rss_bytes": 2367160320
+  },
+  "implementation_files_unchanged": true,
+  "status": "completed"
+}

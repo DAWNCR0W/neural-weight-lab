@@ -1,0 +1,9 @@
+{
+  "name": "Authored demonstration of candidate scoring",
+  "description": "Small examples authored for this project. They are not an external benchmark or independent test of the demo model, whose disclosed training corpus overlaps these questions.",
+  "examples": [
+    {"id": "demo-greeting", "prompt": "hello", "choices": [" world", " blue", " morning"], "answer": 0, "group": "greeting", "split": "holdout"},
+    {"id": "demo-morning", "prompt": "good", "choices": [" world", " morning", " blue"], "answer": 1, "group": "greeting", "split": "holdout"},
+    {"id": "demo-sum", "prompt": "1 + 1 =", "choices": [" 1", " 2", " 3"], "answer": 1, "group": "arithmetic", "split": "holdout"}
+  ]
+}

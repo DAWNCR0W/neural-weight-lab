@@ -1,8 +1,24 @@
-# v0.2.0 연구 노트: 근거, 구현 선택, 남은 검증
+# 연구 노트: 근거, 구현 선택, 남은 검증
 
-확인 기준일: **2026-12-07**. 논문 원문·연구팀 공개 자료·공식 API 문서만 아래 근거로 사용했습니다. 연구 결과를 그대로 재현했다는 주장이 아니라, 어떤 구현 선택에 참고했고 어디까지 구현했는지를 기록합니다. 특히 원 논문의 성능 수치는 Neural Weight Lab의 성능 수치가 아닙니다.
+초기 검토: **2026-12-07**, v0.3 추가 확인: **2026-12-08**. 논문 원문·연구팀 공개 자료·공식 API 문서만 아래 근거로 사용했습니다. 연구 결과를 그대로 재현했다는 주장이 아니라, 어떤 구현 선택에 참고했고 어디까지 구현했는지를 기록합니다. 특히 원 논문의 성능 수치는 Neural Weight Lab의 성능 수치가 아닙니다.
 
-## 1차 자료와 설계의 대응
+## v0.3 추가 검토 — 2026-12-08
+
+v0.3은 아래 1차 자료를 검토하여 **재현 가능한 측정과 제한된 변환 계약**을 확장했습니다. 새로운 알고리즘을 소개한 사실과 그 알고리즘을 구현·재현한 사실은 구분합니다.
+
+| 자료 | 이번 구현에 반영한 점 | 남은 경계 |
+|---|---|---|
+| [AI2 ARC 공식 데이터 카드와 고정 revision](https://huggingface.co/datasets/allenai/ai2_arc/blob/210d026faf9955653af8916fad021475a3f00453/README.md), [원 논문](https://arxiv.org/abs/1803.05457) | 선택 label과 answerKey를 매핑하고 SHA 기반 표본 선택·출처·CC-BY-SA-4.0 표시를 보존. 조건부 선택지 합/문자/토큰 점수와 실제 정답 변경을 분리 | 자체 prompt/normalization의 64문항 subset이며 공식 전체 ARC 수치와 동일한 프로토콜을 주장하지 않음. 모델 사전학습 오염은 미확인 |
+| [Gupta et al., Model Editing at Scale leads to Gradual and Catastrophic Forgetting](https://arxiv.org/abs/2401.07453), ACL Findings 2024 | 편집 직후 성공뿐 아니라 이전 목표의 점수 행렬·획득 시점 대비 손실·누적 보존을 기록 | 작은 유한 캠페인. ROME/MEMIT의 수천 회 편집 실험 재현 아님 |
+| [Ma et al., More Edits, More Stable](https://proceedings.mlr.press/v306/ma26f.html), ICML 2026 | 반복 편집의 안정성을 단일 편집 성과와 구분하고 동일한 순서·조건을 고정할 필요를 검토 | StableEdit의 running-statistics normalization·whitening·warm-up은 구현하지 않음. 향후 비교 알고리즘 후보 |
+| [Wang et al., The Labyrinth and the Thread](https://proceedings.mlr.press/v306/wang26ki.html), ICML 2026 | 누적 제약을 고려한 평가 필요성을 검토 | 논문의 최적화 동등성 가정이나 보존 성질을 현 projected-gradient 구현에 적용하지 않음 |
+| [Liu et al., SCAN](https://arxiv.org/abs/2603.15226), 2026 preprint | 회로를 통한 편집 주장에는 실제 개입과 지식·일반 성능 보존 검증이 함께 필요함을 검토 | sparse transcoder·회로 추적·SCAN 편집 알고리즘과 논문 성능은 재현하지 않음 |
+| [SAELens standard SAE 구현, 고정 commit](https://github.com/decoderesearch/SAELens/blob/16f5346208e084f518d362de2804f1918735d87e/sae_lens/saes/standard_sae.py), [공통 입력 처리](https://github.com/decoderesearch/SAELens/blob/16f5346208e084f518d362de2804f1918735d87e/sae_lens/saes/sae.py) | standard/ReLU의 encoder·decoder·input bias 수식을 명시적으로 변환하고 독립 `functional.linear` 참조와 비교 | 사용자 지정 HF hook의 width만 확인. BOS·centering·folding 등 원래 프레임워크와의 동등성과 외부 학습 중복은 미확인 |
+| [Transformers의 base_model_prefix](https://huggingface.co/docs/transformers/v4.57.1/en/main_classes/model), [PyTorch nonpersistent buffer 계약](https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html) | 원본 checkpoint 이름과 실행 parameter를 명확히 연결하고 GPT-2의 옛 causal mask를 값까지 검사 | 임의 이름 추측이나 임의 nonpersistent buffer 수용은 하지 않음. 수정된 파생 mask는 실행 거부 |
+
+구현과 실측은 [객관식 평가](multiple-choice.md), [누적 캠페인](campaigns.md), [외부 SAE 변환](sae-adapters.md), [ARC 참조 실행](arc-reference-validation.md), [공개 SAE 참조 실행](external-sae-reference-validation.md)에 연결됩니다. 공개 모델의 실제 결과에는 향상이 없는 지표와 비활성 특징도 그대로 포함합니다.
+
+## v0.2의 1차 자료와 설계의 대응
 
 | 1차 자료 | 설계에 반영한 질문 | v0.2.0의 실제 구현과 경계 |
 |---|---|---|
