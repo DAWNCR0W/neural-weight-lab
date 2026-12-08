@@ -1,6 +1,22 @@
 # Research notes: evidence, implementation choices and remaining validation
 
-Initial review: **2026-12-07**; additional v0.3 review: **2026-12-08**. The sources below are limited to original papers, public materials from the research teams and official API documentation. This records which implementation choices they informed and what has been implemented, rather than claiming to reproduce their research results. In particular, performance figures from the original papers are not Neural Weight Lab performance figures.
+Initial review: **2026-12-07**; additional v0.3/v0.4 reviews: **2026-12-08**. The sources below are limited to original papers, public materials from the research teams and official API documentation. This records which implementation choices they informed and what has been implemented, rather than claiming to reproduce their research results. In particular, performance figures from the original papers are not Neural Weight Lab performance figures.
+
+## Additional v0.4 review — 2026-12-08
+
+The next roadmap work concentrates on reproducible evidence and falsifiable semantic hypotheses. Each reference below informs a specific design choice. A small controlled test is not presented as reproduction of the paper's benchmark or as a solved weight-semantics problem.
+
+| Primary source | Design consequence in this repository | Explicit limit |
+|---|---|---|
+| [Dwork et al., Generalization in Adaptive Data Analysis and Holdout Reuse](https://arxiv.org/abs/1506.02629) | Freeze every replication condition before common holdout scores; disclose observed audit reuse and retained semantic-holdout reuse | No differential-privacy reusable-holdout algorithm is implemented. Journal annotations do not certify independence or reveal deleted/external uses |
+| [Agarwal et al., Deep Reinforcement Learning at the Edge of the Statistical Precipice](https://arxiv.org/abs/2108.13264) | Report uncertainty with an explicit sampling unit and keep all predefined conditions; average fixed cells within each shared question before resampling questions | This is a conditional question bootstrap, not rliable's full benchmark methodology, a seed-population interval, or independent evidence from every cell-question pair |
+| [Karvonen et al., SAEBench, ICML 2025](https://proceedings.mlr.press/v267/karvonen25a.html) | Separate reconstruction, label association, controlled intervention, and preservation outcomes | No official SAEBench score is claimed; one successful proxy does not validate a universal feature meaning |
+| [Chanin, Are Sparse Autoencoder Benchmarks Reliable?, arXiv v1, May 2026](https://arxiv.org/abs/2605.18229v1) | Treat SAE metrics as measurements requiring reliability checks; retain negative outcomes and distinguish a random-direction control from a calibrated null distribution | This is a preprint reporting reliability limitations, not settled consensus. Its findings are not independently reproduced here |
+| [Chanin et al., A is for Absorption](https://arxiv.org/abs/2409.14507) | Keep every false positive/negative and re-encoded feature drift; removal of one decoder component is not treated as elimination of a concept | The custom example does not implement the paper's absorption benchmark or identify a complete concept circuit |
+| [Huang et al., RAVEL](https://arxiv.org/abs/2402.17700) | Measure declared target and preservation continuations separately during controlled interventions | Punctuation scores in the authored public example do not measure RAVEL attributes, sentiment ability, or MDAS performance |
+| [TransformerLens 2.16.1 distribution](https://pypi.org/project/transformer-lens/2.16.1/), [processing documentation](https://transformerlensorg.github.io/TransformerLens/content/compatibility_mode.html) | Execute the actual legacy reference, clone converter views before processing, compare explicit raw/centered coordinates, match BOS/token IDs and measure full log probabilities | Numerical output agreement cannot identify omitted external SAE training preprocessing. Newer APIs and other model families are outside this pinned contract |
+
+Implementation contracts and actual studies are linked in [replication](replication.md), [semantic hypotheses](semantic-validation.md), and [framework alignment](framework-alignment.md). Public input/source hashes and frozen settings accompany the results. A numerical gate that misses its fixed tolerance remains failed. A neutral accuracy result remains neutral. Repeated implementation checks on the same inputs are not counted as new independent scientific samples.
 
 ## Additional v0.3 review — 2026-12-08
 

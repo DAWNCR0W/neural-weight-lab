@@ -6,14 +6,31 @@ runner has unwound all intervention contexts. No thread is killed mid-kernel.
 from __future__ import annotations
 
 import copy
+import json
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from collections import deque
 from datetime import datetime, timezone
 
 
 class JobCancelled(Exception):
-    """Internal cooperative cancellation, never an incomplete experiment."""
+    """Cooperative cancellation after intervention contexts have unwound."""
+
+
+def partial_evidence(exc):
+    """Retain bounded incomplete replication evidence without calling it success."""
+    value = getattr(exc, "partial_result", None)
+    if (not isinstance(value, dict) or value.get("schema") != "nwl-replication-report-v1"
+            or value.get("status") not in {"failed", "cancelled"}
+            or "aggregate" not in value or value["aggregate"] is not None):
+        return None
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        if len(encoded.encode("utf-8")) > 8 * 1024 * 1024:
+            return None
+        return json.loads(encoded)
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        return None
 
 
 def _now():
@@ -25,10 +42,13 @@ class ResearchJobs:
         self.capacity = capacity
         self.retained = retained
         self._lock = threading.RLock()
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="nwl-research")
+        self._condition = threading.Condition(self._lock)
+        self._pending = deque()
         self._jobs = {}
         self._events = {}
         self._closed = False
+        self._worker = threading.Thread(target=self._work, name="nwl-research", daemon=True)
+        self._worker.start()
 
     @property
     def busy(self):
@@ -54,19 +74,32 @@ class ResearchJobs:
                 "result": None, "error": None,
             }
             self._events[identifier] = threading.Event()
-            self._executor.submit(self._run, identifier, runner)
+            self._pending.append((identifier, runner))
+            self._condition.notify()
             return copy.deepcopy(self._jobs[identifier])
 
+    def _work(self):
+        while True:
+            with self._condition:
+                self._condition.wait_for(lambda: self._pending or self._closed)
+                if not self._pending:
+                    return
+                identifier, runner = self._pending.popleft()
+            self._run(identifier, runner)
+
     def _run(self, identifier, runner):
-        event = self._events[identifier]
+        with self._lock:
+            # A cancelled queued job may already have been evicted by retention.
+            job = self._jobs.get(identifier)
+            if job is None or job["status"] != "queued":
+                return
+            event = self._events[identifier]
+            job.update(status="running", started_at=_now())
 
         def check_cancel():
             if event.is_set():
                 raise JobCancelled("Research job cancelled; temporary interventions were restored.")
 
-        with self._lock:
-            job = self._jobs[identifier]
-            job.update(status="running", started_at=_now())
         try:
             check_cancel()
             # The runner commits its complete evidence before returning. A late
@@ -74,10 +107,14 @@ class ResearchJobs:
             result = runner(check_cancel)
         except JobCancelled as exc:
             with self._lock:
-                job.update(status="cancelled", error=str(exc), finished_at=_now())
+                partial = partial_evidence(exc)
+                job.update(status="cancelled", result=partial if partial and partial["status"] == "cancelled" else None,
+                           error=str(exc), finished_at=_now())
         except Exception as exc:
             with self._lock:
-                job.update(status="failed", error=f"{type(exc).__name__}: {exc}", finished_at=_now())
+                partial = partial_evidence(exc)
+                job.update(status="failed", result=partial if partial and partial["status"] == "failed" else None,
+                           error=f"{type(exc).__name__}: {exc}", finished_at=_now())
         else:
             with self._lock:
                 job.update(status="succeeded", result=result, finished_at=_now())
@@ -98,8 +135,15 @@ class ResearchJobs:
             if identifier not in self._jobs:
                 raise FileNotFoundError("Research job not found.")
             if self._jobs[identifier]["status"] in {"queued", "running"}:
-                self._jobs[identifier]["cancel_requested"] = True
+                job = self._jobs[identifier]
+                job["cancel_requested"] = True
                 self._events[identifier].set()
+                if job["status"] == "queued":
+                    job.update(status="cancelled", finished_at=_now(),
+                               error="Research job cancelled before it started.")
+                    # Physically remove the closure: cancelled submissions must
+                    # not accumulate in an unbounded executor queue.
+                    self._pending = deque(item for item in self._pending if item[0] != identifier)
             return self.get(identifier)
 
     def close(self):
@@ -109,4 +153,9 @@ class ResearchJobs:
                 if job["status"] in {"queued", "running"}:
                     job["cancel_requested"] = True
                     self._events[identifier].set()
-        self._executor.shutdown(wait=True)
+                    if job["status"] == "queued":
+                        job.update(status="cancelled", finished_at=_now(),
+                                   error="Research job cancelled before it started.")
+            self._pending.clear()
+            self._condition.notify_all()
+        self._worker.join()

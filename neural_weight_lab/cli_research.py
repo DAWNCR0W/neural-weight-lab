@@ -1,4 +1,4 @@
-"""File-based v0.3 protocols; downloads are an explicit, separate preparation step."""
+"""File-based research protocols; downloads are an explicit preparation step."""
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +9,8 @@ from pathlib import Path
 
 from . import __version__
 
-COMMANDS = {"validate-choices", "evaluate-choices", "prepare-arc", "validate-campaign", "campaign", "import-sae"}
+COMMANDS = {"validate-choices", "evaluate-choices", "prepare-arc", "validate-campaign", "campaign", "import-sae",
+            "validate-replication", "replicate", "validate-semantics", "verify-framework"}
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
 
@@ -41,6 +42,30 @@ def add_research_commands(commands):
     campaign.add_argument("--plan", type=Path, required=True)
     campaign.add_argument("--patch", type=Path)
     campaign.add_argument("--output", type=Path)
+    validate_replication = commands.add_parser("validate-replication", help="Validate all fixed replication cells and their common holdout")
+    validate_replication.add_argument("plan", type=Path)
+    replicate = commands.add_parser("replicate", help="Measure every frozen campaign cell from one current baseline")
+    replicate.add_argument("--model", type=Path, required=True)
+    replicate.add_argument("--plan", type=Path, required=True)
+    replicate.add_argument("--patch", type=Path)
+    replicate.add_argument("--output", type=Path)
+    semantics = commands.add_parser("validate-semantics", help="Test a fixed SAE feature hypothesis on discovery and held-out examples")
+    semantics.add_argument("--model", type=Path, required=True)
+    semantics.add_argument("--sae", type=Path, required=True)
+    semantics.add_argument("--examples", type=Path, required=True)
+    semantics.add_argument("--feature-index", type=int, required=True)
+    semantics.add_argument("--hypothesis", required=True)
+    semantics.add_argument("--threshold", type=float)
+    semantics.add_argument("--injection", type=float)
+    semantics.add_argument("--max-delta-l2", type=float, default=4.0)
+    semantics.add_argument("--permutation-samples", type=int, default=1000)
+    semantics.add_argument("--seed", type=int, default=1729)
+    semantics.add_argument("--output", type=Path)
+    alignment = commands.add_parser("verify-framework", help="Compare bounded local GPT-2 execution with pinned TransformerLens; explicit BOS")
+    alignment.add_argument("--model", type=Path, required=True)
+    alignment.add_argument("--examples", type=Path, required=True)
+    alignment.add_argument("--profiles", choices=["raw", "legacy_centered"], nargs="+", default=["raw", "legacy_centered"])
+    alignment.add_argument("--output", type=Path)
     sae = commands.add_parser("import-sae", help="Convert an explicitly supported local SAELens ReLU artifact")
     sae.add_argument("--model", type=Path, required=True)
     sae.add_argument("--source", type=Path, required=True)
@@ -124,6 +149,11 @@ def run_research_command(args, parser):
             result = validate_campaign(_text(args.plan))
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return True
+        if args.command == "validate-replication":
+            from .replication import validate_replication
+            result = validate_replication(_text(args.plan))
+            print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
+            return True
         if args.command == "prepare-arc":
             from .benchmarks import import_arc_rows
             output = _new_output(args.output, "datasets")
@@ -136,7 +166,9 @@ def run_research_command(args, parser):
             return True
         from .runtime import ResearchRuntime
         from .tensors import TensorWorkspace
-        output = _new_output(args.output, "campaigns" if args.command == "campaign" else "evaluations")
+        directory = {"campaign": "campaigns", "replicate": "replications",
+                     "validate-semantics": "semantic-hypotheses", "verify-framework": "framework-alignment"}.get(args.command, "evaluations")
+        output = _new_output(args.output, directory)
         # Validate input files before loading the model or creating an SAE artifact.
         if args.command == "evaluate-choices":
             from .multiple_choice import validate_multiple_choice
@@ -144,6 +176,18 @@ def run_research_command(args, parser):
         elif args.command == "campaign":
             from .campaigns import validate_campaign
             plan = validate_campaign(_text(args.plan))
+        elif args.command == "replicate":
+            from .replication import validate_replication
+            plan = validate_replication(_text(args.plan))
+        elif args.command == "validate-semantics":
+            from .evaluation import _loads
+            from .semantic_validation import validate_semantic_inputs
+            semantic_request = validate_semantic_inputs(_loads(_text(args.examples)), args.feature_index,
+                args.hypothesis, args.threshold, args.injection, args.max_delta_l2, args.permutation_samples, args.seed)
+        elif args.command == "verify-framework":
+            from .evaluation import _loads
+            from .framework_alignment import _validate_request
+            alignment_examples, alignment_profiles = _validate_request(_loads(_text(args.examples)), args.profiles, True)
         with TensorWorkspace(args.model) as workspace:
             if getattr(args, "patch", None):
                 from .evaluation import _loads
@@ -156,6 +200,30 @@ def run_research_command(args, parser):
             elif args.command == "campaign":
                 from .campaigns import run_campaign
                 result = run_campaign(runtime, plan)
+            elif args.command == "replicate":
+                from .jobs import partial_evidence
+                from .replication import ReplicationCancelled, ReplicationError, run_replication
+                try:
+                    result = run_replication(runtime, plan)
+                except (ReplicationError, ReplicationCancelled) as exc:
+                    partial = partial_evidence(exc)
+                    if partial is None:
+                        raise
+                    partial["app_version"] = __version__
+                    try:
+                        _write_json(output, partial)
+                    except Exception as write_error:
+                        parser.exit(status=1, message=json.dumps({"status": "failed", "aggregate": None,
+                            "report_status": "unconfirmed", "report_path": str(output.absolute()),
+                            "error": str(exc), "report_error": str(write_error), "partial_result": partial},
+                            ensure_ascii=False, allow_nan=False, indent=2) + "\n")
+                    parser.exit(status=1, message=f"{exc}\nIncomplete evidence saved to {output.resolve()}; no aggregate was produced.\n")
+            elif args.command == "validate-semantics":
+                from .semantic_validation import validate_semantic_hypothesis
+                result = validate_semantic_hypothesis(runtime, args.sae, **semantic_request)
+            elif args.command == "verify-framework":
+                from .framework_alignment import verify_framework_alignment
+                result = verify_framework_alignment(runtime, alignment_examples, profiles=alignment_profiles)
             else:
                 from .sae_adapters import import_saelens
                 result = import_saelens(runtime, args.source, args.destination, args.module, args.source_url,
@@ -165,6 +233,11 @@ def run_research_command(args, parser):
                 result.update(app_version=__version__, weight_patch=workspace.patch())
                 _write_json(output, result)
             except Exception as exc:
+                if args.command in {"replicate", "validate-semantics", "verify-framework"}:
+                    outcome = {**result, "app_version": __version__, "report_status": "unconfirmed",
+                               "report_path": str(output.absolute()), "report_error": f"{type(exc).__name__}: {exc}",
+                               "report_warning": "Measurement completed. Report publication could not be confirmed; preserve this returned evidence. Repeating the measurement does not create fresh held-out data."}
+                    parser.exit(status=1, message=json.dumps(outcome, ensure_ascii=False, allow_nan=False, indent=2) + "\n")
                 if args.command != "import-sae":
                     raise
                 # import_saelens has already atomically published this artifact.

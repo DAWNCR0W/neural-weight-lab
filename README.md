@@ -4,9 +4,23 @@
 
 SafeTensors editing, actual performance comparisons, activation patching, sparse autoencoders (SAEs), constrained edit proposals, and experiment records are connected in one interface. The application consists of a Python server and a static web UI, with no separate frontend build or cloud account required.
 
-> **Scope of v0.3.0**: A research workbench connecting weight editing, public-data evaluation, measurement of cumulative-edit interference, and explicit external SAE conversion. It does not decode the meaning of every weight or guarantee preservation of other abilities across all inputs. Analysis values shown in the interface come from actual computations; the application does not invent unverified semantic labels or performance improvements.
+> **Scope of v0.4.0**: A research workbench connecting weight editing, measured performance, frozen replication studies, controlled SAE hypotheses, and independent framework comparisons. It does not decode the meaning of every weight or guarantee preservation of other abilities across all inputs. Measurements retain neutral and negative outcomes, incomplete studies, counterexamples, and explicit assumptions.
 
-## New research workflows in v0.3
+## New research workflows in v0.4
+
+| Research question | Working functionality | Interpretation scope |
+|---|---|---|
+| Does an editing result recur across predefined conditions? | Up to 12 fixed campaign cells, one initial-current baseline, all proposals frozen before common holdout scoring, equal-weight aggregation and paired question bootstrap | Fixed seeds/tensors share evaluation questions. Rejected cells remain; failed/cancelled studies have no aggregate. No best-cell selection or population-of-models claim |
+| Does a proposed feature meaning survive separate examples and interventions? | Discovery-only calibration, held-out confusion/counterexamples, residual-preserving removal/addition, exact sham, norm-matched random controls, target and preservation scores | The label remains an unverified hypothesis. External SAE training overlap is unknown; classification and continuation effects are separate |
+| Does an external hook behave like its stated reference? | Actual pinned TransformerLens execution beside HF GPT-2; exact BOS/token IDs, raw/centered coordinates, full log probabilities, no-op and fixed intervention checks | Finite CPU float32 comparisons under fixed tolerances. Output agreement does not identify an external SAE's training coordinates |
+
+All three workflows are available in **Research protocols**, the HTTP job API, and the CLI. Failed or cancelled replication jobs retain bounded partial evidence in the job and attempt to persist it in the experiment journal. Queued cancellations release queue capacity immediately; active interventions unwind cooperatively.
+
+[Replication](docs/replication.md) · [Semantic hypotheses](docs/semantic-validation.md) · [Framework alignment](docs/framework-alignment.md) · [v0.4 validation](docs/validation-v0.4.md) · [Release notes](docs/releases/v0.4.0.md)
+
+The actual pretrained-model studies are documented separately: [six-cell SmolLM2/ARC replication](docs/replication-reference-validation.md), [GPT-2/SAE semantic hypothesis](docs/semantic-reference-validation.md), and [independent HF/TransformerLens comparison](docs/framework-alignment-reference-validation.md). These use frozen settings and pinned inputs. Their results do not establish general intelligence improvement, complete semantic decoding, or formal SAEBench performance.
+
+## Public evaluation and cumulative editing foundation
 
 | Research question | New functionality | Interpretation scope |
 |---|---|---|
@@ -16,7 +30,7 @@ SafeTensors editing, actual performance comparisons, activation patching, sparse
 
 The ARC importer records the official revision and selection seed. It distinguishes scientifically different choices such as `Rr`/`rr` and `mW`/`MW`, and rejects candidates with identical actual token sequences. Ordinary application commands do not automatically download models or benchmarks.
 
-[Multiple-choice evaluation and ARC import](docs/multiple-choice.md) · [Cumulative editing](docs/campaigns.md) · [External SAEs](docs/sae-adapters.md) · [v0.3 validation](docs/validation-v0.3.md) · [Release notes](docs/releases/v0.3.0.md)
+[Multiple-choice evaluation and ARC import](docs/multiple-choice.md) · [Cumulative editing](docs/campaigns.md) · [External SAEs](docs/sae-adapters.md) · [Historical v0.3 validation](docs/validation-v0.3.md)
 
 Reproduction scripts verify SHA-256 hashes of pinned public files and accompany actual measurement records. The [ARC subset and SmolLM2 editing campaign](docs/arc-reference-validation.md) and [GPT-2 with a public SAE](docs/external-sae-reference-validation.md) document successes, rejections, side effects, and scope. These are not full official ARC scores or formal SAEBench results.
 
@@ -156,6 +170,26 @@ These examples check format and functionality. `campaign` is a **proposal-genera
 
 To convert an already downloaded official ARC Parquet file, use `nwl prepare-arc /path/to/test-00000-of-00001.parquet --config ARC-Easy --source-split test --limit 64 --seed 1729 --output arc64.json`. Parquet requires `pyarrow`. For external SAEs, use the UI's **External SAE** screen or `nwl import-sae --help`. Source paths imported through the application must be inside the configured models directory.
 
+### Replicate fixed conditions and test a semantic hypothesis
+
+```bash
+nwl validate-replication examples/replication-demo.json
+nwl replicate --model models/tiny-demo --plan examples/replication-demo.json --output replication-report.json
+nwl validate-semantics --model models/tiny-demo --sae .nwl/sae/ARTIFACT_ID --examples examples/semantic-validation-demo.json --feature-index 0 --hypothesis "A declared greeting hypothesis" --max-delta-l2 64 --output semantic-report.json
+```
+
+Train or import the SAE first, then substitute its actual directory. The semantic demo's norm bound is an explicit scale-dependent example, not a guarantee of harmlessness. The library default is 4; the supplied small trained SAE requires a larger declared bound. A changed model revision requires a matching artifact. These commands do not overwrite outputs or apply an automatically chosen winning cell.
+
+Independent framework comparison has a separate optional environment because its historical reference needs pinned NumPy/SciPy/PyArrow compatibility. Use Python 3.12 and install CPU PyTorch before the extra:
+
+```bash
+python -m pip install "torch>=2.6,<3" --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -e ".[alignment]"
+NWL_MAX_RUNTIME_PARAMETERS=160000000 nwl verify-framework --model /path/to/local/gpt2 --examples /path/to/prompt-target-pairs.json --profiles raw legacy_centered --output alignment-report.json
+```
+
+The examples file is a JSON array of `{"prompt": "The sky is", "target": " blue"}` objects. BOS is explicitly enabled. Standard application commands do not download the reference model or SAE. See [framework alignment](docs/framework-alignment.md) for supported configurations, bounds and reproduction instructions. Installing the core or research extra alone does not install TransformerLens.
+
 ## Interpreting evaluation scores
 
 The original intervention workflows and editing objective use the **mean log probability of the tokens in the target string**. Values closer to 0 assign higher probability to that string. Multiple examples are aggregated by averaging their per-example means. The v0.2 separate evaluation also reports free-generation accuracy and F1 as distinct metrics.
@@ -172,7 +206,7 @@ See [analysis design](docs/architecture.md) for equations, measurement scope, an
 
 File browsing uses mmap and partial reads. Inference and backpropagation require loading the model into memory. **The reference runtime executes in float32 by default; if the checkpoint contains any F64 tensor, the entire model executes in float64.** F16/BF16 storage values are read as float32, while edit and intervention values are rounded to the original file dtype. Numerical results are therefore not guaranteed to match a conventional F16/BF16 inference engine exactly. Memory use depends on model size, compute dtype, and context length, whether or not a GPU is available.
 
-| Item | v0.3 default |
+| Item | Current default |
 |---|---:|
 | Stored elements in the execution checkpoint, including buffers | 100,000,000 |
 | Gradient analysis of a selected tensor | 4,194,304 elements |
@@ -190,6 +224,9 @@ File browsing uses mmap and partial reads. Inference and backpropagation require
 | External SAE conversion | At most 65,536 features, 32,000,000 encoder coordinates, and a 256 MiB file |
 | Multiple-choice candidates | 2–8 per question; 2 MiB dataset |
 | Cumulative editing plan | At most 8 steps, 16,384 total requested coordinates, and a 256 KiB plan |
+| Replication study | At most 12 cells, 32,768 requested coordinates, 2 MiB plan, 8 MiB report, and 64 MiB selected-tensor/gradient snapshots |
+| Semantic hypothesis | 8–64 balanced discovery/holdout examples; library norm bound 4 by default, UI demo bound 64; explicit controls and actual norms |
+| Framework alignment | CPU F32 GPT-2, at most 160M executable parameters, 1–8 examples, 64 tokens each and 256 in total; requires a sufficient generic runtime cap |
 | Research queue / retained job states | At most 8 active jobs including the running job / the latest 64 jobs |
 
 The execution model limit is configurable through `NWL_MAX_RUNTIME_PARAMETERS`. Raising it does not automatically increase other tensor or sequence limits. Undo storage counts each recorded change even when the same cell is edited repeatedly. On reaching the history limit, export a new checkpoint and reopen it to continue. GPU performance has not been measured in this repository.
@@ -228,7 +265,7 @@ Setting `NWL_MEMORY_BUDGET_MB` enables preflight checks against planned allocati
 - Checkpoints can only be exported to a different path; existing destinations are never overwritten.
 - Directory exports also copy supported config/tokenizer files. Exporting a single `.safetensors` file saves weights only; sharded checkpoints must be exported as directories.
 - Generated working model/experiment files and credentials are not included in Git. Documentation contains reproducible synthetic examples and validation results for selected public models.
-- Research job states exist only for the server session. Successful experiment records, patches, and SAE artifacts persist on disk. Cancellation completes after the current operation finishes and temporary interventions have been restored.
+- Research job states exist only for the server session. Successful records, patches, and SAE artifacts persist on disk; failed/cancelled replication reports are also journaled when persistence succeeds. A journal failure leaves that partial evidence in the current job with an explicit unconfirmed status. Cancellation completes after temporary interventions have been restored.
 
 ## Development and verification
 
@@ -243,7 +280,7 @@ Tests use real SafeTensors files, the offline demo, and locally generated GPT-2 
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [v0.3 validation record](docs/validation-v0.3.md) for current test results and unverified environments. The [v0.2 record](docs/validation.md) and [separate UI integration instructions](tests/ui/README.md) are also available.
+See the [v0.4 validation record](docs/validation-v0.4.md) for current checks and unverified environments. Historical [v0.3](docs/validation-v0.3.md), [v0.2](docs/validation.md), and [UI integration instructions](tests/ui/README.md) remain available. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
 
 ## Operational boundaries
 
@@ -258,7 +295,10 @@ The default server command binds only to `127.0.0.1`. User accounts, remote auth
 | `neural_weight_lab/evaluation.py`, `lm_eval_adapter.py` | Splits, metrics, source comparisons, and harness integration |
 | `neural_weight_lab/multiple_choice.py`, `benchmarks.py` | Conditional candidate evaluation and pinned ARC conversion |
 | `neural_weight_lab/campaigns.py` | Frozen sequential editing, preservation, retention matrices, and final audits |
+| `neural_weight_lab/replication.py` | Fixed-cell study execution, shared-question aggregation and incomplete evidence |
 | `neural_weight_lab/interpretability.py` | Patching, contrastive profiles, and SAEs |
+| `neural_weight_lab/semantic_validation.py` | Frozen feature hypotheses, held-out detection and controlled interventions |
+| `neural_weight_lab/framework_alignment.py` | Independent pinned TransformerLens comparison with local HF GPT-2 |
 | `neural_weight_lab/sae_adapters.py`, `cli_research.py` | Explicit external SAE conversion and file-based research commands |
 | `neural_weight_lab/certificates.py` | Exact rational bounds for fixed affine circuits |
 | `neural_weight_lab/jobs.py`, `research_api.py` | Cancellable sequential jobs and validated research APIs |

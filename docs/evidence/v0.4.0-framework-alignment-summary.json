@@ -1,0 +1,1471 @@
+{
+  "schema": "nwl-framework-alignment-reference-v1",
+  "frozen_at_utc": "2026-12-08T04:46:53.028110+00:00",
+  "inference_started_at_utc": "2026-12-08T04:46:53.028987+00:00",
+  "prespecification": {
+    "written_before_inference": true,
+    "protocol_sha256": "92c59feb84bf05b385f3bacf324dcbb5b1e995e9e4ff9941656447a489b12568",
+    "protocol_file_sha256": "b6656f27d8340b4aab118259274f66f02e5a8f99a454765f30a947dd3d8fc22a",
+    "protocol": {
+      "schema": "nwl-framework-alignment-reference-protocol-v1",
+      "purpose": "Finite-input independent execution and coordinate-map measurement; not an ability benchmark",
+      "examples": [
+        {
+          "prompt": "The ceramic cup was placed beside the",
+          "target": " plate."
+        },
+        {
+          "prompt": "A small rover stopped when its battery became",
+          "target": " empty."
+        },
+        {
+          "prompt": "The librarian sorted the returned books by",
+          "target": " title."
+        },
+        {
+          "prompt": "After the rain, the narrow path was covered in",
+          "target": " mud."
+        }
+      ],
+      "example_provenance": "Four authored v0.3 engineering fixtures reused without outcome-based selection",
+      "external_training_overlap": null,
+      "source_files": {
+        "gpt2": {
+          "model.safetensors": {
+            "bytes": 548105171,
+            "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+          },
+          "config.json": {
+            "bytes": 665,
+            "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+          },
+          "generation_config.json": {
+            "bytes": 124,
+            "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+          },
+          "tokenizer.json": {
+            "bytes": 1355256,
+            "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+          },
+          "tokenizer_config.json": {
+            "bytes": 26,
+            "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+          },
+          "vocab.json": {
+            "bytes": 1042301,
+            "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+          },
+          "merges.txt": {
+            "bytes": 456318,
+            "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+          }
+        },
+        "external-sae": {
+          "cfg.json": {
+            "bytes": 520,
+            "sha256": "da2bd812bc9d9b5aeed5a2f13027b1aa3a012d411e98c6540abbdde8d6057a3a"
+          },
+          "sae_weights.safetensors": {
+            "bytes": 151096640,
+            "sha256": "0f59f9b8baa40b8ae042b731f801b41115e3aea38bb12d9ec304fd323e32c0a5"
+          }
+        }
+      },
+      "implementation_files_sha256": {
+        "neural_weight_lab/framework_alignment.py": "2c8acac4486506db7f2a93747c4e7b2232b9c057a001cce8b72e4ba912914670",
+        "neural_weight_lab/interpretability.py": "0db12ef21d55b1fdf1bb8fa893eb7a9d5196e3431245dccd439d840845eb9c29",
+        "neural_weight_lab/runtime.py": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
+        "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+        "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+        "scripts/validate_framework_alignment_reference.py": "848fa537c83dc1b9e46b3972bef04d831a3653d1bcd0889cd529951bb031d34c"
+      },
+      "reference_wheel_sha256": "fd59ab8c08d864d93a48f4e40ad20f437fc903e037e320cfd28c8d3f7a1817ce",
+      "profiles": {
+        "raw": {
+          "fold_ln": false,
+          "center_writing_weights": false,
+          "center_unembed": false,
+          "fold_value_biases": false,
+          "refactor_factored_attn_matrices": false
+        },
+        "legacy_centered": {
+          "fold_ln": true,
+          "center_writing_weights": true,
+          "center_unembed": true,
+          "fold_value_biases": true,
+          "refactor_factored_attn_matrices": false
+        }
+      },
+      "prepend_bos": true,
+      "token_identity": "Exact independently produced prompt and target IDs, with separate encoding and no truncation",
+      "activation_comparison": "All input positions: raw HF x versus raw TL; x - mean(x) versus centered TL",
+      "output_comparison": "All vocabulary log probabilities at every input position, and mean target-token log probability",
+      "tolerances": {
+        "activation_max_absolute": 1e-05,
+        "log_probability_max_absolute": 0.0002,
+        "target_score_absolute": 0.0002,
+        "noop_max_absolute": 0.0
+      },
+      "intervention": {
+        "kind": "add",
+        "coordinate": 0,
+        "delta": 0.01,
+        "position": "last_prompt_token"
+      },
+      "intervention_coordinate_map": "Raw delta=0.01*e_0; centered delta=delta-mean(delta)",
+      "noop": "Identity-clone hooks must preserve raw logits exactly within each framework",
+      "bounds": {
+        "max_examples": 8,
+        "max_tokens_per_example": 64,
+        "max_total_tokens": 256,
+        "max_parameters": 160000000,
+        "device": "cpu",
+        "dtype": "float32"
+      },
+      "sae_probe": {
+        "formula": "features=relu((x-b_dec)@W_enc+b_enc); reconstruction=features@W_dec+b_dec",
+        "scope": "All input positions in both explicit coordinate spaces; numerical observations without a fitted pass threshold",
+        "comparison": "HF mapped activations versus actual TL activations, and raw versus centered inputs to identical SAE weights",
+        "framework_saelens_executed": false,
+        "training_space_verified": false
+      },
+      "failure_policy": "Keep failed reports; never change fixtures or tolerances based on observed outcomes",
+      "repetition": {
+        "reason": "implementation preservation/metadata fix; pre-forward logit cap 4194304",
+        "independent_samples_added": 0,
+        "report_sha256": "5dbe5815c186d6db3afddbed3f5704c0323c4448e6b5998634fe1d98433eb223"
+      }
+    }
+  },
+  "model": {
+    "repository": "openai-community/gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "declared_license": "MIT"
+  },
+  "sae": {
+    "repository": "chanind/sae-lens-upload-demo",
+    "revision": "6544cd0850f3da0c0e57a746b815fec922acebe2",
+    "subdirectory": "blocks.0.hook_resid_pre",
+    "original_weights_repository": "jbloom/GPT2-Small-SAEs-Reformatted",
+    "original_weights_revision": "57d08a4fd333fbf18caf3fbea63ceeb88e2f50d9",
+    "original_weights_declared_license": "MIT",
+    "modern_config_license": "undocumented; no blanket MIT assertion",
+    "external_training_overlap": null
+  },
+  "reference_wheel": {
+    "filename": "transformer_lens-2.16.1-py3-none-any.whl",
+    "bytes": 192023,
+    "sha256": "fd59ab8c08d864d93a48f4e40ad20f437fc903e037e320cfd28c8d3f7a1817ce",
+    "installed_python_files_verified": 72,
+    "source_files_sha256": {
+      "ActivationCache.py": "8235c10f6b22730430f4169e3197179d46d1c987ae5460269e80da39030b5223",
+      "BertNextSentencePrediction.py": "70b8a42fdd0dd156ef261eac8601e2205a7947cfca005858a9e9951ce03dd8cf",
+      "FactoredMatrix.py": "44e08ed7c05b24024fa43ebeffd22c67a2c8e45ea030275b89a5c3afa7aef649",
+      "HookedEncoder.py": "31f2d234439be1aee07f5ba02e18f21045775079d50578fdc539bca839589743",
+      "HookedEncoderDecoder.py": "3381de0d83f7295316af59a12fc4c59848b5369e4b9f9140d43c954630091fe4",
+      "HookedTransformer.py": "6a65c2fbcd932f029256543c0bf6ec15e796d81de8b39f21053a1a318316217a",
+      "HookedTransformerConfig.py": "b9c267330c14a188e44b84012168fdfbad19620ed316a3ac6cf5336ea8bbf7c4",
+      "SVDInterpreter.py": "91466918cfb5c9b78e610b7202617330e9e8acc82a7c8bc815808d2e45a24b34",
+      "__init__.py": "4c0a467a8bc7a624c55168e8cec1e39b8cb56eb896d4874cd144bd3860e7008d",
+      "components/__init__.py": "54e3057bd14c1775bb06f549e70c7a0b6a5f6d8a51c5e310610182e2f069d7e4",
+      "components/abstract_attention.py": "bf1b19158bd718be6ac54c21eb60345b129bc05ac4478501bd2b06bd0c1e2501",
+      "components/attention.py": "17370720120d6de915da236459de60184d054ea58d21f36861e9eb2b40966af4",
+      "components/bert_block.py": "ec70475bed2f03a646f096abca681934818a7773ccf4f7e82fce17bf0b39869c",
+      "components/bert_embed.py": "5548b035957d1c2fdf814362a9612e7c5233283ae5bc392331c5c99125076b4b",
+      "components/bert_mlm_head.py": "da775964c8f9d0cea6d154c42d3b9bc30055070d8e1fe4c1e768ee5a1ec523fa",
+      "components/bert_nsp_head.py": "24a94ea9eeeb27a0505991cc8f21adf21377cf27fcb3a5013bbc83c3bee166b0",
+      "components/bert_pooler.py": "6fa02b4fbb200931d97abf84b3d87aa5332c7525c2c22bdc000dc0c29f0bb50a",
+      "components/embed.py": "da6e6edf8794b84dec14d4fd40e8fba6fc4e25c87c3871c53dee423cdc2dffb2",
+      "components/grouped_query_attention.py": "f0d7d8148ea3880818a5d668088733fd41b8c75a3556004e72f3266f7c08e89b",
+      "components/layer_norm.py": "c924592f208813fda36dab396beed78b58eae51561210179301a771587af321c",
+      "components/layer_norm_pre.py": "01dce715c67e34359b4212a699112599b28791fd4463826c70dc2f462cb92a5b",
+      "components/mlps/can_be_used_as_mlp.py": "1febc7f262ab10982b3ded571873f8aea20f53200ae96c479fae21593d79f077",
+      "components/mlps/gated_mlp.py": "62c6b0c656b9f50242cde5a47655e92ccad8c15dbc5a92bd1f3c03bae17cf881",
+      "components/mlps/gated_mlp_4bit.py": "e1a07258c8cd0e54d409400f4dcf6d15071ff23053733d86f88d2a24290361bc",
+      "components/mlps/mlp.py": "4fa7dc6c59fbf825f4b58599c0abdf2fe002196777ef66d623e740cdfc99556b",
+      "components/mlps/moe.py": "da710f9422a3c94695b36f9143ee321ef35e5d96ea6a52dad2d652d1d021c722",
+      "components/pos_embed.py": "d1fd5a5c9179e0e56bdf6812ffe1ede32d9283c617dede2e275b4c79688bc906",
+      "components/rms_norm.py": "f9d2963e5c4e6f10a25d0d54d76f2e18c73f575adbd2c5f9da9ae62d537f87ea",
+      "components/rms_norm_pre.py": "c98c467e5498d8f71f3262ac3f1d70519587a66a9dc149899a44373de4ec1eea",
+      "components/t5_attention.py": "1eccdbbe530967269a65657cc4a879d21671bbaa4b7d08558508ec9872645b25",
+      "components/t5_block.py": "90ef4ec0cb3babbac343ba57a273830aaf15cf333da1032f5fcb8adb0c976742",
+      "components/token_typed_embed.py": "8064f480f3acefb1c5b60fc27193c03e63f3f40f1885e72ba90ca56d8f601663",
+      "components/transformer_block.py": "9b1392c4a57a415736ba3bf873512a682fc8d9893a23cb84c2b0396c4e50ff72",
+      "components/unembed.py": "95162be762ffc43352142d3d7fb3587ea04bf12d5861983c1af465f2831ed231",
+      "evals.py": "f32cbb675a7eec34aaa1da7471f7e17ea00fcb60d09a6e615a132fc6fb558ccc",
+      "factories/activation_function_factory.py": "83ec453a80511ea5d6d7d71098590813874457b0a19faa783264fc545cfe8660",
+      "factories/mlp_factory.py": "e28be6d138566d0fdfda86c7ffdd3aae3ef0258d417ac6b67af24554ea04df08",
+      "head_detector.py": "dac62d5a44da5624f03e0bd7505ad833e187ec883337a2ae0a45368ade51a1c2",
+      "hook_points.py": "6eb3524b5ca1593aac6434744abf9724793822d2178d8e381a4dd3641f56a67c",
+      "loading_from_pretrained.py": "9d4e760572d0f68ae66ed9f87abbb3b11e140579d5d193a07964c3124ef04bef",
+      "past_key_value_caching.py": "1a994d26ac8a9acbc9da89c89659be5382c482e403732a933e5dc78045052642",
+      "patching.py": "caecded302467fd1c845db0dd141d9890d6279b9cebc945ec2fd9aba2754c6a1",
+      "pretrained/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "pretrained/weight_conversions/__init__.py": "6929d9e4d95aed9d75c8b057baa40fca19d5d32255ae4c828100181f9d48420b",
+      "pretrained/weight_conversions/bert.py": "a9563f4fa5177ad89a6b994ae111e6d0df5c36527d96bc926e6babc92d362efd",
+      "pretrained/weight_conversions/bloom.py": "8da8164e82a39c3a751cbac548b8447dcfaa1d6781bae06136a84e6387fa16f3",
+      "pretrained/weight_conversions/coder.py": "5c3de43e9ace2d914b99784836b703cd1d9e506886ff6378191537b5042ebdd1",
+      "pretrained/weight_conversions/gemma.py": "6fe143678764e8a79f5c45c0e7711df447d6a0bf9adfc1beb6f534f6e10206d1",
+      "pretrained/weight_conversions/gpt2.py": "5b826d9d407514f3afa9e645df2f148b339cba333997de3161a5c05d5e078366",
+      "pretrained/weight_conversions/gptj.py": "2cefa974386f4c787b7b66f4d32077960d4e2adf33dd04525dc9b3994da5a9b7",
+      "pretrained/weight_conversions/llama.py": "77457c568e68936fd9dfa2ab775ca9a788a31f92f4d5d3553b86cb034036a697",
+      "pretrained/weight_conversions/mingpt.py": "d97fda30ac0aea05ce59cfe9e34ddef480fee8a9cde555de04bda61266a4ba1b",
+      "pretrained/weight_conversions/mistral.py": "881a88a5ed453386e35ddeb413e8418f8855937d7173f6f6a8cd2a3ed19174c1",
+      "pretrained/weight_conversions/mixtral.py": "3a76cc8d34d075a24f3cfcadff421f8c9b44b90ffaf4234ba39294123e0d7976",
+      "pretrained/weight_conversions/nanogpt.py": "a7b49106087aa064282190fb32bb98d3947c7fd28b9d6caa3ae38c2f32a00eeb",
+      "pretrained/weight_conversions/neel_solu_old.py": "6852b570800d70d24fc7545d3552b63e4156c7d4c87eec6f40b28e1c18534779",
+      "pretrained/weight_conversions/neo.py": "a6f6358f47b590ff54615d086cc217155ba71eb7eef0d1cbb76eced47c74c232",
+      "pretrained/weight_conversions/neox.py": "f47e33b90f9c5a0f1f76c3dd4484866a91b4cd51a7f758503d18bf56072d8c5d",
+      "pretrained/weight_conversions/opt.py": "1731fb14b07a9119f79cc4b22b9c7b0ea2967d98c7442337bb3843fe146c51b5",
+      "pretrained/weight_conversions/phi.py": "9e5edc732767aecd707b67474c7668dbcb31c47508eed547e9a7421b138903ae",
+      "pretrained/weight_conversions/phi3.py": "790a4f3fc5e645826673ed4fb79702b0b7de45cfb5032691726ecaf1b7a9755c",
+      "pretrained/weight_conversions/qwen.py": "1054c0c9183169064e5c5015621521de2b7b199aba3c26be1fef2558c2f88d3d",
+      "pretrained/weight_conversions/qwen2.py": "11e1cb70fd6574bcb72f81e953494558af320b2bc74857689dfcf6357add4301",
+      "pretrained/weight_conversions/qwen3.py": "842ba9c0f93e7cb2970b26562ac180bfc9f2ec638a275319235b801b53f01163",
+      "pretrained/weight_conversions/t5.py": "fc229f5e3d1afecb8605ed79916514120885061f6928f615d4e3a18b2f200a5c",
+      "train.py": "6609b9d99cb0abaa06aaab63abf49eb241516c4d15ff272c41dd2792c968f210",
+      "utilities/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "utilities/activation_functions.py": "5f58a119a26c578eae0eda9c4f878e6fbbbeae3b9d930342cd05063f795a2c37",
+      "utilities/addmm.py": "7d7595a0e8d5a5a3beb0a1312ce4e20d2af6e05a9f4be2d432b33a8cdbb0537d",
+      "utilities/attention.py": "a55a7a26f9f76da2b515f871dbf4dfd57933c5490fb093c5a86e1508e6cddc9f",
+      "utilities/devices.py": "c6c047f13b889c6b1f244b6dcb37cd5a1ae42d4518a6f92e803bb1106266d67c",
+      "utils.py": "8e533874c725ee25ce86ff69f7e75adebd8f138a0fe3e1c0e44b9152f829ad0e"
+    }
+  },
+  "previous_attempts": [
+    {
+      "reason": "implementation preservation/metadata fix; pre-forward logit cap 4194304",
+      "independent_samples_added": 0,
+      "report_sha256": "5dbe5815c186d6db3afddbed3f5704c0323c4448e6b5998634fe1d98433eb223",
+      "report": {
+        "schema": "nwl-framework-alignment-reference-v1",
+        "frozen_at_utc": "2026-12-08T04:32:23.884201+00:00",
+        "inference_started_at_utc": "2026-12-08T04:32:23.888131+00:00",
+        "prespecification": {
+          "written_before_inference": true,
+          "protocol_sha256": "5fd3d96f1466eeb71e69a8aff04b723571427397a5596610dec82fec88c81b57",
+          "protocol_file_sha256": "03894627c29492bee0702388a47c2699fe37faad7da2e8dbc5835365348315f0",
+          "protocol": {
+            "schema": "nwl-framework-alignment-reference-protocol-v1",
+            "purpose": "Finite-input independent execution and coordinate-map measurement; not an ability benchmark",
+            "examples": [
+              {
+                "prompt": "The ceramic cup was placed beside the",
+                "target": " plate."
+              },
+              {
+                "prompt": "A small rover stopped when its battery became",
+                "target": " empty."
+              },
+              {
+                "prompt": "The librarian sorted the returned books by",
+                "target": " title."
+              },
+              {
+                "prompt": "After the rain, the narrow path was covered in",
+                "target": " mud."
+              }
+            ],
+            "example_provenance": "Four authored v0.3 engineering fixtures reused without outcome-based selection",
+            "external_training_overlap": null,
+            "source_files": {
+              "gpt2": {
+                "model.safetensors": {
+                  "bytes": 548105171,
+                  "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+                },
+                "config.json": {
+                  "bytes": 665,
+                  "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+                },
+                "generation_config.json": {
+                  "bytes": 124,
+                  "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+                },
+                "tokenizer.json": {
+                  "bytes": 1355256,
+                  "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+                },
+                "tokenizer_config.json": {
+                  "bytes": 26,
+                  "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+                },
+                "vocab.json": {
+                  "bytes": 1042301,
+                  "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+                },
+                "merges.txt": {
+                  "bytes": 456318,
+                  "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+                }
+              },
+              "external-sae": {
+                "cfg.json": {
+                  "bytes": 520,
+                  "sha256": "da2bd812bc9d9b5aeed5a2f13027b1aa3a012d411e98c6540abbdde8d6057a3a"
+                },
+                "sae_weights.safetensors": {
+                  "bytes": 151096640,
+                  "sha256": "0f59f9b8baa40b8ae042b731f801b41115e3aea38bb12d9ec304fd323e32c0a5"
+                }
+              }
+            },
+            "implementation_files_sha256": {
+              "neural_weight_lab/framework_alignment.py": "204e8dfac9307dcaa848035e6e77ad43565439850d06633e6f16b1e3817aea3b",
+              "neural_weight_lab/interpretability.py": "0db12ef21d55b1fdf1bb8fa893eb7a9d5196e3431245dccd439d840845eb9c29",
+              "neural_weight_lab/runtime.py": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
+              "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+              "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+              "scripts/validate_framework_alignment_reference.py": "258b54c53eaf55b9514be456f8fd95dd6ad3b4c4905004e1540e63e5d148bd15"
+            },
+            "reference_wheel_sha256": "fd59ab8c08d864d93a48f4e40ad20f437fc903e037e320cfd28c8d3f7a1817ce",
+            "profiles": {
+              "raw": {
+                "fold_ln": false,
+                "center_writing_weights": false,
+                "center_unembed": false,
+                "fold_value_biases": false,
+                "refactor_factored_attn_matrices": false
+              },
+              "legacy_centered": {
+                "fold_ln": true,
+                "center_writing_weights": true,
+                "center_unembed": true,
+                "fold_value_biases": true,
+                "refactor_factored_attn_matrices": false
+              }
+            },
+            "prepend_bos": true,
+            "token_identity": "Exact independently produced prompt and target IDs, with separate encoding and no truncation",
+            "activation_comparison": "All input positions: raw HF x versus raw TL; x - mean(x) versus centered TL",
+            "output_comparison": "All vocabulary log probabilities at every input position, and mean target-token log probability",
+            "tolerances": {
+              "activation_max_absolute": 1e-05,
+              "log_probability_max_absolute": 0.0002,
+              "target_score_absolute": 0.0002,
+              "noop_max_absolute": 0.0
+            },
+            "intervention": {
+              "kind": "add",
+              "coordinate": 0,
+              "delta": 0.01,
+              "position": "last_prompt_token"
+            },
+            "intervention_coordinate_map": "Raw delta=0.01*e_0; centered delta=delta-mean(delta)",
+            "noop": "Identity-clone hooks must preserve raw logits exactly within each framework",
+            "bounds": {
+              "max_examples": 8,
+              "max_tokens_per_example": 64,
+              "max_total_tokens": 256,
+              "max_parameters": 160000000,
+              "device": "cpu",
+              "dtype": "float32"
+            },
+            "sae_probe": {
+              "formula": "features=relu((x-b_dec)@W_enc+b_enc); reconstruction=features@W_dec+b_dec",
+              "scope": "All input positions in both explicit coordinate spaces; numerical observations without a fitted pass threshold",
+              "comparison": "HF mapped activations versus actual TL activations, and raw versus centered inputs to identical SAE weights",
+              "framework_saelens_executed": false,
+              "training_space_verified": false
+            },
+            "failure_policy": "Keep failed reports; never change fixtures or tolerances based on observed outcomes"
+          }
+        },
+        "model": {
+          "repository": "openai-community/gpt2",
+          "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+          "declared_license": "MIT"
+        },
+        "sae": {
+          "repository": "chanind/sae-lens-upload-demo",
+          "revision": "6544cd0850f3da0c0e57a746b815fec922acebe2",
+          "subdirectory": "blocks.0.hook_resid_pre",
+          "original_weights_repository": "jbloom/GPT2-Small-SAEs-Reformatted",
+          "original_weights_revision": "57d08a4fd333fbf18caf3fbea63ceeb88e2f50d9",
+          "original_weights_declared_license": "MIT",
+          "modern_config_license": "undocumented; no blanket MIT assertion",
+          "external_training_overlap": null
+        },
+        "reference_wheel": {
+          "filename": "transformer_lens-2.16.1-py3-none-any.whl",
+          "bytes": 192023,
+          "sha256": "fd59ab8c08d864d93a48f4e40ad20f437fc903e037e320cfd28c8d3f7a1817ce",
+          "installed_python_files_verified": 72,
+          "source_files_sha256": {
+            "ActivationCache.py": "8235c10f6b22730430f4169e3197179d46d1c987ae5460269e80da39030b5223",
+            "BertNextSentencePrediction.py": "70b8a42fdd0dd156ef261eac8601e2205a7947cfca005858a9e9951ce03dd8cf",
+            "FactoredMatrix.py": "44e08ed7c05b24024fa43ebeffd22c67a2c8e45ea030275b89a5c3afa7aef649",
+            "HookedEncoder.py": "31f2d234439be1aee07f5ba02e18f21045775079d50578fdc539bca839589743",
+            "HookedEncoderDecoder.py": "3381de0d83f7295316af59a12fc4c59848b5369e4b9f9140d43c954630091fe4",
+            "HookedTransformer.py": "6a65c2fbcd932f029256543c0bf6ec15e796d81de8b39f21053a1a318316217a",
+            "HookedTransformerConfig.py": "b9c267330c14a188e44b84012168fdfbad19620ed316a3ac6cf5336ea8bbf7c4",
+            "SVDInterpreter.py": "91466918cfb5c9b78e610b7202617330e9e8acc82a7c8bc815808d2e45a24b34",
+            "__init__.py": "4c0a467a8bc7a624c55168e8cec1e39b8cb56eb896d4874cd144bd3860e7008d",
+            "components/__init__.py": "54e3057bd14c1775bb06f549e70c7a0b6a5f6d8a51c5e310610182e2f069d7e4",
+            "components/abstract_attention.py": "bf1b19158bd718be6ac54c21eb60345b129bc05ac4478501bd2b06bd0c1e2501",
+            "components/attention.py": "17370720120d6de915da236459de60184d054ea58d21f36861e9eb2b40966af4",
+            "components/bert_block.py": "ec70475bed2f03a646f096abca681934818a7773ccf4f7e82fce17bf0b39869c",
+            "components/bert_embed.py": "5548b035957d1c2fdf814362a9612e7c5233283ae5bc392331c5c99125076b4b",
+            "components/bert_mlm_head.py": "da775964c8f9d0cea6d154c42d3b9bc30055070d8e1fe4c1e768ee5a1ec523fa",
+            "components/bert_nsp_head.py": "24a94ea9eeeb27a0505991cc8f21adf21377cf27fcb3a5013bbc83c3bee166b0",
+            "components/bert_pooler.py": "6fa02b4fbb200931d97abf84b3d87aa5332c7525c2c22bdc000dc0c29f0bb50a",
+            "components/embed.py": "da6e6edf8794b84dec14d4fd40e8fba6fc4e25c87c3871c53dee423cdc2dffb2",
+            "components/grouped_query_attention.py": "f0d7d8148ea3880818a5d668088733fd41b8c75a3556004e72f3266f7c08e89b",
+            "components/layer_norm.py": "c924592f208813fda36dab396beed78b58eae51561210179301a771587af321c",
+            "components/layer_norm_pre.py": "01dce715c67e34359b4212a699112599b28791fd4463826c70dc2f462cb92a5b",
+            "components/mlps/can_be_used_as_mlp.py": "1febc7f262ab10982b3ded571873f8aea20f53200ae96c479fae21593d79f077",
+            "components/mlps/gated_mlp.py": "62c6b0c656b9f50242cde5a47655e92ccad8c15dbc5a92bd1f3c03bae17cf881",
+            "components/mlps/gated_mlp_4bit.py": "e1a07258c8cd0e54d409400f4dcf6d15071ff23053733d86f88d2a24290361bc",
+            "components/mlps/mlp.py": "4fa7dc6c59fbf825f4b58599c0abdf2fe002196777ef66d623e740cdfc99556b",
+            "components/mlps/moe.py": "da710f9422a3c94695b36f9143ee321ef35e5d96ea6a52dad2d652d1d021c722",
+            "components/pos_embed.py": "d1fd5a5c9179e0e56bdf6812ffe1ede32d9283c617dede2e275b4c79688bc906",
+            "components/rms_norm.py": "f9d2963e5c4e6f10a25d0d54d76f2e18c73f575adbd2c5f9da9ae62d537f87ea",
+            "components/rms_norm_pre.py": "c98c467e5498d8f71f3262ac3f1d70519587a66a9dc149899a44373de4ec1eea",
+            "components/t5_attention.py": "1eccdbbe530967269a65657cc4a879d21671bbaa4b7d08558508ec9872645b25",
+            "components/t5_block.py": "90ef4ec0cb3babbac343ba57a273830aaf15cf333da1032f5fcb8adb0c976742",
+            "components/token_typed_embed.py": "8064f480f3acefb1c5b60fc27193c03e63f3f40f1885e72ba90ca56d8f601663",
+            "components/transformer_block.py": "9b1392c4a57a415736ba3bf873512a682fc8d9893a23cb84c2b0396c4e50ff72",
+            "components/unembed.py": "95162be762ffc43352142d3d7fb3587ea04bf12d5861983c1af465f2831ed231",
+            "evals.py": "f32cbb675a7eec34aaa1da7471f7e17ea00fcb60d09a6e615a132fc6fb558ccc",
+            "factories/activation_function_factory.py": "83ec453a80511ea5d6d7d71098590813874457b0a19faa783264fc545cfe8660",
+            "factories/mlp_factory.py": "e28be6d138566d0fdfda86c7ffdd3aae3ef0258d417ac6b67af24554ea04df08",
+            "head_detector.py": "dac62d5a44da5624f03e0bd7505ad833e187ec883337a2ae0a45368ade51a1c2",
+            "hook_points.py": "6eb3524b5ca1593aac6434744abf9724793822d2178d8e381a4dd3641f56a67c",
+            "loading_from_pretrained.py": "9d4e760572d0f68ae66ed9f87abbb3b11e140579d5d193a07964c3124ef04bef",
+            "past_key_value_caching.py": "1a994d26ac8a9acbc9da89c89659be5382c482e403732a933e5dc78045052642",
+            "patching.py": "caecded302467fd1c845db0dd141d9890d6279b9cebc945ec2fd9aba2754c6a1",
+            "pretrained/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "pretrained/weight_conversions/__init__.py": "6929d9e4d95aed9d75c8b057baa40fca19d5d32255ae4c828100181f9d48420b",
+            "pretrained/weight_conversions/bert.py": "a9563f4fa5177ad89a6b994ae111e6d0df5c36527d96bc926e6babc92d362efd",
+            "pretrained/weight_conversions/bloom.py": "8da8164e82a39c3a751cbac548b8447dcfaa1d6781bae06136a84e6387fa16f3",
+            "pretrained/weight_conversions/coder.py": "5c3de43e9ace2d914b99784836b703cd1d9e506886ff6378191537b5042ebdd1",
+            "pretrained/weight_conversions/gemma.py": "6fe143678764e8a79f5c45c0e7711df447d6a0bf9adfc1beb6f534f6e10206d1",
+            "pretrained/weight_conversions/gpt2.py": "5b826d9d407514f3afa9e645df2f148b339cba333997de3161a5c05d5e078366",
+            "pretrained/weight_conversions/gptj.py": "2cefa974386f4c787b7b66f4d32077960d4e2adf33dd04525dc9b3994da5a9b7",
+            "pretrained/weight_conversions/llama.py": "77457c568e68936fd9dfa2ab775ca9a788a31f92f4d5d3553b86cb034036a697",
+            "pretrained/weight_conversions/mingpt.py": "d97fda30ac0aea05ce59cfe9e34ddef480fee8a9cde555de04bda61266a4ba1b",
+            "pretrained/weight_conversions/mistral.py": "881a88a5ed453386e35ddeb413e8418f8855937d7173f6f6a8cd2a3ed19174c1",
+            "pretrained/weight_conversions/mixtral.py": "3a76cc8d34d075a24f3cfcadff421f8c9b44b90ffaf4234ba39294123e0d7976",
+            "pretrained/weight_conversions/nanogpt.py": "a7b49106087aa064282190fb32bb98d3947c7fd28b9d6caa3ae38c2f32a00eeb",
+            "pretrained/weight_conversions/neel_solu_old.py": "6852b570800d70d24fc7545d3552b63e4156c7d4c87eec6f40b28e1c18534779",
+            "pretrained/weight_conversions/neo.py": "a6f6358f47b590ff54615d086cc217155ba71eb7eef0d1cbb76eced47c74c232",
+            "pretrained/weight_conversions/neox.py": "f47e33b90f9c5a0f1f76c3dd4484866a91b4cd51a7f758503d18bf56072d8c5d",
+            "pretrained/weight_conversions/opt.py": "1731fb14b07a9119f79cc4b22b9c7b0ea2967d98c7442337bb3843fe146c51b5",
+            "pretrained/weight_conversions/phi.py": "9e5edc732767aecd707b67474c7668dbcb31c47508eed547e9a7421b138903ae",
+            "pretrained/weight_conversions/phi3.py": "790a4f3fc5e645826673ed4fb79702b0b7de45cfb5032691726ecaf1b7a9755c",
+            "pretrained/weight_conversions/qwen.py": "1054c0c9183169064e5c5015621521de2b7b199aba3c26be1fef2558c2f88d3d",
+            "pretrained/weight_conversions/qwen2.py": "11e1cb70fd6574bcb72f81e953494558af320b2bc74857689dfcf6357add4301",
+            "pretrained/weight_conversions/qwen3.py": "842ba9c0f93e7cb2970b26562ac180bfc9f2ec638a275319235b801b53f01163",
+            "pretrained/weight_conversions/t5.py": "fc229f5e3d1afecb8605ed79916514120885061f6928f615d4e3a18b2f200a5c",
+            "train.py": "6609b9d99cb0abaa06aaab63abf49eb241516c4d15ff272c41dd2792c968f210",
+            "utilities/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "utilities/activation_functions.py": "5f58a119a26c578eae0eda9c4f878e6fbbbeae3b9d930342cd05063f795a2c37",
+            "utilities/addmm.py": "7d7595a0e8d5a5a3beb0a1312ce4e20d2af6e05a9f4be2d432b33a8cdbb0537d",
+            "utilities/attention.py": "a55a7a26f9f76da2b515f871dbf4dfd57933c5490fb093c5a86e1508e6cddc9f",
+            "utilities/devices.py": "c6c047f13b889c6b1f244b6dcb37cd5a1ae42d4518a6f92e803bb1106266d67c",
+            "utils.py": "8e533874c725ee25ce86ff69f7e75adebd8f138a0fe3e1c0e44b9152f829ad0e"
+          }
+        },
+        "environment": {
+          "python": "3.12.16",
+          "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+          "packages": {
+            "torch": "2.15.0+cpu",
+            "transformers": "4.57.6",
+            "transformer-lens": "2.16.1",
+            "numpy": "1.26.4",
+            "scipy": "1.15.3",
+            "pyarrow": "19.0.1",
+            "tokenizers": "0.22.2",
+            "safetensors": "0.8.0",
+            "accelerate": "1.16.0",
+            "einops": "0.8.2"
+          },
+          "device": "cpu",
+          "dtype": "float32",
+          "torch_threads": 2
+        },
+        "limitations": [
+          "Finite engineering fixtures, not a general model-ability benchmark or proof for every input.",
+          "Legacy TransformerLens 2.16.1 is pinned to retain an independent model implementation; current v4 wraps HF.",
+          "No external SAE source metadata identifies which weight processing profile was used during training.",
+          "No SAE training-space, semantic-feature, training-independence, or universal-edit claim follows from passing.",
+          "Raw and centered log probabilities can agree while SAE feature values differ materially.",
+          "Actual SAELens execution is not part of this run; the SAE formula is evaluated explicitly."
+        ],
+        "measurement": {
+          "framework_alignment": {
+            "schema": "nwl-framework-alignment-v1",
+            "status": "failed",
+            "example_count": 4,
+            "examples_sha256": "cfe8b261c2248261e800e018860610615d682bab3892e8cb29f306b197d67da5",
+            "hf_module": "transformer.drop",
+            "reference_hook": "blocks.0.hook_resid_pre",
+            "tokenization": {
+              "prepend_bos": true,
+              "bos_token_id": 50256,
+              "prompt_and_target_encoded_separately": true,
+              "exact_ids_equal": true,
+              "truncation": false,
+              "padding": "single_sequence_only",
+              "examples": [
+                {
+                  "prompt_tokens": 8,
+                  "target_tokens": 2,
+                  "token_ids_sha256": "5c6005bdda4d8ee35d08e29f9def26d990b2dcb0093169b4f7621d8aabee2d7f"
+                },
+                {
+                  "prompt_tokens": 9,
+                  "target_tokens": 2,
+                  "token_ids_sha256": "abce6fc4c1db1c912a20f0e46ac32661817d3dae47d36da58dc889bcc1d539e6"
+                },
+                {
+                  "prompt_tokens": 9,
+                  "target_tokens": 2,
+                  "token_ids_sha256": "93408d9afdff662dc50256ccbba6039a7346c46d753bfbcc62befbd2b48b7335"
+                },
+                {
+                  "prompt_tokens": 11,
+                  "target_tokens": 2,
+                  "token_ids_sha256": "0c4a87179542148fa34fe2df3b7fb068e3b1333531f41e35c5f1b644de2efaf9"
+                }
+              ]
+            },
+            "bounds": {
+              "max_examples": 8,
+              "max_tokens_per_example": 64,
+              "max_total_tokens": 256,
+              "max_parameters": 160000000,
+              "device": "cpu",
+              "dtype": "float32"
+            },
+            "tolerances": {
+              "activation_max_absolute": 1e-05,
+              "log_probability_max_absolute": 0.0002,
+              "target_score_absolute": 0.0002,
+              "noop_max_absolute": 0.0
+            },
+            "intervention": {
+              "kind": "add",
+              "coordinate": 0,
+              "delta": 0.01,
+              "position": "last_prompt_token"
+            },
+            "reference": {
+              "package": "transformer-lens",
+              "version": "2.16.1",
+              "implementation": "independent_legacy_HookedTransformer",
+              "source_files_sha256": {
+                "HookedTransformer.py": "6a65c2fbcd932f029256543c0bf6ec15e796d81de8b39f21053a1a318316217a",
+                "HookedTransformerConfig.py": "b9c267330c14a188e44b84012168fdfbad19620ed316a3ac6cf5336ea8bbf7c4",
+                "pretrained/weight_conversions/gpt2.py": "5b826d9d407514f3afa9e645df2f148b339cba333997de3161a5c05d5e078366",
+                "utils.py": "8e533874c725ee25ce86ff69f7e75adebd8f138a0fe3e1c0e44b9152f829ad0e"
+              },
+              "python_source_tree_sha256": "5b12e92b5e0418f237cfc794f6d5b8ad6c9611e7d55735cbb96707ea6919563b",
+              "python_source_file_count": 72,
+              "versions": {
+                "torch": "2.15.0+cpu",
+                "transformers": "4.57.6",
+                "numpy": "1.26.4",
+                "tokenizers": "0.22.2",
+                "transformer-lens": "2.16.1"
+              }
+            },
+            "profiles": [
+              {
+                "name": "raw",
+                "processing": {
+                  "fold_ln": false,
+                  "center_writing_weights": false,
+                  "center_unembed": false,
+                  "fold_value_biases": false,
+                  "refactor_factored_attn_matrices": false
+                },
+                "coordinate_map": "identity",
+                "ownership": {
+                  "converter_tensors_sharing_source_storage": 197,
+                  "all_converted_tensors_cloned_before_processing": true,
+                  "reference_parameters_share_source_storage": false,
+                  "reference_tokenizer_is_source_object": false
+                },
+                "passed": false,
+                "examples": [
+                  {
+                    "example_index": 0,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 0.0,
+                      "log_probability_max_absolute": 0.0001850128173828125,
+                      "target_score_absolute": 1.811981201171875e-05,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 0.0001850128173828125,
+                      "intervention_target_score_absolute": 3.337860107421875e-06
+                    },
+                    "hf_target_score": -3.7370238304138184,
+                    "reference_target_score": -3.73704195022583,
+                    "hf_intervention_score_change": -5.14984130859375e-05,
+                    "reference_intervention_score_change": -3.0040740966796875e-05,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0
+                  },
+                  {
+                    "example_index": 1,
+                    "passed": false,
+                    "metrics": {
+                      "activation_max_absolute": 0.0,
+                      "log_probability_max_absolute": 0.000202178955078125,
+                      "target_score_absolute": 9.5367431640625e-07,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 0.00018310546875,
+                      "intervention_target_score_absolute": 1.6689300537109375e-05
+                    },
+                    "hf_target_score": -2.5657992362976074,
+                    "reference_target_score": -2.565798282623291,
+                    "hf_intervention_score_change": -0.0002675056457519531,
+                    "reference_intervention_score_change": -0.00028514862060546875,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0
+                  },
+                  {
+                    "example_index": 2,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 0.0,
+                      "log_probability_max_absolute": 0.00018310546875,
+                      "target_score_absolute": 5.4836273193359375e-06,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 0.00018310546875,
+                      "intervention_target_score_absolute": 1.9073486328125e-05
+                    },
+                    "hf_target_score": -2.3696773052215576,
+                    "reference_target_score": -2.369682788848877,
+                    "hf_intervention_score_change": 0.00016188621520996094,
+                    "reference_intervention_score_change": 0.00018644332885742188,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0
+                  },
+                  {
+                    "example_index": 3,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 0.0,
+                      "log_probability_max_absolute": 0.0001926422119140625,
+                      "target_score_absolute": 2.384185791015625e-07,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 0.0001926422119140625,
+                      "intervention_target_score_absolute": 5.7220458984375e-06
+                    },
+                    "hf_target_score": -2.134641170501709,
+                    "reference_target_score": -2.134641408920288,
+                    "hf_intervention_score_change": 6.914138793945312e-05,
+                    "reference_intervention_score_change": 6.365776062011719e-05,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0
+                  }
+                ]
+              },
+              {
+                "name": "legacy_centered",
+                "processing": {
+                  "fold_ln": true,
+                  "center_writing_weights": true,
+                  "center_unembed": true,
+                  "fold_value_biases": true,
+                  "refactor_factored_attn_matrices": false
+                },
+                "coordinate_map": "x - mean(x, last_axis)",
+                "ownership": {
+                  "converter_tensors_sharing_source_storage": 197,
+                  "all_converted_tensors_cloned_before_processing": true,
+                  "reference_parameters_share_source_storage": false,
+                  "reference_tokenizer_is_source_object": false
+                },
+                "passed": true,
+                "examples": [
+                  {
+                    "example_index": 0,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 1.1920928955078125e-07,
+                      "log_probability_max_absolute": 4.57763671875e-05,
+                      "target_score_absolute": 1.1920928955078125e-06,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 4.57763671875e-05,
+                      "intervention_target_score_absolute": 2.384185791015625e-06
+                    },
+                    "hf_target_score": -3.7370238304138184,
+                    "reference_target_score": -3.737022638320923,
+                    "hf_intervention_score_change": -5.14984130859375e-05,
+                    "reference_intervention_score_change": -5.030632019042969e-05,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+                  },
+                  {
+                    "example_index": 1,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 1.1920928955078125e-07,
+                      "log_probability_max_absolute": 4.38690185546875e-05,
+                      "target_score_absolute": 4.76837158203125e-06,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 4.57763671875e-05,
+                      "intervention_target_score_absolute": 2.384185791015625e-07
+                    },
+                    "hf_target_score": -2.5657992362976074,
+                    "reference_target_score": -2.5658040046691895,
+                    "hf_intervention_score_change": -0.0002675056457519531,
+                    "reference_intervention_score_change": -0.00026297569274902344,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+                  },
+                  {
+                    "example_index": 2,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 1.1920928955078125e-07,
+                      "log_probability_max_absolute": 4.9591064453125e-05,
+                      "target_score_absolute": 7.867813110351562e-06,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 4.9591064453125e-05,
+                      "intervention_target_score_absolute": 2.384185791015625e-06
+                    },
+                    "hf_target_score": -2.3696773052215576,
+                    "reference_target_score": -2.3696694374084473,
+                    "hf_intervention_score_change": 0.00016188621520996094,
+                    "reference_intervention_score_change": 0.00015163421630859375,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+                  },
+                  {
+                    "example_index": 3,
+                    "passed": true,
+                    "metrics": {
+                      "activation_max_absolute": 1.1920928955078125e-07,
+                      "log_probability_max_absolute": 4.482269287109375e-05,
+                      "target_score_absolute": 2.384185791015625e-07,
+                      "hf_noop_max_absolute": 0.0,
+                      "reference_noop_max_absolute": 0.0,
+                      "intervention_log_probability_max_absolute": 4.1961669921875e-05,
+                      "intervention_target_score_absolute": 1.0967254638671875e-05
+                    },
+                    "hf_target_score": -2.134641170501709,
+                    "reference_target_score": -2.13464093208313,
+                    "hf_intervention_score_change": 6.914138793945312e-05,
+                    "reference_intervention_score_change": 7.987022399902344e-05,
+                    "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+                  }
+                ]
+              }
+            ],
+            "model_identity": {
+              "base_sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+              "weight_state_sha256": "2c0ba037288e754dcf5a0f873c46009e1954eb93975f06e6a5c130ab2d29c11d",
+              "metadata_sha256": "5610ee78d9a211b87662841fafda25111dc2d941a5491108f9c7f0283ad55543",
+              "backend": "transformers",
+              "compute_dtype": "float32"
+            },
+            "sae_training_coordinate_system_verified": false,
+            "external_sae_training_overlap": null,
+            "limitations": [
+              "Finite supplied inputs and a fixed coordinate intervention; this is not a proof for all inputs or edits.",
+              "Both references use the same HF checkpoint values; execution implementations are separate.",
+              "Raw and centered profiles are explicit alternatives; source SAE training preprocessing remains unknown.",
+              "No imported SAE artifact binding or feature meaning is promoted by this result."
+            ],
+            "preservation": {
+              "model_sha256": true,
+              "gradients_sha256": true,
+              "gradient_presence": true,
+              "requires_grad": true,
+              "training_flags": true,
+              "hooks": true,
+              "tokenizer_sha256": true,
+              "config_sha256": true,
+              "revision": true,
+              "patch_sha256": true,
+              "history_sha256": true,
+              "provenance_sha256": true,
+              "cpu_rng": true,
+              "scope": "loaded runtime, tokenizer, workspace, gradients, hooks, and CPU RNG"
+            }
+          },
+          "external_sae_coordinate_probe": {
+            "source_cfg": {
+              "architecture": "standard",
+              "d_in": 768,
+              "d_sae": 24576,
+              "dtype": "torch.float32",
+              "device": "cpu",
+              "model_name": "gpt2-small",
+              "hook_name": "blocks.0.hook_resid_pre",
+              "hook_layer": 0,
+              "hook_head_index": null,
+              "activation_fn_str": "relu",
+              "activation_fn_kwargs": {},
+              "apply_b_dec_to_input": true,
+              "finetuning_scaling_factor": false,
+              "sae_lens_training_version": null,
+              "prepend_bos": true,
+              "dataset_path": "Skylion007/openwebtext",
+              "dataset_trust_remote_code": true,
+              "context_size": 128,
+              "normalize_activations": "none"
+            },
+            "formula_reference_revision": "16f5346208e084f518d362de2804f1918735d87e",
+            "actual_saelens_framework_executed": false,
+            "formula_provenance": "Pinned SAELens standard ReLU formula; v0.3 separately measured importer/formula parity",
+            "source_training_preprocessing": null,
+            "sae_artifact_binding_promoted": false,
+            "source_state_and_rng_preserved": true,
+            "profiles": [
+              {
+                "profile": "raw",
+                "ownership": {
+                  "converter_tensors_sharing_source_storage": 197,
+                  "all_converted_tensors_cloned_before_processing": true,
+                  "reference_parameters_share_source_storage": false,
+                  "reference_tokenizer_is_source_object": false
+                },
+                "examples": [
+                  {
+                    "example_index": 0,
+                    "input_positions": 9,
+                    "mapped_activation_max_absolute": 0.0,
+                    "hf_vs_reference_features_max_absolute": 0.0,
+                    "hf_vs_reference_reconstruction_max_absolute": 0.0,
+                    "hf_feature_l0_mean": 18.88888931274414,
+                    "reference_feature_l0_mean": 18.88888931274414,
+                    "hf_reconstruction_mse": 0.0006276483763940632,
+                    "reference_reconstruction_mse": 0.0006276483763940632,
+                    "raw_vs_centered_features_max_absolute": 0.07820075750350952,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.08425673842430115
+                  },
+                  {
+                    "example_index": 1,
+                    "input_positions": 10,
+                    "mapped_activation_max_absolute": 0.0,
+                    "hf_vs_reference_features_max_absolute": 0.0,
+                    "hf_vs_reference_reconstruction_max_absolute": 0.0,
+                    "hf_feature_l0_mean": 13.0,
+                    "reference_feature_l0_mean": 13.0,
+                    "hf_reconstruction_mse": 0.00028185389237478375,
+                    "reference_reconstruction_mse": 0.00028185389237478375,
+                    "raw_vs_centered_features_max_absolute": 0.07918655872344971,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.0345052689663135e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.10228511691093445
+                  },
+                  {
+                    "example_index": 2,
+                    "input_positions": 10,
+                    "mapped_activation_max_absolute": 0.0,
+                    "hf_vs_reference_features_max_absolute": 0.0,
+                    "hf_vs_reference_reconstruction_max_absolute": 0.0,
+                    "hf_feature_l0_mean": 19.799999237060547,
+                    "reference_feature_l0_mean": 19.799999237060547,
+                    "hf_reconstruction_mse": 0.0010574307525530457,
+                    "reference_reconstruction_mse": 0.0010574307525530457,
+                    "raw_vs_centered_features_max_absolute": 0.06453454494476318,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.8483073037932627e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.09999558329582214
+                  },
+                  {
+                    "example_index": 3,
+                    "input_positions": 12,
+                    "mapped_activation_max_absolute": 0.0,
+                    "hf_vs_reference_features_max_absolute": 0.0,
+                    "hf_vs_reference_reconstruction_max_absolute": 0.0,
+                    "hf_feature_l0_mean": 10.5,
+                    "reference_feature_l0_mean": 10.5,
+                    "hf_reconstruction_mse": 0.0001573158078826964,
+                    "reference_reconstruction_mse": 0.0001573158078826964,
+                    "raw_vs_centered_features_max_absolute": 0.07072067260742188,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.08145269751548767
+                  }
+                ]
+              },
+              {
+                "profile": "legacy_centered",
+                "ownership": {
+                  "converter_tensors_sharing_source_storage": 197,
+                  "all_converted_tensors_cloned_before_processing": true,
+                  "reference_parameters_share_source_storage": false,
+                  "reference_tokenizer_is_source_object": false
+                },
+                "examples": [
+                  {
+                    "example_index": 0,
+                    "input_positions": 9,
+                    "mapped_activation_max_absolute": 1.1920928955078125e-07,
+                    "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+                    "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+                    "hf_feature_l0_mean": 19.55555534362793,
+                    "reference_feature_l0_mean": 19.55555534362793,
+                    "hf_reconstruction_mse": 0.0005596578703261912,
+                    "reference_reconstruction_mse": 0.0005596577539108694,
+                    "raw_vs_centered_features_max_absolute": 0.07820075750350952,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.08425673842430115
+                  },
+                  {
+                    "example_index": 1,
+                    "input_positions": 10,
+                    "mapped_activation_max_absolute": 1.1920928955078125e-07,
+                    "hf_vs_reference_features_max_absolute": 2.384185791015625e-07,
+                    "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+                    "hf_feature_l0_mean": 13.100000381469727,
+                    "reference_feature_l0_mean": 13.100000381469727,
+                    "hf_reconstruction_mse": 0.0001670762721914798,
+                    "reference_reconstruction_mse": 0.00016707625763956457,
+                    "raw_vs_centered_features_max_absolute": 0.07918655872344971,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.0345052689663135e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.10228511691093445
+                  },
+                  {
+                    "example_index": 2,
+                    "input_positions": 10,
+                    "mapped_activation_max_absolute": 1.1920928955078125e-07,
+                    "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+                    "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+                    "hf_feature_l0_mean": 20.5,
+                    "reference_feature_l0_mean": 20.5,
+                    "hf_reconstruction_mse": 0.0009629239211790264,
+                    "reference_reconstruction_mse": 0.0009629239211790264,
+                    "raw_vs_centered_features_max_absolute": 0.06453454494476318,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.8483073037932627e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.09999558329582214
+                  },
+                  {
+                    "example_index": 3,
+                    "input_positions": 12,
+                    "mapped_activation_max_absolute": 1.1920928955078125e-07,
+                    "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+                    "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+                    "hf_feature_l0_mean": 11.0,
+                    "reference_feature_l0_mean": 11.0,
+                    "hf_reconstruction_mse": 8.949878247221932e-05,
+                    "reference_reconstruction_mse": 8.949875336838886e-05,
+                    "raw_vs_centered_features_max_absolute": 0.07072067260742188,
+                    "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+                    "raw_vs_centered_reconstruction_max_absolute": 0.08145269751548767
+                  }
+                ]
+              }
+            ]
+          },
+          "executable_parameters": 124439808,
+          "source_state_preserved": true,
+          "elapsed_seconds": 21.78348230099982,
+          "peak_rss_bytes": 3145674752
+        },
+        "implementation_files_unchanged": true,
+        "source_files_unchanged": true,
+        "reference_sources_unchanged": true,
+        "prespecification_file_unchanged": true,
+        "status": "failed"
+      }
+    }
+  ],
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "packages": {
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "transformer-lens": "2.16.1",
+      "numpy": "1.26.4",
+      "scipy": "1.15.3",
+      "pyarrow": "19.0.1",
+      "tokenizers": "0.22.2",
+      "safetensors": "0.8.0",
+      "accelerate": "1.16.0",
+      "einops": "0.8.2"
+    },
+    "device": "cpu",
+    "dtype": "float32",
+    "torch_threads": 2
+  },
+  "limitations": [
+    "Finite engineering fixtures, not a general model-ability benchmark or proof for every input.",
+    "Legacy TransformerLens 2.16.1 is pinned to retain an independent model implementation; current v4 wraps HF.",
+    "No external SAE source metadata identifies which weight processing profile was used during training.",
+    "No SAE training-space, semantic-feature, training-independence, or universal-edit claim follows from passing.",
+    "Raw and centered log probabilities can agree while SAE feature values differ materially.",
+    "Actual SAELens execution is not part of this run; the SAE formula is evaluated explicitly."
+  ],
+  "measurement": {
+    "framework_alignment": {
+      "schema": "nwl-framework-alignment-v1",
+      "status": "failed",
+      "example_count": 4,
+      "examples_sha256": "cfe8b261c2248261e800e018860610615d682bab3892e8cb29f306b197d67da5",
+      "hf_module": "transformer.drop",
+      "reference_hook": "blocks.0.hook_resid_pre",
+      "hf_attention_implementation": "sdpa",
+      "tokenization": {
+        "prepend_bos": true,
+        "bos_token_id": 50256,
+        "prompt_and_target_encoded_separately": true,
+        "exact_ids_equal": true,
+        "truncation": false,
+        "padding": "single_sequence_only",
+        "examples": [
+          {
+            "prompt_tokens": 8,
+            "target_tokens": 2,
+            "token_ids_sha256": "5c6005bdda4d8ee35d08e29f9def26d990b2dcb0093169b4f7621d8aabee2d7f"
+          },
+          {
+            "prompt_tokens": 9,
+            "target_tokens": 2,
+            "token_ids_sha256": "abce6fc4c1db1c912a20f0e46ac32661817d3dae47d36da58dc889bcc1d539e6"
+          },
+          {
+            "prompt_tokens": 9,
+            "target_tokens": 2,
+            "token_ids_sha256": "93408d9afdff662dc50256ccbba6039a7346c46d753bfbcc62befbd2b48b7335"
+          },
+          {
+            "prompt_tokens": 11,
+            "target_tokens": 2,
+            "token_ids_sha256": "0c4a87179542148fa34fe2df3b7fb068e3b1333531f41e35c5f1b644de2efaf9"
+          }
+        ]
+      },
+      "bounds": {
+        "max_examples": 8,
+        "max_tokens_per_example": 64,
+        "max_total_tokens": 256,
+        "max_parameters": 160000000,
+        "max_logit_elements_per_forward": 4194304,
+        "device": "cpu",
+        "dtype": "float32"
+      },
+      "tolerances": {
+        "activation_max_absolute": 1e-05,
+        "log_probability_max_absolute": 0.0002,
+        "target_score_absolute": 0.0002,
+        "noop_max_absolute": 0.0
+      },
+      "intervention": {
+        "kind": "add",
+        "coordinate": 0,
+        "delta": 0.01,
+        "position": "last_prompt_token"
+      },
+      "reference": {
+        "package": "transformer-lens",
+        "version": "2.16.1",
+        "implementation": "independent_legacy_HookedTransformer",
+        "source_files_sha256": {
+          "HookedTransformer.py": "6a65c2fbcd932f029256543c0bf6ec15e796d81de8b39f21053a1a318316217a",
+          "HookedTransformerConfig.py": "b9c267330c14a188e44b84012168fdfbad19620ed316a3ac6cf5336ea8bbf7c4",
+          "pretrained/weight_conversions/gpt2.py": "5b826d9d407514f3afa9e645df2f148b339cba333997de3161a5c05d5e078366",
+          "utils.py": "8e533874c725ee25ce86ff69f7e75adebd8f138a0fe3e1c0e44b9152f829ad0e"
+        },
+        "python_source_tree_sha256": "5b12e92b5e0418f237cfc794f6d5b8ad6c9611e7d55735cbb96707ea6919563b",
+        "python_source_file_count": 72,
+        "versions": {
+          "torch": "2.15.0+cpu",
+          "transformers": "4.57.6",
+          "numpy": "1.26.4",
+          "tokenizers": "0.22.2",
+          "transformer-lens": "2.16.1"
+        }
+      },
+      "profiles": [
+        {
+          "name": "raw",
+          "processing": {
+            "fold_ln": false,
+            "center_writing_weights": false,
+            "center_unembed": false,
+            "fold_value_biases": false,
+            "refactor_factored_attn_matrices": false
+          },
+          "coordinate_map": "identity",
+          "ownership": {
+            "converter_tensors_sharing_source_storage": 197,
+            "all_converted_tensors_cloned_before_processing": true,
+            "reference_parameters_share_source_storage": false,
+            "reference_tokenizer_is_source_object": false
+          },
+          "passed": false,
+          "examples": [
+            {
+              "example_index": 0,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 0.0,
+                "log_probability_max_absolute": 0.0001850128173828125,
+                "target_score_absolute": 1.811981201171875e-05,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 0.0001850128173828125,
+                "intervention_target_score_absolute": 3.337860107421875e-06
+              },
+              "hf_target_score": -3.7370238304138184,
+              "reference_target_score": -3.73704195022583,
+              "hf_intervention_score_change": -5.14984130859375e-05,
+              "reference_intervention_score_change": -3.0040740966796875e-05,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0
+            },
+            {
+              "example_index": 1,
+              "passed": false,
+              "metrics": {
+                "activation_max_absolute": 0.0,
+                "log_probability_max_absolute": 0.000202178955078125,
+                "target_score_absolute": 9.5367431640625e-07,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 0.00018310546875,
+                "intervention_target_score_absolute": 1.6689300537109375e-05
+              },
+              "hf_target_score": -2.5657992362976074,
+              "reference_target_score": -2.565798282623291,
+              "hf_intervention_score_change": -0.0002675056457519531,
+              "reference_intervention_score_change": -0.00028514862060546875,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0
+            },
+            {
+              "example_index": 2,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 0.0,
+                "log_probability_max_absolute": 0.00018310546875,
+                "target_score_absolute": 5.4836273193359375e-06,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 0.00018310546875,
+                "intervention_target_score_absolute": 1.9073486328125e-05
+              },
+              "hf_target_score": -2.3696773052215576,
+              "reference_target_score": -2.369682788848877,
+              "hf_intervention_score_change": 0.00016188621520996094,
+              "reference_intervention_score_change": 0.00018644332885742188,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0
+            },
+            {
+              "example_index": 3,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 0.0,
+                "log_probability_max_absolute": 0.0001926422119140625,
+                "target_score_absolute": 2.384185791015625e-07,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 0.0001926422119140625,
+                "intervention_target_score_absolute": 5.7220458984375e-06
+              },
+              "hf_target_score": -2.134641170501709,
+              "reference_target_score": -2.134641408920288,
+              "hf_intervention_score_change": 6.914138793945312e-05,
+              "reference_intervention_score_change": 6.365776062011719e-05,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0
+            }
+          ]
+        },
+        {
+          "name": "legacy_centered",
+          "processing": {
+            "fold_ln": true,
+            "center_writing_weights": true,
+            "center_unembed": true,
+            "fold_value_biases": true,
+            "refactor_factored_attn_matrices": false
+          },
+          "coordinate_map": "x - mean(x, last_axis)",
+          "ownership": {
+            "converter_tensors_sharing_source_storage": 197,
+            "all_converted_tensors_cloned_before_processing": true,
+            "reference_parameters_share_source_storage": false,
+            "reference_tokenizer_is_source_object": false
+          },
+          "passed": true,
+          "examples": [
+            {
+              "example_index": 0,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 1.1920928955078125e-07,
+                "log_probability_max_absolute": 4.57763671875e-05,
+                "target_score_absolute": 1.1920928955078125e-06,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 4.57763671875e-05,
+                "intervention_target_score_absolute": 2.384185791015625e-06
+              },
+              "hf_target_score": -3.7370238304138184,
+              "reference_target_score": -3.737022638320923,
+              "hf_intervention_score_change": -5.14984130859375e-05,
+              "reference_intervention_score_change": -5.030632019042969e-05,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+            },
+            {
+              "example_index": 1,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 1.1920928955078125e-07,
+                "log_probability_max_absolute": 4.38690185546875e-05,
+                "target_score_absolute": 4.76837158203125e-06,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 4.57763671875e-05,
+                "intervention_target_score_absolute": 2.384185791015625e-07
+              },
+              "hf_target_score": -2.5657992362976074,
+              "reference_target_score": -2.5658040046691895,
+              "hf_intervention_score_change": -0.0002675056457519531,
+              "reference_intervention_score_change": -0.00026297569274902344,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+            },
+            {
+              "example_index": 2,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 1.1920928955078125e-07,
+                "log_probability_max_absolute": 4.9591064453125e-05,
+                "target_score_absolute": 7.867813110351562e-06,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 4.9591064453125e-05,
+                "intervention_target_score_absolute": 2.384185791015625e-06
+              },
+              "hf_target_score": -2.3696773052215576,
+              "reference_target_score": -2.3696694374084473,
+              "hf_intervention_score_change": 0.00016188621520996094,
+              "reference_intervention_score_change": 0.00015163421630859375,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+            },
+            {
+              "example_index": 3,
+              "passed": true,
+              "metrics": {
+                "activation_max_absolute": 1.1920928955078125e-07,
+                "log_probability_max_absolute": 4.482269287109375e-05,
+                "target_score_absolute": 2.384185791015625e-07,
+                "hf_noop_max_absolute": 0.0,
+                "reference_noop_max_absolute": 0.0,
+                "intervention_log_probability_max_absolute": 4.1961669921875e-05,
+                "intervention_target_score_absolute": 1.0967254638671875e-05
+              },
+              "hf_target_score": -2.134641170501709,
+              "reference_target_score": -2.13464093208313,
+              "hf_intervention_score_change": 6.914138793945312e-05,
+              "reference_intervention_score_change": 7.987022399902344e-05,
+              "raw_hf_vs_reference_activation_max_absolute": 0.0057637691497802734
+            }
+          ]
+        }
+      ],
+      "model_identity": {
+        "base_sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+        "weight_state_sha256": "2c0ba037288e754dcf5a0f873c46009e1954eb93975f06e6a5c130ab2d29c11d",
+        "metadata_sha256": "5610ee78d9a211b87662841fafda25111dc2d941a5491108f9c7f0283ad55543",
+        "backend": "transformers",
+        "compute_dtype": "float32"
+      },
+      "sae_training_coordinate_system_verified": false,
+      "external_sae_training_overlap": null,
+      "limitations": [
+        "Finite supplied inputs and a fixed coordinate intervention; this is not a proof for all inputs or edits.",
+        "Both references use the same HF checkpoint values; execution implementations are separate.",
+        "Raw and centered profiles are explicit alternatives; source SAE training preprocessing remains unknown.",
+        "No imported SAE artifact binding or feature meaning is promoted by this result."
+      ],
+      "preservation": {
+        "model_sha256": true,
+        "gradients_sha256": true,
+        "gradient_presence": true,
+        "requires_grad": true,
+        "training_flags": true,
+        "hooks": true,
+        "tokenizer_sha256": true,
+        "config_sha256": true,
+        "attention_implementation": true,
+        "revision": true,
+        "patch_sha256": true,
+        "history_sha256": true,
+        "provenance_sha256": true,
+        "cpu_rng": true,
+        "scope": "loaded runtime, tokenizer, workspace, gradients, hooks, and CPU RNG"
+      }
+    },
+    "external_sae_coordinate_probe": {
+      "source_cfg": {
+        "architecture": "standard",
+        "d_in": 768,
+        "d_sae": 24576,
+        "dtype": "torch.float32",
+        "device": "cpu",
+        "model_name": "gpt2-small",
+        "hook_name": "blocks.0.hook_resid_pre",
+        "hook_layer": 0,
+        "hook_head_index": null,
+        "activation_fn_str": "relu",
+        "activation_fn_kwargs": {},
+        "apply_b_dec_to_input": true,
+        "finetuning_scaling_factor": false,
+        "sae_lens_training_version": null,
+        "prepend_bos": true,
+        "dataset_path": "Skylion007/openwebtext",
+        "dataset_trust_remote_code": true,
+        "context_size": 128,
+        "normalize_activations": "none"
+      },
+      "formula_reference_revision": "16f5346208e084f518d362de2804f1918735d87e",
+      "actual_saelens_framework_executed": false,
+      "formula_provenance": "Pinned SAELens standard ReLU formula; v0.3 separately measured importer/formula parity",
+      "source_training_preprocessing": null,
+      "sae_artifact_binding_promoted": false,
+      "source_state_and_rng_preserved": true,
+      "profiles": [
+        {
+          "profile": "raw",
+          "ownership": {
+            "converter_tensors_sharing_source_storage": 197,
+            "all_converted_tensors_cloned_before_processing": true,
+            "reference_parameters_share_source_storage": false,
+            "reference_tokenizer_is_source_object": false
+          },
+          "examples": [
+            {
+              "example_index": 0,
+              "input_positions": 9,
+              "mapped_activation_max_absolute": 0.0,
+              "hf_vs_reference_features_max_absolute": 0.0,
+              "hf_vs_reference_reconstruction_max_absolute": 0.0,
+              "hf_feature_l0_mean": 18.88888931274414,
+              "reference_feature_l0_mean": 18.88888931274414,
+              "hf_reconstruction_mse": 0.0006276483763940632,
+              "reference_reconstruction_mse": 0.0006276483763940632,
+              "raw_vs_centered_features_max_absolute": 0.07820075750350952,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.08425673842430115
+            },
+            {
+              "example_index": 1,
+              "input_positions": 10,
+              "mapped_activation_max_absolute": 0.0,
+              "hf_vs_reference_features_max_absolute": 0.0,
+              "hf_vs_reference_reconstruction_max_absolute": 0.0,
+              "hf_feature_l0_mean": 13.0,
+              "reference_feature_l0_mean": 13.0,
+              "hf_reconstruction_mse": 0.00028185389237478375,
+              "reference_reconstruction_mse": 0.00028185389237478375,
+              "raw_vs_centered_features_max_absolute": 0.07918655872344971,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.0345052689663135e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.10228511691093445
+            },
+            {
+              "example_index": 2,
+              "input_positions": 10,
+              "mapped_activation_max_absolute": 0.0,
+              "hf_vs_reference_features_max_absolute": 0.0,
+              "hf_vs_reference_reconstruction_max_absolute": 0.0,
+              "hf_feature_l0_mean": 19.799999237060547,
+              "reference_feature_l0_mean": 19.799999237060547,
+              "hf_reconstruction_mse": 0.0010574307525530457,
+              "reference_reconstruction_mse": 0.0010574307525530457,
+              "raw_vs_centered_features_max_absolute": 0.06453454494476318,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.8483073037932627e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.09999558329582214
+            },
+            {
+              "example_index": 3,
+              "input_positions": 12,
+              "mapped_activation_max_absolute": 0.0,
+              "hf_vs_reference_features_max_absolute": 0.0,
+              "hf_vs_reference_reconstruction_max_absolute": 0.0,
+              "hf_feature_l0_mean": 10.5,
+              "reference_feature_l0_mean": 10.5,
+              "hf_reconstruction_mse": 0.0001573158078826964,
+              "reference_reconstruction_mse": 0.0001573158078826964,
+              "raw_vs_centered_features_max_absolute": 0.07072067260742188,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.08145269751548767
+            }
+          ]
+        },
+        {
+          "profile": "legacy_centered",
+          "ownership": {
+            "converter_tensors_sharing_source_storage": 197,
+            "all_converted_tensors_cloned_before_processing": true,
+            "reference_parameters_share_source_storage": false,
+            "reference_tokenizer_is_source_object": false
+          },
+          "examples": [
+            {
+              "example_index": 0,
+              "input_positions": 9,
+              "mapped_activation_max_absolute": 1.1920928955078125e-07,
+              "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+              "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+              "hf_feature_l0_mean": 19.55555534362793,
+              "reference_feature_l0_mean": 19.55555534362793,
+              "hf_reconstruction_mse": 0.0005596578703261912,
+              "reference_reconstruction_mse": 0.0005596577539108694,
+              "raw_vs_centered_features_max_absolute": 0.07820075750350952,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.08425673842430115
+            },
+            {
+              "example_index": 1,
+              "input_positions": 10,
+              "mapped_activation_max_absolute": 1.1920928955078125e-07,
+              "hf_vs_reference_features_max_absolute": 2.384185791015625e-07,
+              "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+              "hf_feature_l0_mean": 13.100000381469727,
+              "reference_feature_l0_mean": 13.100000381469727,
+              "hf_reconstruction_mse": 0.0001670762721914798,
+              "reference_reconstruction_mse": 0.00016707625763956457,
+              "raw_vs_centered_features_max_absolute": 0.07918655872344971,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.0345052689663135e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.10228511691093445
+            },
+            {
+              "example_index": 2,
+              "input_positions": 10,
+              "mapped_activation_max_absolute": 1.1920928955078125e-07,
+              "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+              "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+              "hf_feature_l0_mean": 20.5,
+              "reference_feature_l0_mean": 20.5,
+              "hf_reconstruction_mse": 0.0009629239211790264,
+              "reference_reconstruction_mse": 0.0009629239211790264,
+              "raw_vs_centered_features_max_absolute": 0.06453454494476318,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.8483073037932627e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.09999558329582214
+            },
+            {
+              "example_index": 3,
+              "input_positions": 12,
+              "mapped_activation_max_absolute": 1.1920928955078125e-07,
+              "hf_vs_reference_features_max_absolute": 4.76837158203125e-07,
+              "hf_vs_reference_reconstruction_max_absolute": 2.384185791015625e-07,
+              "hf_feature_l0_mean": 11.0,
+              "reference_feature_l0_mean": 11.0,
+              "hf_reconstruction_mse": 8.949878247221932e-05,
+              "reference_reconstruction_mse": 8.949875336838886e-05,
+              "raw_vs_centered_features_max_absolute": 0.07072067260742188,
+              "raw_vs_centered_feature_support_disagreement_fraction": 2.7126736313221045e-05,
+              "raw_vs_centered_reconstruction_max_absolute": 0.08145269751548767
+            }
+          ]
+        }
+      ]
+    },
+    "executable_parameters": 124439808,
+    "source_state_preserved": true,
+    "elapsed_seconds": 17.945894818998568,
+    "peak_rss_bytes": 3151208448
+  },
+  "implementation_files_unchanged": true,
+  "source_files_unchanged": true,
+  "reference_sources_unchanged": true,
+  "prespecification_file_unchanged": true,
+  "status": "failed"
+}

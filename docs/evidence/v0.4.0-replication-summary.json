@@ -1,0 +1,3764 @@
+{
+  "schema": "nwl-replication-reference-summary-v1",
+  "status": "completed",
+  "package_version": "0.4.0",
+  "experiment_sha256": "2f63701544dd19a5fad541594e9964c921f4ea9137da3ff2735c2ae186e0635c",
+  "plan_sha256": "389f8431509afd79e075d3fa56e9915ca60a09ecd89ac64f2b413a7386993f56",
+  "code_sha256": {
+    "neural_weight_lab/__init__.py": "76a54b28349bd82eba3cce3d38d0d26ac4fcf9b9c8f1437c8b5d394fc956a6f8",
+    "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+    "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+    "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
+    "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+    "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+    "neural_weight_lab/runtime.py": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
+    "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+    "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+    "neural_weight_lab/jobs.py": "da431a1449f2711a8cbc8ca2312c8659410e926860c096e28af2384bcba5d700",
+    "neural_weight_lab/replication.py": "9f2505345e47ca3a19b53aa688ab508e43b1f32fad1eac7cebe2c5e540a437c2",
+    "scripts/validate_replication_reference.py": "908ff795cdb27639ae9f9b1bdf54a070f78e1850f3fd896f4269e1ac9c382f7b",
+    "docs/evidence/v0.3.0-arc-summary.json": "fc9b9c81ec202a1a84cb7c90d5e48b4c9a559bd2a7747c25b4a00da54a1fcbca"
+  },
+  "model": {
+    "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "license": "Apache-2.0"
+  },
+  "dataset": {
+    "repository": "allenai/ai2_arc",
+    "revision": "210d026faf9955653af8916fad021475a3f00453",
+    "configuration": "ARC-Easy",
+    "license": "CC-BY-SA-4.0",
+    "seed_conditions": {
+      "1729": {
+        "train_dataset_sha256": "1dd33bd244f74137d8e47761cc84d5e43bd5d25f017c25638fbee66f32f04e3e",
+        "validation_dataset_sha256": "1dc4801f6ec0fbcedd9cbef9e27441f3e3294fb403ba50daf6c80795a9399d11",
+        "selected_ids": {
+          "step-1-target": [
+            "NYSEDREGENTS_2004_8_12",
+            "Mercury_402571"
+          ],
+          "step-1-gate": [
+            "Mercury_7228410",
+            "Mercury_400613"
+          ],
+          "step-2-target": [
+            "Mercury_SC_401268",
+            "Mercury_7248168"
+          ],
+          "step-2-gate": [
+            "Mercury_SC_405793",
+            "Mercury_7027073"
+          ],
+          "preserve": [
+            "Mercury_SC_407380",
+            "AIMS_2009_4_7",
+            "Mercury_7205485",
+            "Mercury_7008295"
+          ],
+          "final-audit": [
+            "AKDE&ED_2012_8_31",
+            "MCAS_2009_8_4",
+            "VASoL_2008_3_26",
+            "MCAS_2000_8_6"
+          ]
+        },
+        "source_selection": {
+          "train": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 1729,
+            "population_examples": 2251,
+            "selected_ids": [
+              "NYSEDREGENTS_2004_8_12",
+              "Mercury_402571",
+              "Mercury_7228410",
+              "Mercury_400613",
+              "Mercury_SC_401268",
+              "Mercury_7248168",
+              "Mercury_SC_405793",
+              "Mercury_7027073",
+              "Mercury_SC_407380",
+              "AIMS_2009_4_7",
+              "Mercury_7205485",
+              "Mercury_7008295"
+            ]
+          },
+          "validation": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 1729,
+            "population_examples": 570,
+            "selected_ids": [
+              "AKDE&ED_2012_8_31",
+              "MCAS_2009_8_4",
+              "VASoL_2008_3_26",
+              "MCAS_2000_8_6"
+            ]
+          }
+        }
+      },
+      "2718": {
+        "train_dataset_sha256": "0d1803f1c0a5b4b870ed84e68901c8732814ac2d5e5643b9074178c5c2ad58c5",
+        "validation_dataset_sha256": "bb7b3e26a7f52cc983070f6f15ad9ab37ccc0aa93ab8e1cad702ec469750efbf",
+        "selected_ids": {
+          "step-1-target": [
+            "Mercury_7058065",
+            "MCAS_2008_8_5701"
+          ],
+          "step-1-gate": [
+            "Mercury_7264058",
+            "MCAS_1998_8_18"
+          ],
+          "step-2-target": [
+            "Mercury_7115343",
+            "Mercury_7221305"
+          ],
+          "step-2-gate": [
+            "NAEP_2005_8_S13+2",
+            "Mercury_7222250"
+          ],
+          "preserve": [
+            "Mercury_7043120",
+            "CSZ_2006_5_CSZ10326",
+            "Mercury_7084613",
+            "AIMS_2009_4_18"
+          ],
+          "final-audit": [
+            "Mercury_7008943",
+            "NYSEDREGENTS_2014_8_22",
+            "ACTAAP_2010_7_15",
+            "Mercury_7250215"
+          ]
+        },
+        "source_selection": {
+          "train": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 2718,
+            "population_examples": 2251,
+            "selected_ids": [
+              "Mercury_7058065",
+              "MCAS_2008_8_5701",
+              "Mercury_7264058",
+              "MCAS_1998_8_18",
+              "Mercury_7115343",
+              "Mercury_7221305",
+              "NAEP_2005_8_S13+2",
+              "Mercury_7222250",
+              "Mercury_7043120",
+              "CSZ_2006_5_CSZ10326",
+              "Mercury_7084613",
+              "AIMS_2009_4_18"
+            ]
+          },
+          "validation": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 2718,
+            "population_examples": 570,
+            "selected_ids": [
+              "Mercury_7008943",
+              "NYSEDREGENTS_2014_8_22",
+              "ACTAAP_2010_7_15",
+              "Mercury_7250215"
+            ]
+          }
+        }
+      },
+      "3141": {
+        "train_dataset_sha256": "af32cd7bafcb4d9ade2de43a55c62dc7256fcbdcd6953e3051b564dfbbf14b13",
+        "validation_dataset_sha256": "07d589f882960f6887fd79a159a1db2a6a3db624cc18769111856bc776259ce2",
+        "selected_ids": {
+          "step-1-target": [
+            "Mercury_7188563",
+            "Mercury_7010010"
+          ],
+          "step-1-gate": [
+            "Mercury_7112718",
+            "NYSEDREGENTS_2006_8_1"
+          ],
+          "step-2-target": [
+            "Mercury_176575",
+            "Mercury_7056385"
+          ],
+          "step-2-gate": [
+            "Mercury_192238",
+            "Mercury_7026670"
+          ],
+          "preserve": [
+            "TIMSS_2003_8_pg34",
+            "TIMSS_2003_8_pg26",
+            "Mercury_7270375",
+            "Mercury_401734"
+          ],
+          "final-audit": [
+            "Mercury_7103338",
+            "Mercury_7176085",
+            "MCAS_1999_8_35",
+            "Mercury_7014070"
+          ]
+        },
+        "source_selection": {
+          "train": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 3141,
+            "population_examples": 2251,
+            "selected_ids": [
+              "Mercury_7188563",
+              "Mercury_7010010",
+              "Mercury_7112718",
+              "NYSEDREGENTS_2006_8_1",
+              "Mercury_176575",
+              "Mercury_7056385",
+              "Mercury_192238",
+              "Mercury_7026670",
+              "TIMSS_2003_8_pg34",
+              "TIMSS_2003_8_pg26",
+              "Mercury_7270375",
+              "Mercury_401734"
+            ]
+          },
+          "validation": {
+            "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+            "seed": 3141,
+            "population_examples": 570,
+            "selected_ids": [
+              "Mercury_7103338",
+              "Mercury_7176085",
+              "MCAS_1999_8_35",
+              "Mercury_7014070"
+            ]
+          }
+        }
+      }
+    },
+    "test": {
+      "selection_seed": 8675309,
+      "source_population_examples": 2376,
+      "eligible_examples": 2312,
+      "examples": 64,
+      "selected_ids": [
+        "VASoL_2010_3_13",
+        "MCAS_2004_9_7",
+        "MCAS_2005_8_20",
+        "Mercury_SC_401125",
+        "Mercury_SC_416521",
+        "Mercury_SC_400844",
+        "FCAT_2012_8_4",
+        "Mercury_SC_408709",
+        "Mercury_7239365",
+        "Mercury_7013370",
+        "Mercury_7018393",
+        "Mercury_7159880",
+        "Mercury_415686",
+        "Mercury_7179253",
+        "ACTAAP_2014_5_5",
+        "Mercury_SC_415338",
+        "Mercury_7283710",
+        "LEAP_2008_4_10286",
+        "Mercury_SC_406016",
+        "NYSEDREGENTS_2008_8_10",
+        "TIMSS_2011_8_pg101",
+        "Mercury_7007473",
+        "Mercury_7146195",
+        "MCAS_2005_8_17",
+        "Mercury_7099260",
+        "AKDE&ED_2012_8_7",
+        "Mercury_7173653",
+        "Mercury_7001715",
+        "Mercury_7090668",
+        "Mercury_SC_406663",
+        "Mercury_7239313",
+        "NYSEDREGENTS_2013_8_26",
+        "VASoL_2009_5_17",
+        "Mercury_SC_LBS10588",
+        "Mercury_SC_403011",
+        "Mercury_7252403",
+        "Mercury_404614",
+        "Mercury_SC_415335",
+        "Mercury_7200568",
+        "Mercury_416684",
+        "Mercury_7041055",
+        "Mercury_7007683",
+        "TIMSS_1995_8_Q11",
+        "Mercury_SC_408628",
+        "Mercury_7075110",
+        "MEA_2014_5_8",
+        "Mercury_SC_413631",
+        "VASoL_2011_5_1",
+        "MCAS_2015_8_6",
+        "Mercury_7146108",
+        "Mercury_405140",
+        "Mercury_7018428",
+        "Mercury_412298",
+        "Mercury_SC_401780",
+        "Mercury_7167038",
+        "MEA_2016_8_18",
+        "Mercury_SC_400836",
+        "Mercury_7041545",
+        "Mercury_SC_400583",
+        "Mercury_7115098",
+        "VASoL_2008_5_40",
+        "Mercury_401583",
+        "MCAS_2004_5_21",
+        "Mercury_7207113"
+      ],
+      "dataset_sha256": "6b765d879badf77e0b375e2c44d1ec974e50c97d74dfc7801c8209a68aa9ca9d",
+      "source_selection": {
+        "method": "ascending SHA-256 of UTF-8 seed:source_id, then source_id; no performance-based filtering",
+        "seed": 8675309,
+        "population_examples": 2312,
+        "selected_ids": [
+          "VASoL_2010_3_13",
+          "MCAS_2004_9_7",
+          "MCAS_2005_8_20",
+          "Mercury_SC_401125",
+          "Mercury_SC_416521",
+          "Mercury_SC_400844",
+          "FCAT_2012_8_4",
+          "Mercury_SC_408709",
+          "Mercury_7239365",
+          "Mercury_7013370",
+          "Mercury_7018393",
+          "Mercury_7159880",
+          "Mercury_415686",
+          "Mercury_7179253",
+          "ACTAAP_2014_5_5",
+          "Mercury_SC_415338",
+          "Mercury_7283710",
+          "LEAP_2008_4_10286",
+          "Mercury_SC_406016",
+          "NYSEDREGENTS_2008_8_10",
+          "TIMSS_2011_8_pg101",
+          "Mercury_7007473",
+          "Mercury_7146195",
+          "MCAS_2005_8_17",
+          "Mercury_7099260",
+          "AKDE&ED_2012_8_7",
+          "Mercury_7173653",
+          "Mercury_7001715",
+          "Mercury_7090668",
+          "Mercury_SC_406663",
+          "Mercury_7239313",
+          "NYSEDREGENTS_2013_8_26",
+          "VASoL_2009_5_17",
+          "Mercury_SC_LBS10588",
+          "Mercury_SC_403011",
+          "Mercury_7252403",
+          "Mercury_404614",
+          "Mercury_SC_415335",
+          "Mercury_7200568",
+          "Mercury_416684",
+          "Mercury_7041055",
+          "Mercury_7007683",
+          "TIMSS_1995_8_Q11",
+          "Mercury_SC_408628",
+          "Mercury_7075110",
+          "MEA_2014_5_8",
+          "Mercury_SC_413631",
+          "VASoL_2011_5_1",
+          "MCAS_2015_8_6",
+          "Mercury_7146108",
+          "Mercury_405140",
+          "Mercury_7018428",
+          "Mercury_412298",
+          "Mercury_SC_401780",
+          "Mercury_7167038",
+          "MEA_2016_8_18",
+          "Mercury_SC_400836",
+          "Mercury_7041545",
+          "Mercury_SC_400583",
+          "Mercury_7115098",
+          "VASoL_2008_5_40",
+          "Mercury_401583",
+          "MCAS_2004_5_21",
+          "Mercury_7207113"
+        ]
+      },
+      "prior_test_id_overlap": 0,
+      "prior_test_normalized_prompt_overlap": 0
+    },
+    "prior_record": {
+      "path": "docs/evidence/v0.3.0-arc-summary.json",
+      "sha256": "fc9b9c81ec202a1a84cb7c90d5e48b4c9a559bd2a7747c25b4a00da54a1fcbca",
+      "experiment_sha256": "f5dbc4cd88332d6853956dbdd95ab51bd23f26a4a5c995d6f270afffe265cb22"
+    },
+    "exclusion_policy": "Exclude all 64 test IDs evaluated in the v0.3 record before ranking remaining IDs by ascending SHA-256 of UTF-8 8675309:source_id, then source_id. No outcome or length filtering, truncation, retries or replacement sampling.",
+    "excluded_prior_test_ids": [
+      "Mercury_SC_405026",
+      "Mercury_7245158",
+      "Mercury_400752",
+      "VASoL_2008_5_11",
+      "Mercury_7014035",
+      "Mercury_SC_407507",
+      "NAEP_2000_8_S11+5",
+      "Mercury_7092190",
+      "NYSEDREGENTS_2013_8_22",
+      "ACTAAP_2007_7_17",
+      "Mercury_7056648",
+      "CSZ30263",
+      "Mercury_407259",
+      "Mercury_7217910",
+      "Mercury_7264145",
+      "MDSA_2008_5_23",
+      "Mercury_7263288",
+      "MDSA_2007_8_25",
+      "NCEOGA_2013_5_6",
+      "Mercury_7213483",
+      "Mercury_7234273",
+      "Mercury_181545",
+      "MSA_2012_8_9",
+      "Mercury_404096",
+      "Mercury_7220465",
+      "CSZ40385",
+      "Mercury_7140298",
+      "Mercury_7168718",
+      "ACTAAP_2008_5_5",
+      "Mercury_7029855",
+      "CSZ30499",
+      "TIMSS_2003_4_pg8",
+      "Mercury_402560",
+      "Mercury_7207078",
+      "Mercury_7163415",
+      "Mercury_SC_401155",
+      "TIMSS_2003_4_pg14",
+      "NYSEDREGENTS_2008_4_20",
+      "Mercury_7220955",
+      "CSZ_2009_8_CSZ30651",
+      "Mercury_7205573",
+      "NYSEDREGENTS_2012_8_9",
+      "Mercury_400620",
+      "Mercury_7014000",
+      "Mercury_7201040",
+      "Mercury_7015925",
+      "NYSEDREGENTS_2010_4_3",
+      "Mercury_SC_409574",
+      "Mercury_SC_401316",
+      "Mercury_416414",
+      "Mercury_414500",
+      "Mercury_SC_415394",
+      "WASL_2003_5_8",
+      "Mercury_7092243",
+      "Mercury_SC_400118",
+      "Mercury_402634",
+      "MDSA_2007_8_60",
+      "Mercury_192343",
+      "WASL_2005_5_10",
+      "NYSEDREGENTS_2010_4_23",
+      "Mercury_7171535",
+      "Mercury_400715",
+      "Mercury_SC_401779",
+      "Mercury_7080465"
+    ],
+    "excluded_prior_test_ids_sha256": "5f5c003e9d6bcf20bc822061c271139671172016b374d2776a716a8d1ef173d0",
+    "known_prior_audit_reuse": [
+      {
+        "cell_id": "seed-1729-tensor-1",
+        "audit_ids_previously_evaluated_in_v0_3": [
+          "AKDE&ED_2012_8_31",
+          "MCAS_2000_8_6",
+          "MCAS_2009_8_4",
+          "VASoL_2008_3_26"
+        ]
+      },
+      {
+        "cell_id": "seed-1729-tensor-2",
+        "audit_ids_previously_evaluated_in_v0_3": [
+          "AKDE&ED_2012_8_31",
+          "MCAS_2000_8_6",
+          "MCAS_2009_8_4",
+          "VASoL_2008_3_26"
+        ]
+      },
+      {
+        "cell_id": "seed-2718-tensor-1",
+        "audit_ids_previously_evaluated_in_v0_3": []
+      },
+      {
+        "cell_id": "seed-2718-tensor-2",
+        "audit_ids_previously_evaluated_in_v0_3": []
+      },
+      {
+        "cell_id": "seed-3141-tensor-1",
+        "audit_ids_previously_evaluated_in_v0_3": []
+      },
+      {
+        "cell_id": "seed-3141-tensor-2",
+        "audit_ids_previously_evaluated_in_v0_3": []
+      }
+    ],
+    "prior_audit_scope": "The four v0.3 validation audit inputs were already evaluated. Reusing them is disclosed, not treated as fresh independent validation. Other external uses and pretraining overlap remain unknown."
+  },
+  "assets": [
+    {
+      "kind": "model",
+      "name": "config.json",
+      "bytes": 861,
+      "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "generation_config.json",
+      "bytes": 132,
+      "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/generation_config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "merges.txt",
+      "bytes": 466391,
+      "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/merges.txt",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "model.safetensors",
+      "bytes": 269060552,
+      "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/model.safetensors",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "special_tokens_map.json",
+      "bytes": 655,
+      "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/special_tokens_map.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "tokenizer.json",
+      "bytes": 2104556,
+      "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "tokenizer_config.json",
+      "bytes": 3764,
+      "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer_config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "vocab.json",
+      "bytes": 800662,
+      "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/vocab.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/train-00000-of-00001.parquet",
+      "bytes": 330598,
+      "sha256": "b315db8a4be597dc7daa50a4e70d48dd7c990c32085629e6ccd8c926beaa80b5",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/train-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/validation-00000-of-00001.parquet",
+      "bytes": 86080,
+      "sha256": "ed890ff1e4cef7a7140d3a30dcea3ed2c9d467c6458f447ad9ef0176d8dcbb74",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/validation-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/test-00000-of-00001.parquet",
+      "bytes": 346257,
+      "sha256": "4160597d618ae851c7eb04e281574f3f654776216ac6b6641588d64527b47177",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/test-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    }
+  ],
+  "environment": {
+    "device": "cpu",
+    "dtype": "float32",
+    "intra_op_threads": 2,
+    "inter_op_threads": 2,
+    "runtime_parameter_limit": 150000000,
+    "known_buffer_budget_mib": 2048,
+    "deterministic_algorithms": true,
+    "torch_seed": 1729,
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python_version": "3.12.16",
+    "package_versions": {
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2",
+      "safetensors": "0.8.0",
+      "numpy": "2.5.5",
+      "pyarrow": "26.0.1"
+    },
+    "peak_process_rss_bytes": 1500635136
+  },
+  "runtime": {
+    "backend": "transformers",
+    "compute_dtype": "float32",
+    "device": "cpu",
+    "metadata": [
+      {
+        "name": "config.json",
+        "bytes": 861,
+        "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"
+      },
+      {
+        "name": "generation_config.json",
+        "bytes": 132,
+        "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"
+      },
+      {
+        "name": "merges.txt",
+        "bytes": 466391,
+        "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510"
+      },
+      {
+        "name": "special_tokens_map.json",
+        "bytes": 655,
+        "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52"
+      },
+      {
+        "name": "tokenizer.json",
+        "bytes": 2104556,
+        "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c"
+      },
+      {
+        "name": "tokenizer_config.json",
+        "bytes": 3764,
+        "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df"
+      },
+      {
+        "name": "vocab.json",
+        "bytes": 800662,
+        "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79"
+      }
+    ],
+    "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+    "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+    "checkpoint_binding": {
+      "renamed_parameters": 0,
+      "validated_derived_buffers": [],
+      "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+    }
+  },
+  "frozen_parameters": {
+    "seeds": [
+      1729,
+      2718,
+      3141
+    ],
+    "tensors": [
+      "model.norm.weight",
+      "model.layers.29.post_attention_layernorm.weight"
+    ],
+    "tensor_selection": "Two 576-value RMSNorm tensors, chosen by architectural position: the final model norm and final transformer block post-attention norm. No tensor search uses evaluation outcomes.",
+    "selection_seed_role": "Three deterministic selections of campaign data; no independently trained models or stochastic optimizer trials.",
+    "cell_campaigns": [
+      {
+        "id": "seed-1729-tensor-1",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-1729-tensor-1",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "67ddfa36f77583ab42756c10d12a58ac27369c0751a3200c9401dd214c369f00",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      },
+      {
+        "id": "seed-1729-tensor-2",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-1729-tensor-2",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "fdf11990adb7e6c9a536e8c851367c7a6703ac9cfacf42cfc3c8ae38278c223c",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      },
+      {
+        "id": "seed-2718-tensor-1",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-2718-tensor-1",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "8bcaac6c661ce6b85b35acb74bf0494beadf5af6cac88fe904a13c4ad9e48c32",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      },
+      {
+        "id": "seed-2718-tensor-2",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-2718-tensor-2",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "68f84942cce2d33c077159f359b10de03b92bf809710fc3f4f9a4cdbd79ce176",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      },
+      {
+        "id": "seed-3141-tensor-1",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-3141-tensor-1",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "3458216d23b42489494eb76a801bbc07efa477607af872b72a47dfcf3ed90cd9",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.norm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      },
+      {
+        "id": "seed-3141-tensor-2",
+        "campaign": {
+          "schema": "nwl-edit-campaign-v1",
+          "name": "ARC-Easy seed-3141-tensor-2",
+          "protect_previous_targets": true,
+          "max_cumulative_preserve_drop": 0.01,
+          "max_previous_target_drop": 0.01,
+          "max_audit_drop": 0.01,
+          "plan_sha256": "2001e1ce73de366ec5824a98359cb7ce6fb449acda886cf3c564b143776525fe",
+          "counts": {
+            "steps": 2,
+            "examples": 16,
+            "target_examples": 4,
+            "coordinate_budget": 128
+          }
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          },
+          {
+            "id": "arc-train-2",
+            "tensor": "model.layers.29.post_attention_layernorm.weight",
+            "step_size": 0.02,
+            "max_parameters": 64,
+            "max_backtracks": 4,
+            "min_target_gain": 0.0,
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01
+          }
+        ]
+      }
+    ],
+    "normalization": "sum",
+    "bootstrap_samples": 1000,
+    "bootstrap_seed": 1729
+  },
+  "data_reuse": {
+    "normalized_text": {
+      "pairs": [
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-1729-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-2718-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-2718-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-2",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-2",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-3141-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        }
+      ],
+      "declared_prompt_uses": 96,
+      "unique_campaign_prompts": 48,
+      "scope": "Shared campaign data across fixed cells is reported, not counted as independent evidence."
+    },
+    "shared_evaluation_examples": 64,
+    "evaluation_overlap_with_campaigns": 0,
+    "token_check_requires_model": false,
+    "selection_seed_role": "Caller-declared data-selection label; actual supplied rows are frozen. No resampling or optimizer randomization occurs here.",
+    "runtime_token_audit": {
+      "scheme": "nwl-mc-token-inputs-v1",
+      "checked_examples": 64,
+      "tokenized_dataset_sha256": "3020d2bd14219f37bf2cd212457fce488ccebdf5575ef612d613d0161492c21a",
+      "repeated_prompt_token_sequences": 0,
+      "duplicate_choice_token_sequences": 0,
+      "candidate_scores_per_checkpoint": 256,
+      "scope": "Exact encoded model inputs across all supplied splits, including empty-context EOT fallback"
+    },
+    "token_sequences": {
+      "pairs": [
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-1729-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-2718-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-2718-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-1729-tensor-2",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-2718-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-2",
+          "right": "seed-3141-tensor-1",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-2718-tensor-2",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 0,
+          "shared_audit_prompts": 0,
+          "audit_to_other_role_overlap": 0
+        },
+        {
+          "left": "seed-3141-tensor-1",
+          "right": "seed-3141-tensor-2",
+          "shared_campaign_prompts": 16,
+          "shared_audit_prompts": 4,
+          "audit_to_other_role_overlap": 0
+        }
+      ],
+      "declared_prompt_uses": 96,
+      "unique_campaign_prompts": 48,
+      "scope": "Shared campaign data across fixed cells is reported, not counted as independent evidence."
+    },
+    "token_overlap_with_evaluation": 0
+  },
+  "prior_test_token_check": {
+    "runtime_token_audit": {
+      "scheme": "nwl-mc-token-inputs-v1",
+      "checked_examples": 64,
+      "tokenized_dataset_sha256": "3020d2bd14219f37bf2cd212457fce488ccebdf5575ef612d613d0161492c21a",
+      "repeated_prompt_token_sequences": 0,
+      "duplicate_choice_token_sequences": 0,
+      "candidate_scores_per_checkpoint": 256,
+      "scope": "Exact encoded model inputs across all supplied splits, including empty-context EOT fallback"
+    },
+    "prior_test_token_prompt_overlap": 0,
+    "known_prior_test_contexts": 64,
+    "new_test_contexts": 64,
+    "scope": "Actual context-token hashes against the pinned v0.3 record using the same model/tokenizer source bytes. This does not detect semantic paraphrases or undocumented prior evaluation."
+  },
+  "baseline": {
+    "aggregate": {
+      "examples": 64,
+      "accuracy": 0.53125,
+      "accuracy_sum": 0.53125,
+      "accuracy_char": 0.5625,
+      "accuracy_token": 0.453125,
+      "gold_margin": 0.4492472968995571,
+      "gold_margin_sum": 0.4492472968995571,
+      "gold_margin_char": -0.021225076049206898,
+      "gold_margin_token": -0.42649934476222656,
+      "worst_gold_margin": -10.538116455078125,
+      "tie_examples": 0
+    },
+    "groups": {
+      "ARC-Easy": {
+        "examples": 64,
+        "accuracy": 0.53125,
+        "accuracy_sum": 0.53125,
+        "accuracy_char": 0.5625,
+        "accuracy_token": 0.453125,
+        "gold_margin": 0.4492472968995571,
+        "gold_margin_sum": 0.4492472968995571,
+        "gold_margin_char": -0.021225076049206898,
+        "gold_margin_token": -0.42649934476222656,
+        "worst_gold_margin": -10.538116455078125,
+        "tie_examples": 0
+      }
+    },
+    "cost": {
+      "elapsed_seconds": 41.542933123000694,
+      "model_forward_calls": 256,
+      "scored_continuation_tokens": 1184,
+      "input_tokens_with_repeated_contexts": 7528
+    }
+  },
+  "cells": [
+    {
+      "id": "seed-1729-tensor-1",
+      "selection_seed": 1729,
+      "tensors": [
+        "model.norm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "67ddfa36f77583ab42756c10d12a58ac27369c0751a3200c9401dd214c369f00",
+      "campaign_elapsed_seconds": 9.916706514999532,
+      "evaluation_elapsed_seconds": 36.84446897700036,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 0,
+        "matches": [],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "67ddfa36f77583ab42756c10d12a58ac27369c0751a3200c9401dd214c369f00",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 1,
+        "rejected_steps": 1,
+        "proposed_parameters": 4,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "873d6854ca2dcfbb4d745baa6c35923a1d2e1b7d405e8a3f8929ba49b0441d8f",
+        "audit_prompt_token_sha256": [
+          "a1b2ddb1ec90df3ee9f2adfc25a9b64472f9193837720917d83e173b52adda58",
+          "ace54d02dbc074518ef29feec5a86bcdb6ede59bcfe04916b1216f9d360f7b8d",
+          "a21b209d890354ab235d141629e98ec119fd76464c2ea71ea8bb3392e9e09f92",
+          "bf12a434b87bad3e8f3ef4d91923f320d416aa685400ee134484b4d62918455a"
+        ],
+        "cumulative_preserve_report": {
+          "before": -5.85582709312439,
+          "after": -5.85709148645401,
+          "change": -0.0012643933296203613,
+          "groups": {
+            "preserve": {
+              "before": -5.85582709312439,
+              "after": -5.85709148645401,
+              "change": -0.0012643933296203613,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0034122467041015625,
+          "worst_group_change": -0.0012643933296203613,
+          "max_absolute_example_change": 0.0034122467041015625
+        },
+        "target_report": {
+          "before": -5.643891155719757,
+          "after": -5.641641139984131,
+          "change": 0.0022500157356262207,
+          "groups": {
+            "step-1-target": {
+              "before": -3.89432942867279,
+              "after": -3.893852710723877,
+              "change": 0.00047671794891313013,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -7.393452882766724,
+              "after": -7.389429569244385,
+              "change": 0.004023313522338867,
+              "examples": 2
+            }
+          },
+          "worst_example_change": -0.0006043910980224609,
+          "worst_group_change": 0.00047671794891313013,
+          "max_absolute_example_change": 0.005218505859375
+        },
+        "audit_report": {
+          "before": -5.160978853702545,
+          "after": -5.160272359848022,
+          "change": 0.0007064938545235933,
+          "groups": {
+            "final-audit": {
+              "before": -5.160978853702545,
+              "after": -5.160272359848022,
+              "change": 0.0007064938545235933,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0007686614990234375,
+          "worst_group_change": 0.0007064938545235933,
+          "max_absolute_example_change": 0.0028374195098876953
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": 0.0,
+          "worst_change_from_best": 0.0,
+          "backward_transfer_mean": null,
+          "backward_transfer_step_count": 0,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": false,
+            "reason": "The independent holdout gate rejected the selected candidate; no further step was tried.",
+            "local_proposal": {
+              "accepted": false,
+              "rejection_reason": "The independent holdout gate rejected the selected candidate; no further step was tried.",
+              "target_change": 0.015422344207763228,
+              "preserve_change": -8.940696716397412e-05,
+              "holdout_evaluated": true,
+              "step_l2": 0.017469281074217108,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.8073805694707049,
+              "proposed_parameters": 0,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.017469281074217108,
+                  "target_change": 0.015422344207763228,
+                  "worst_preserve_example_change": -0.008585929870605469,
+                  "worst_preserve_group_change": -8.940696716397412e-05,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.029325008392333984,
+              "holdout_worst_group_change": -0.0072917938232421875
+            },
+            "cumulative_preserve_report": null
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.004023313522338867,
+              "preserve_change": -0.0012643933296203613,
+              "holdout_evaluated": true,
+              "step_l2": 0.015625,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.6331457362945007,
+              "proposed_parameters": 4,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.015625,
+                  "target_change": 0.004023313522338867,
+                  "worst_preserve_example_change": -0.0034122467041015625,
+                  "worst_preserve_group_change": -0.0012643933296203613,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -4.38690185546875e-05,
+              "holdout_worst_group_change": 0.0004552602767944336
+            },
+            "cumulative_preserve_report": {
+              "before": -5.85582709312439,
+              "after": -5.85709148645401,
+              "change": -0.0012643933296203613,
+              "groups": {
+                "preserve": {
+                  "before": -5.85582709312439,
+                  "after": -5.85709148645401,
+                  "change": -0.0012643933296203613,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0034122467041015625,
+              "worst_group_change": -0.0012643933296203613,
+              "max_absolute_example_change": 0.0034122467041015625
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.53125,
+          "accuracy_sum": 0.53125,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.44921040534973145,
+          "gold_margin_sum": 0.44921040534973145,
+          "gold_margin_char": -0.021203735916819316,
+          "gold_margin_token": -0.4264441023404679,
+          "worst_gold_margin": -10.54842758178711,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.53125,
+            "accuracy_sum": 0.53125,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.44921040534973145,
+            "gold_margin_sum": 0.44921040534973145,
+            "gold_margin_char": -0.021203735916819316,
+            "gold_margin_token": -0.4264441023404679,
+            "worst_gold_margin": -10.54842758178711,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 36.84193619600046,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -3.6891549825668335e-05,
+            "gold_margin_sum": -3.6891549825668335e-05,
+            "gold_margin_char": 2.1340132387582568e-05,
+            "gold_margin_token": 5.524242175865453e-05
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.010311126708984375,
+            "gold_margin_sum": -0.010311126708984375,
+            "gold_margin_char": -0.00045496378189469056,
+            "gold_margin_token": -0.002773761749267578
+          },
+          "wins": 0,
+          "losses": 0,
+          "flips": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -3.6891549825668335e-05,
+              "gold_margin_sum": -3.6891549825668335e-05,
+              "gold_margin_char": 2.1340132387582568e-05,
+              "gold_margin_token": 5.524242175865453e-05
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.010311126708984375,
+              "gold_margin_sum": -0.010311126708984375,
+              "gold_margin_char": -0.00045496378189469056,
+              "gold_margin_token": -0.002773761749267578
+            },
+            "wins": 0,
+            "losses": 0,
+            "flips": 0
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 34,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    },
+    {
+      "id": "seed-1729-tensor-2",
+      "selection_seed": 1729,
+      "tensors": [
+        "model.layers.29.post_attention_layernorm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "fdf11990adb7e6c9a536e8c851367c7a6703ac9cfacf42cfc3c8ae38278c223c",
+      "campaign_elapsed_seconds": 12.490299978000621,
+      "evaluation_elapsed_seconds": 38.404806174999976,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 1,
+        "matches": [
+          {
+            "cell_id": "seed-1729-tensor-1",
+            "shared_audit_prompt_token_sha256": [
+              "a1b2ddb1ec90df3ee9f2adfc25a9b64472f9193837720917d83e173b52adda58",
+              "a21b209d890354ab235d141629e98ec119fd76464c2ea71ea8bb3392e9e09f92",
+              "ace54d02dbc074518ef29feec5a86bcdb6ede59bcfe04916b1216f9d360f7b8d",
+              "bf12a434b87bad3e8f3ef4d91923f320d416aa685400ee134484b4d62918455a"
+            ]
+          }
+        ],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "fdf11990adb7e6c9a536e8c851367c7a6703ac9cfacf42cfc3c8ae38278c223c",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 2,
+        "rejected_steps": 0,
+        "proposed_parameters": 53,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "873d6854ca2dcfbb4d745baa6c35923a1d2e1b7d405e8a3f8929ba49b0441d8f",
+        "audit_prompt_token_sha256": [
+          "a1b2ddb1ec90df3ee9f2adfc25a9b64472f9193837720917d83e173b52adda58",
+          "ace54d02dbc074518ef29feec5a86bcdb6ede59bcfe04916b1216f9d360f7b8d",
+          "a21b209d890354ab235d141629e98ec119fd76464c2ea71ea8bb3392e9e09f92",
+          "bf12a434b87bad3e8f3ef4d91923f320d416aa685400ee134484b4d62918455a"
+        ],
+        "cumulative_preserve_report": {
+          "before": -5.85582709312439,
+          "after": -5.85426390171051,
+          "change": 0.0015631914138793945,
+          "groups": {
+            "preserve": {
+              "before": -5.85582709312439,
+              "after": -5.85426390171051,
+              "change": 0.0015631914138793945,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0002484321594238281,
+          "worst_group_change": 0.0015631914138793945,
+          "max_absolute_example_change": 0.0043468475341796875
+        },
+        "target_report": {
+          "before": -5.643891155719757,
+          "after": -5.617794871330261,
+          "change": 0.02609628438949585,
+          "groups": {
+            "step-1-target": {
+              "before": -3.89432942867279,
+              "after": -3.857744693756104,
+              "change": 0.036584734916686124,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -7.393452882766724,
+              "after": -7.377845048904419,
+              "change": 0.015607833862304688,
+              "examples": 2
+            }
+          },
+          "worst_example_change": 0.004480600357055664,
+          "worst_group_change": 0.015607833862304688,
+          "max_absolute_example_change": 0.06868886947631836
+        },
+        "audit_report": {
+          "before": -5.160978853702545,
+          "after": -5.152689874172212,
+          "change": 0.008288979530333584,
+          "groups": {
+            "final-audit": {
+              "before": -5.160978853702545,
+              "after": -5.152689874172212,
+              "change": 0.008288979530333584,
+              "examples": 4
+            }
+          },
+          "worst_example_change": 0.0018286705017089844,
+          "worst_group_change": 0.008288979530333584,
+          "max_absolute_example_change": 0.015911102294921875
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-1",
+              "examples": 2,
+              "mean_change_since_acceptance": -0.0007982254028320314,
+              "worst_change_since_acceptance": -0.0011138916015625
+            },
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": -0.0011138916015625,
+          "worst_change_from_best": -0.0011138916015625,
+          "backward_transfer_mean": -0.0007982254028320314,
+          "backward_transfer_step_count": 1,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.037382960319518155,
+              "preserve_change": 0.0019538402557373047,
+              "holdout_evaluated": true,
+              "step_l2": 0.019236050394133015,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.8285979823948497,
+              "proposed_parameters": 49,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.019236050394133015,
+                  "target_change": 0.037382960319518155,
+                  "worst_preserve_example_change": -0.0009140968322753906,
+                  "worst_preserve_group_change": 0.0019538402557373047,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.004150867462158203,
+              "holdout_worst_group_change": 0.0029757022857666016
+            },
+            "cumulative_preserve_report": {
+              "before": -5.85582709312439,
+              "after": -5.853873252868652,
+              "change": 0.0019538402557373047,
+              "groups": {
+                "preserve": {
+                  "before": -5.85582709312439,
+                  "after": -5.853873252868652,
+                  "change": 0.0019538402557373047,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0009140968322753906,
+              "worst_group_change": 0.0019538402557373047,
+              "max_absolute_example_change": 0.004710197448730469
+            }
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.0027871131896972656,
+              "preserve_change": -0.0005265076955156545,
+              "holdout_evaluated": true,
+              "step_l2": 0.004784159653873394,
+              "trust_radius": 0.02,
+              "constraint_rank": 6,
+              "retained_gradient_fraction": 0.2104729887444682,
+              "proposed_parameters": 6,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.021035800027869155,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.010697706201272776,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.004784159653873394,
+                  "target_change": 0.0027871131896972656,
+                  "worst_preserve_example_change": -0.0015420913696289062,
+                  "worst_preserve_group_change": -0.0007982254028320312,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": 0.0017406940460205078,
+              "holdout_worst_group_change": 0.0028506517410260557
+            },
+            "cumulative_preserve_report": {
+              "before": -5.85582709312439,
+              "after": -5.85426390171051,
+              "change": 0.0015631914138793945,
+              "groups": {
+                "preserve": {
+                  "before": -5.85582709312439,
+                  "after": -5.85426390171051,
+                  "change": 0.0015631914138793945,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0002484321594238281,
+              "worst_group_change": 0.0015631914138793945,
+              "max_absolute_example_change": 0.0043468475341796875
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.546875,
+          "accuracy_sum": 0.546875,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.4490862488746643,
+          "gold_margin_sum": 0.4490862488746643,
+          "gold_margin_char": -0.021120275346616153,
+          "gold_margin_token": -0.42522447447831413,
+          "worst_gold_margin": -10.517030715942383,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.546875,
+            "accuracy_sum": 0.546875,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.4490862488746643,
+            "gold_margin_sum": 0.4490862488746643,
+            "gold_margin_char": -0.021120275346616153,
+            "gold_margin_token": -0.42522447447831413,
+            "worst_gold_margin": -10.517030715942383,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 38.40238012699956,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.015625,
+            "accuracy_sum": 0.015625,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.000161048024892807,
+            "gold_margin_sum": -0.000161048024892807,
+            "gold_margin_char": 0.00010480070259074594,
+            "gold_margin_token": 0.0012748702839124396
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.039306640625,
+            "gold_margin_sum": -0.039306640625,
+            "gold_margin_char": -0.003358877622164247,
+            "gold_margin_token": -0.018016815185546875
+          },
+          "wins": 1,
+          "losses": 0,
+          "flips": 2
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.015625,
+              "accuracy_sum": 0.015625,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.000161048024892807,
+              "gold_margin_sum": -0.000161048024892807,
+              "gold_margin_char": 0.00010480070259074594,
+              "gold_margin_token": 0.0012748702839124396
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.039306640625,
+              "gold_margin_sum": -0.039306640625,
+              "gold_margin_char": -0.003358877622164247,
+              "gold_margin_token": -0.018016815185546875
+            },
+            "wins": 1,
+            "losses": 0,
+            "flips": 2
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 35,
+          "wins": 1,
+          "losses": 0,
+          "flips": 2,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    },
+    {
+      "id": "seed-2718-tensor-1",
+      "selection_seed": 2718,
+      "tensors": [
+        "model.norm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "8bcaac6c661ce6b85b35acb74bf0494beadf5af6cac88fe904a13c4ad9e48c32",
+      "campaign_elapsed_seconds": 12.77415142999962,
+      "evaluation_elapsed_seconds": 40.328011053999944,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 2,
+        "matches": [],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "8bcaac6c661ce6b85b35acb74bf0494beadf5af6cac88fe904a13c4ad9e48c32",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 1,
+        "rejected_steps": 1,
+        "proposed_parameters": 1,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "50992e3652e6b7fa1c724f5e0df09e64f3ed32fdf9bed96128235a320eb86cfd",
+        "audit_prompt_token_sha256": [
+          "4ab5c2a9ff4e597490baeccbd3ec380b3a41ffe9e3f6066c9151acd6bc652465",
+          "1f9b8385fe89f3c82122ed052e7f4ee42bd0321ac9bbfacf8308e776d9c8d93d",
+          "4df4596fb62dc33c51633e71e2ac0c2e6e5f087e62dc5bde1882477c4479a7d4",
+          "d8cbcb2cbb03623554b6ace1389299ba0cb3782e343de253c422111ff42466f2"
+        ],
+        "cumulative_preserve_report": {
+          "before": -3.5926597714424138,
+          "after": -3.5928607285022736,
+          "change": -0.0002009570598597854,
+          "groups": {
+            "preserve": {
+              "before": -3.5926597714424138,
+              "after": -3.5928607285022736,
+              "change": -0.0002009570598597854,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0017189979553222656,
+          "worst_group_change": -0.0002009570598597854,
+          "max_absolute_example_change": 0.0030241012573242188
+        },
+        "target_report": {
+          "before": -5.085216403007507,
+          "after": -5.085458278656006,
+          "change": -0.00024187564849853516,
+          "groups": {
+            "step-1-target": {
+              "before": -5.2310709953308105,
+              "after": -5.233959436416626,
+              "change": -0.0028884410858154297,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -4.939361810684204,
+              "after": -4.936957120895386,
+              "change": 0.0024046897888183594,
+              "examples": 2
+            }
+          },
+          "worst_example_change": -0.0031595230102539062,
+          "worst_group_change": -0.0028884410858154297,
+          "max_absolute_example_change": 0.0031595230102539062
+        },
+        "audit_report": {
+          "before": -4.90699702501297,
+          "after": -4.908003211021423,
+          "change": -0.0010061860084533691,
+          "groups": {
+            "final-audit": {
+              "before": -4.90699702501297,
+              "after": -4.908003211021423,
+              "change": -0.0010061860084533691,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.001737356185913086,
+          "worst_group_change": -0.0010061860084533691,
+          "max_absolute_example_change": 0.001737356185913086
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": 0.0,
+          "worst_change_from_best": 0.0,
+          "backward_transfer_mean": null,
+          "backward_transfer_step_count": 0,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": false,
+            "reason": "No measured line-search candidate passed the target, preservation, and trust-radius gates.",
+            "local_proposal": {
+              "accepted": false,
+              "rejection_reason": "No measured line-search candidate passed the target, preservation, and trust-radius gates.",
+              "target_change": 0.0,
+              "preserve_change": 0.0,
+              "holdout_evaluated": false,
+              "step_l2": 0.0,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.29113900464841896,
+              "proposed_parameters": 0,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.011048543456039806,
+                  "target_change": -0.002057313919067383,
+                  "worst_preserve_example_change": -0.005020618438720703,
+                  "worst_preserve_group_change": 0.0018795430660252244,
+                  "accepted_for_holdout": false,
+                  "reason": "Measured target gain did not exceed min_target_gain."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.0078125,
+                  "target_change": -0.0008270740509033203,
+                  "worst_preserve_example_change": -0.001697540283203125,
+                  "worst_preserve_group_change": 0.002340167760849443,
+                  "accepted_for_holdout": false,
+                  "reason": "Measured target gain did not exceed min_target_gain."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.0,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "All changes rounded to zero in the checkpoint dtype."
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": null,
+              "holdout_worst_group_change": null
+            },
+            "cumulative_preserve_report": null
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.0024046897888183594,
+              "preserve_change": -0.0002009570598597854,
+              "holdout_evaluated": true,
+              "step_l2": 0.0078125,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.3028039766014924,
+              "proposed_parameters": 1,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.0078125,
+                  "target_change": 0.0024046897888183594,
+                  "worst_preserve_example_change": -0.0017189979553222656,
+                  "worst_preserve_group_change": -0.0002009570598597854,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.0004544258117675781,
+              "holdout_worst_group_change": -0.00030350685119628906
+            },
+            "cumulative_preserve_report": {
+              "before": -3.5926597714424138,
+              "after": -3.5928607285022736,
+              "change": -0.0002009570598597854,
+              "groups": {
+                "preserve": {
+                  "before": -3.5926597714424138,
+                  "after": -3.5928607285022736,
+                  "change": -0.0002009570598597854,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0017189979553222656,
+              "worst_group_change": -0.0002009570598597854,
+              "max_absolute_example_change": 0.0030241012573242188
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.53125,
+          "accuracy_sum": 0.53125,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.4480753019452095,
+          "gold_margin_sum": 0.4480753019452095,
+          "gold_margin_char": -0.02123321925669812,
+          "gold_margin_token": -0.4264928118281422,
+          "worst_gold_margin": -10.529674530029297,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.53125,
+            "accuracy_sum": 0.53125,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.4480753019452095,
+            "gold_margin_sum": 0.4480753019452095,
+            "gold_margin_char": -0.02123321925669812,
+            "gold_margin_token": -0.4264928118281422,
+            "worst_gold_margin": -10.529674530029297,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 40.32578916499915,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.0011719949543476105,
+            "gold_margin_sum": -0.0011719949543476105,
+            "gold_margin_char": -8.143207491219905e-06,
+            "gold_margin_token": 6.532934084403641e-06
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.03390693664550781,
+            "gold_margin_sum": -0.03390693664550781,
+            "gold_margin_char": -0.0013498306274415395,
+            "gold_margin_token": -0.006749153137207031
+          },
+          "wins": 0,
+          "losses": 0,
+          "flips": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.0011719949543476105,
+              "gold_margin_sum": -0.0011719949543476105,
+              "gold_margin_char": -8.143207491219905e-06,
+              "gold_margin_token": 6.532934084403641e-06
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.03390693664550781,
+              "gold_margin_sum": -0.03390693664550781,
+              "gold_margin_char": -0.0013498306274415395,
+              "gold_margin_token": -0.006749153137207031
+            },
+            "wins": 0,
+            "losses": 0,
+            "flips": 0
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 34,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    },
+    {
+      "id": "seed-2718-tensor-2",
+      "selection_seed": 2718,
+      "tensors": [
+        "model.layers.29.post_attention_layernorm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "68f84942cce2d33c077159f359b10de03b92bf809710fc3f4f9a4cdbd79ce176",
+      "campaign_elapsed_seconds": 12.857173635000436,
+      "evaluation_elapsed_seconds": 45.075912987000265,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 3,
+        "matches": [
+          {
+            "cell_id": "seed-2718-tensor-1",
+            "shared_audit_prompt_token_sha256": [
+              "1f9b8385fe89f3c82122ed052e7f4ee42bd0321ac9bbfacf8308e776d9c8d93d",
+              "4ab5c2a9ff4e597490baeccbd3ec380b3a41ffe9e3f6066c9151acd6bc652465",
+              "4df4596fb62dc33c51633e71e2ac0c2e6e5f087e62dc5bde1882477c4479a7d4",
+              "d8cbcb2cbb03623554b6ace1389299ba0cb3782e343de253c422111ff42466f2"
+            ]
+          }
+        ],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "68f84942cce2d33c077159f359b10de03b92bf809710fc3f4f9a4cdbd79ce176",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 2,
+        "rejected_steps": 0,
+        "proposed_parameters": 7,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "50992e3652e6b7fa1c724f5e0df09e64f3ed32fdf9bed96128235a320eb86cfd",
+        "audit_prompt_token_sha256": [
+          "4ab5c2a9ff4e597490baeccbd3ec380b3a41ffe9e3f6066c9151acd6bc652465",
+          "1f9b8385fe89f3c82122ed052e7f4ee42bd0321ac9bbfacf8308e776d9c8d93d",
+          "4df4596fb62dc33c51633e71e2ac0c2e6e5f087e62dc5bde1882477c4479a7d4",
+          "d8cbcb2cbb03623554b6ace1389299ba0cb3782e343de253c422111ff42466f2"
+        ],
+        "cumulative_preserve_report": {
+          "before": -3.5926597714424138,
+          "after": -3.59308660030365,
+          "change": -0.0004268288612361282,
+          "groups": {
+            "preserve": {
+              "before": -3.5926597714424138,
+              "after": -3.59308660030365,
+              "change": -0.0004268288612361282,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0027151107788085938,
+          "worst_group_change": -0.0004268288612361282,
+          "max_absolute_example_change": 0.0027151107788085938
+        },
+        "target_report": {
+          "before": -5.085216403007507,
+          "after": -5.083780646324158,
+          "change": 0.0014357566833496094,
+          "groups": {
+            "step-1-target": {
+              "before": -5.2310709953308105,
+              "after": -5.229459762573242,
+              "change": 0.0016112327575683594,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -4.939361810684204,
+              "after": -4.938101530075073,
+              "change": 0.0012602806091308594,
+              "examples": 2
+            }
+          },
+          "worst_example_change": -0.00028228759765625,
+          "worst_group_change": 0.0012602806091308594,
+          "max_absolute_example_change": 0.0035047531127929688
+        },
+        "audit_report": {
+          "before": -4.90699702501297,
+          "after": -4.90775603055954,
+          "change": -0.0007590055465698242,
+          "groups": {
+            "final-audit": {
+              "before": -4.90699702501297,
+              "after": -4.90775603055954,
+              "change": -0.0007590055465698242,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0013985633850097656,
+          "worst_group_change": -0.0007590055465698242,
+          "max_absolute_example_change": 0.0013985633850097656
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-1",
+              "examples": 2,
+              "mean_change_since_acceptance": -0.0017726421356201172,
+              "worst_change_since_acceptance": -0.002533435821533203
+            },
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": -0.002533435821533203,
+          "worst_change_from_best": -0.002533435821533203,
+          "backward_transfer_mean": -0.0017726421356201172,
+          "backward_transfer_step_count": 1,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.0033838748931884766,
+              "preserve_change": -0.0006619691848750442,
+              "holdout_evaluated": true,
+              "step_l2": 0.004367320268554277,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.08882170774974882,
+              "proposed_parameters": 5,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.020203282095290237,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.01171875,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.004367320268554277,
+                  "target_change": 0.0033838748931884766,
+                  "worst_preserve_example_change": -0.0018639564514160156,
+                  "worst_preserve_group_change": -0.0006619691848750442,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.0017290115356445312,
+              "holdout_worst_group_change": -0.0012886524200448335
+            },
+            "cumulative_preserve_report": {
+              "before": -3.5926597714424138,
+              "after": -3.593321740627289,
+              "change": -0.0006619691848750442,
+              "groups": {
+                "preserve": {
+                  "before": -3.5926597714424138,
+                  "after": -3.593321740627289,
+                  "change": -0.0006619691848750442,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0018639564514160156,
+              "worst_group_change": -0.0006619691848750442,
+              "max_absolute_example_change": 0.0018639564514160156
+            }
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.0005295276641845703,
+              "preserve_change": -0.00043412049611468717,
+              "holdout_evaluated": true,
+              "step_l2": 0.00390625,
+              "trust_radius": 0.02,
+              "constraint_rank": 6,
+              "retained_gradient_fraction": 0.11463952537241216,
+              "proposed_parameters": 4,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.021035800027869155,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.011554843326366438,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.00390625,
+                  "target_change": 0.0005295276641845703,
+                  "worst_preserve_example_change": -0.002533435821533203,
+                  "worst_preserve_group_change": -0.0017726421356201172,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.000392913818359375,
+              "holdout_worst_group_change": -0.00022840499877929688
+            },
+            "cumulative_preserve_report": {
+              "before": -3.5926597714424138,
+              "after": -3.59308660030365,
+              "change": -0.0004268288612361282,
+              "groups": {
+                "preserve": {
+                  "before": -3.5926597714424138,
+                  "after": -3.59308660030365,
+                  "change": -0.0004268288612361282,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0027151107788085938,
+              "worst_group_change": -0.0004268288612361282,
+              "max_absolute_example_change": 0.0027151107788085938
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.53125,
+          "accuracy_sum": 0.53125,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.4497663974761963,
+          "gold_margin_sum": 0.4497663974761963,
+          "gold_margin_char": -0.021193918330560804,
+          "gold_margin_token": -0.4263209435717884,
+          "worst_gold_margin": -10.538431167602539,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.53125,
+            "accuracy_sum": 0.53125,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.4497663974761963,
+            "gold_margin_sum": 0.4497663974761963,
+            "gold_margin_char": -0.021193918330560804,
+            "gold_margin_token": -0.4263209435717884,
+            "worst_gold_margin": -10.538431167602539,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 45.07405979699979,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": 0.0005191005766391754,
+            "gold_margin_sum": 0.0005191005766391754,
+            "gold_margin_char": 3.115771864609703e-05,
+            "gold_margin_token": 0.0001784011904381634
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.00727081298828125,
+            "gold_margin_sum": -0.00727081298828125,
+            "gold_margin_char": -0.0005625811490145294,
+            "gold_margin_token": -0.004525661468505859
+          },
+          "wins": 0,
+          "losses": 0,
+          "flips": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": 0.0005191005766391754,
+              "gold_margin_sum": 0.0005191005766391754,
+              "gold_margin_char": 3.115771864609703e-05,
+              "gold_margin_token": 0.0001784011904381634
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.00727081298828125,
+              "gold_margin_sum": -0.00727081298828125,
+              "gold_margin_char": -0.0005625811490145294,
+              "gold_margin_token": -0.004525661468505859
+            },
+            "wins": 0,
+            "losses": 0,
+            "flips": 0
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 34,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    },
+    {
+      "id": "seed-3141-tensor-1",
+      "selection_seed": 3141,
+      "tensors": [
+        "model.norm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "3458216d23b42489494eb76a801bbc07efa477607af872b72a47dfcf3ed90cd9",
+      "campaign_elapsed_seconds": 12.90855197699966,
+      "evaluation_elapsed_seconds": 40.65135708700109,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 4,
+        "matches": [],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "3458216d23b42489494eb76a801bbc07efa477607af872b72a47dfcf3ed90cd9",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 2,
+        "rejected_steps": 0,
+        "proposed_parameters": 9,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "d87ff9114557e1927b3d88a5fecbec18961eb71dd031c825b99c8fadac8de40e",
+        "audit_prompt_token_sha256": [
+          "495cc554b81da8e0c0ee688b7de50c2aa088b3fde41db9cca2edf1ccfba25125",
+          "cf5971c98e64e403154d7410e43ae28c94d1dc4c854d526e880910249d0fb2c4",
+          "d131e0df1081fdc698e1589c2538d51e45db39cbd201eaa9db7f70704a7a7b26",
+          "0137a2068526012b3eb41f478fa5ca6cdb569b02129ed7e9ea7be7788c81bd7a"
+        ],
+        "cumulative_preserve_report": {
+          "before": -4.53843829035759,
+          "after": -4.535160779953003,
+          "change": 0.003277510404586792,
+          "groups": {
+            "preserve": {
+              "before": -4.53843829035759,
+              "after": -4.535160779953003,
+              "change": 0.003277510404586792,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0006049871444702148,
+          "worst_group_change": 0.003277510404586792,
+          "max_absolute_example_change": 0.00768733024597168
+        },
+        "target_report": {
+          "before": -6.470262765884399,
+          "after": -6.464216113090515,
+          "change": 0.006046652793884277,
+          "groups": {
+            "step-1-target": {
+              "before": -5.447142362594604,
+              "after": -5.4418723583221436,
+              "change": 0.005270004272460049,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -7.493383169174194,
+              "after": -7.486559867858887,
+              "change": 0.006823301315307617,
+              "examples": 2
+            }
+          },
+          "worst_example_change": 0.003455638885498047,
+          "worst_group_change": 0.005270004272460049,
+          "max_absolute_example_change": 0.0094451904296875
+        },
+        "audit_report": {
+          "before": -5.463353216648102,
+          "after": -5.462099879980087,
+          "change": 0.0012533366680145264,
+          "groups": {
+            "final-audit": {
+              "before": -5.463353216648102,
+              "after": -5.462099879980087,
+              "change": 0.0012533366680145264,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.00043582916259765625,
+          "worst_group_change": 0.0012533366680145264,
+          "max_absolute_example_change": 0.0037384033203125
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-1",
+              "examples": 2,
+              "mean_change_since_acceptance": -0.0005540847778320312,
+              "worst_change_since_acceptance": -0.0015807151794433594
+            },
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": -0.0015807151794433594,
+          "worst_change_from_best": -0.0015807151794433594,
+          "backward_transfer_mean": -0.0005540847778320312,
+          "backward_transfer_step_count": 1,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.005824089050292081,
+              "preserve_change": 0.0034116804599761963,
+              "holdout_evaluated": true,
+              "step_l2": 0.013531646934131853,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.315552829243424,
+              "proposed_parameters": 3,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.013531646934131853,
+                  "target_change": 0.005824089050292081,
+                  "worst_preserve_example_change": 2.0623207092285156e-05,
+                  "worst_preserve_group_change": 0.0034116804599761963,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": 0.001100778579711914,
+              "holdout_worst_group_change": 0.0011352300643920898
+            },
+            "cumulative_preserve_report": {
+              "before": -4.53843829035759,
+              "after": -4.5350266098976135,
+              "change": 0.0034116804599761963,
+              "groups": {
+                "preserve": {
+                  "before": -4.53843829035759,
+                  "after": -4.5350266098976135,
+                  "change": 0.0034116804599761963,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": 2.0623207092285156e-05,
+              "worst_group_change": 0.0034116804599761963,
+              "max_absolute_example_change": 0.007828235626220703
+            }
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.004544496536254883,
+              "preserve_change": -0.00027414162953665056,
+              "holdout_evaluated": true,
+              "step_l2": 0.01790068630842125,
+              "trust_radius": 0.02,
+              "constraint_rank": 6,
+              "retained_gradient_fraction": 0.3036145466774603,
+              "proposed_parameters": 6,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.01790068630842125,
+                  "target_change": 0.004544496536254883,
+                  "worst_preserve_example_change": -0.0015807151794433594,
+                  "worst_preserve_group_change": -0.0005540847778320312,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.0002841949462890625,
+              "holdout_worst_group_change": -4.100799560546875e-05
+            },
+            "cumulative_preserve_report": {
+              "before": -4.53843829035759,
+              "after": -4.535160779953003,
+              "change": 0.003277510404586792,
+              "groups": {
+                "preserve": {
+                  "before": -4.53843829035759,
+                  "after": -4.535160779953003,
+                  "change": 0.003277510404586792,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0006049871444702148,
+              "worst_group_change": 0.003277510404586792,
+              "max_absolute_example_change": 0.00768733024597168
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.546875,
+          "accuracy_sum": 0.546875,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.4500984624028206,
+          "gold_margin_sum": 0.4500984624028206,
+          "gold_margin_char": -0.02120135623349008,
+          "gold_margin_token": -0.42644647662709284,
+          "worst_gold_margin": -10.527791976928711,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.546875,
+            "accuracy_sum": 0.546875,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.4500984624028206,
+            "gold_margin_sum": 0.4500984624028206,
+            "gold_margin_char": -0.02120135623349008,
+            "gold_margin_token": -0.42644647662709284,
+            "worst_gold_margin": -10.527791976928711,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 40.64752265599964,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.015625,
+            "accuracy_sum": 0.015625,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": 0.0008511655032634735,
+            "gold_margin_sum": 0.0008511655032634735,
+            "gold_margin_char": 2.371981571682195e-05,
+            "gold_margin_token": 5.286813513373338e-05
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.01924419403076172,
+            "gold_margin_sum": -0.01924419403076172,
+            "gold_margin_char": -0.000867009162902832,
+            "gold_margin_token": -0.008121013641357422
+          },
+          "wins": 1,
+          "losses": 0,
+          "flips": 1
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.015625,
+              "accuracy_sum": 0.015625,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": 0.0008511655032634735,
+              "gold_margin_sum": 0.0008511655032634735,
+              "gold_margin_char": 2.371981571682195e-05,
+              "gold_margin_token": 5.286813513373338e-05
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.01924419403076172,
+              "gold_margin_sum": -0.01924419403076172,
+              "gold_margin_char": -0.000867009162902832,
+              "gold_margin_token": -0.008121013641357422
+            },
+            "wins": 1,
+            "losses": 0,
+            "flips": 1
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 35,
+          "wins": 1,
+          "losses": 0,
+          "flips": 1,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    },
+    {
+      "id": "seed-3141-tensor-2",
+      "selection_seed": 3141,
+      "tensors": [
+        "model.layers.29.post_attention_layernorm.weight"
+      ],
+      "status": "completed",
+      "phase": "completed",
+      "campaign_plan_sha256": "2001e1ce73de366ec5824a98359cb7ce6fb449acda886cf3c564b143776525fe",
+      "campaign_elapsed_seconds": 15.997458047000691,
+      "evaluation_elapsed_seconds": 43.36628946199926,
+      "audit_reuse_within_study": {
+        "current_audit_evaluated": true,
+        "previous_evaluated_audit_cells": 5,
+        "matches": [
+          {
+            "cell_id": "seed-3141-tensor-1",
+            "shared_audit_prompt_token_sha256": [
+              "0137a2068526012b3eb41f478fa5ca6cdb569b02129ed7e9ea7be7788c81bd7a",
+              "495cc554b81da8e0c0ee688b7de50c2aa088b3fde41db9cca2edf1ccfba25125",
+              "cf5971c98e64e403154d7410e43ae28c94d1dc4c854d526e880910249d0fb2c4",
+              "d131e0df1081fdc698e1589c2538d51e45db39cbd201eaa9db7f70704a7a7b26"
+            ]
+          }
+        ],
+        "scope": "Current declared audit versus earlier cells with audit_evaluated=true in this invocation. Future, failed, cancelled or external observations are not established by this check."
+      },
+      "reused_baseline_measurement": false,
+      "additional_evaluation_forward_calls": 256,
+      "evaluation_policy": "Measure the prespecified accepted candidate once, then restore the initial-current model.",
+      "campaign": {
+        "schema": "nwl-edit-campaign-report-v1",
+        "plan_sha256": "2001e1ce73de366ec5824a98359cb7ce6fb449acda886cf3c564b143776525fe",
+        "score_name": "mean_target_token_log_probability",
+        "accepted": true,
+        "rejection_reason": null,
+        "accepted_steps": 2,
+        "rejected_steps": 0,
+        "proposed_parameters": 5,
+        "audit_evaluated": true,
+        "audit_gate_enforced": true,
+        "audit_error": null,
+        "audit_examples_sha256": "d87ff9114557e1927b3d88a5fecbec18961eb71dd031c825b99c8fadac8de40e",
+        "audit_prompt_token_sha256": [
+          "495cc554b81da8e0c0ee688b7de50c2aa088b3fde41db9cca2edf1ccfba25125",
+          "cf5971c98e64e403154d7410e43ae28c94d1dc4c854d526e880910249d0fb2c4",
+          "d131e0df1081fdc698e1589c2538d51e45db39cbd201eaa9db7f70704a7a7b26",
+          "0137a2068526012b3eb41f478fa5ca6cdb569b02129ed7e9ea7be7788c81bd7a"
+        ],
+        "cumulative_preserve_report": {
+          "before": -4.53843829035759,
+          "after": -4.539683014154434,
+          "change": -0.0012447237968444824,
+          "groups": {
+            "preserve": {
+              "before": -4.53843829035759,
+              "after": -4.539683014154434,
+              "change": -0.0012447237968444824,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0029382705688476562,
+          "worst_group_change": -0.0012447237968444824,
+          "max_absolute_example_change": 0.0029382705688476562
+        },
+        "target_report": {
+          "before": -6.470262765884399,
+          "after": -6.469232201576232,
+          "change": 0.001030564308167392,
+          "groups": {
+            "step-1-target": {
+              "before": -5.447142362594604,
+              "after": -5.44676661491394,
+              "change": 0.0003757476806631743,
+              "examples": 2
+            },
+            "step-2-target": {
+              "before": -7.493383169174194,
+              "after": -7.491697788238526,
+              "change": 0.0016853809356680571,
+              "examples": 2
+            }
+          },
+          "worst_example_change": -0.0018906593322753906,
+          "worst_group_change": 0.0003757476806631743,
+          "max_absolute_example_change": 0.0034332275390625
+        },
+        "audit_report": {
+          "before": -5.463353216648102,
+          "after": -5.462914526462555,
+          "change": 0.000438690185546875,
+          "groups": {
+            "final-audit": {
+              "before": -5.463353216648102,
+              "after": -5.462914526462555,
+              "change": 0.000438690185546875,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.00035953521728515625,
+          "worst_group_change": 0.000438690185546875,
+          "max_absolute_example_change": 0.00133514404296875
+        },
+        "retention_summary": {
+          "steps": [
+            {
+              "step_id": "arc-train-1",
+              "examples": 2,
+              "mean_change_since_acceptance": -0.0014142990112304688,
+              "worst_change_since_acceptance": -0.0032949447631835938
+            },
+            {
+              "step_id": "arc-train-2",
+              "examples": 2,
+              "mean_change_since_acceptance": 0.0,
+              "worst_change_since_acceptance": 0.0
+            }
+          ],
+          "worst_change_since_acceptance": -0.0032949447631835938,
+          "worst_change_from_best": -0.0032949447631835938,
+          "backward_transfer_mean": -0.0014142990112304688,
+          "backward_transfer_step_count": 1,
+          "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+          "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+        },
+        "steps": [
+          {
+            "id": "arc-train-1",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.001790046691893643,
+              "preserve_change": 7.769465446472168e-05,
+              "holdout_evaluated": true,
+              "step_l2": 0.0033829117335329633,
+              "trust_radius": 0.02,
+              "constraint_rank": 4,
+              "retained_gradient_fraction": 0.14969813216398958,
+              "proposed_parameters": 3,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.01953125,
+                  "target_change": 0.019458293914794034,
+                  "worst_preserve_example_change": -0.012032032012939453,
+                  "worst_preserve_group_change": -0.008926689624786377,
+                  "accepted_for_holdout": false,
+                  "reason": "At least one preservation example/group exceeded its allowed score drop."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.012352647110032733,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.0033829117335329633,
+                  "target_change": 0.001790046691893643,
+                  "worst_preserve_example_change": -0.0011072158813476562,
+                  "worst_preserve_group_change": 7.769465446472168e-05,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.0031118392944335938,
+              "holdout_worst_group_change": -0.0011594295501708984
+            },
+            "cumulative_preserve_report": {
+              "before": -4.53843829035759,
+              "after": -4.538360595703125,
+              "change": 7.769465446472168e-05,
+              "groups": {
+                "preserve": {
+                  "before": -4.53843829035759,
+                  "after": -4.538360595703125,
+                  "change": 7.769465446472168e-05,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0011072158813476562,
+              "worst_group_change": 7.769465446472168e-05,
+              "max_absolute_example_change": 0.0011072158813476562
+            }
+          },
+          {
+            "id": "arc-train-2",
+            "accepted": true,
+            "reason": null,
+            "local_proposal": {
+              "accepted": true,
+              "rejection_reason": null,
+              "target_change": 0.0003392696380597471,
+              "preserve_change": -0.0013530453046159963,
+              "holdout_evaluated": true,
+              "step_l2": 0.0027621358640099515,
+              "trust_radius": 0.02,
+              "constraint_rank": 6,
+              "retained_gradient_fraction": 0.14441468619536987,
+              "proposed_parameters": 2,
+              "line_search": [
+                {
+                  "trial": 0,
+                  "requested_radius": 0.02,
+                  "effective_l2": 0.02001357571476484,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 1,
+                  "requested_radius": 0.01,
+                  "effective_l2": 0.012352647110032733,
+                  "target_change": null,
+                  "worst_preserve_example_change": null,
+                  "worst_preserve_group_change": null,
+                  "accepted_for_holdout": false,
+                  "reason": "Dtype rounding exceeded this trial's L2 trust radius."
+                },
+                {
+                  "trial": 2,
+                  "requested_radius": 0.005,
+                  "effective_l2": 0.0027621358640099515,
+                  "target_change": 0.0003392696380597471,
+                  "worst_preserve_example_change": -0.0032949447631835938,
+                  "worst_preserve_group_change": -0.0014142990112304688,
+                  "accepted_for_holdout": true,
+                  "reason": null
+                }
+              ],
+              "thresholds": {
+                "max_preserve_drop": 0.01,
+                "max_holdout_drop": 0.01,
+                "min_target_gain": 0.0
+              },
+              "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+              "holdout_worst_example_change": -0.0016770362854003906,
+              "holdout_worst_group_change": -0.0008415579795837402
+            },
+            "cumulative_preserve_report": {
+              "before": -4.53843829035759,
+              "after": -4.539683014154434,
+              "change": -0.0012447237968444824,
+              "groups": {
+                "preserve": {
+                  "before": -4.53843829035759,
+                  "after": -4.539683014154434,
+                  "change": -0.0012447237968444824,
+                  "examples": 4
+                }
+              },
+              "worst_example_change": -0.0029382705688476562,
+              "worst_group_change": -0.0012447237968444824,
+              "max_absolute_example_change": 0.0029382705688476562
+            }
+          }
+        ]
+      },
+      "evaluation": {
+        "aggregate": {
+          "examples": 64,
+          "accuracy": 0.53125,
+          "accuracy_sum": 0.53125,
+          "accuracy_char": 0.5625,
+          "accuracy_token": 0.453125,
+          "gold_margin": 0.4495018795132637,
+          "gold_margin_sum": 0.4495018795132637,
+          "gold_margin_char": -0.02123832995225828,
+          "gold_margin_token": -0.4264792269480134,
+          "worst_gold_margin": -10.541961669921875,
+          "tie_examples": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "accuracy": 0.53125,
+            "accuracy_sum": 0.53125,
+            "accuracy_char": 0.5625,
+            "accuracy_token": 0.453125,
+            "gold_margin": 0.4495018795132637,
+            "gold_margin_sum": 0.4495018795132637,
+            "gold_margin_char": -0.02123832995225828,
+            "gold_margin_token": -0.4264792269480134,
+            "worst_gold_margin": -10.541961669921875,
+            "tie_examples": 0
+          }
+        },
+        "cost": {
+          "elapsed_seconds": 43.36376007999934,
+          "model_forward_calls": 256,
+          "scored_continuation_tokens": 1184,
+          "input_tokens_with_repeated_contexts": 7528
+        }
+      },
+      "difference": {
+        "aggregate": {
+          "examples": 64,
+          "metrics": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": 0.00025458261370658875,
+            "gold_margin_sum": 0.00025458261370658875,
+            "gold_margin_char": -1.3253903051379731e-05,
+            "gold_margin_token": 2.0117814213215998e-05
+          },
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.0122222900390625,
+            "gold_margin_sum": -0.0122222900390625,
+            "gold_margin_char": -0.0007377624511719638,
+            "gold_margin_token": -0.003688812255859375
+          },
+          "wins": 0,
+          "losses": 0,
+          "flips": 0
+        },
+        "groups": {
+          "ARC-Easy": {
+            "examples": 64,
+            "metrics": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": 0.00025458261370658875,
+              "gold_margin_sum": 0.00025458261370658875,
+              "gold_margin_char": -1.3253903051379731e-05,
+              "gold_margin_token": 2.0117814213215998e-05
+            },
+            "worst_example_delta": {
+              "accuracy": 0.0,
+              "accuracy_sum": 0.0,
+              "accuracy_char": 0.0,
+              "accuracy_token": 0.0,
+              "gold_margin": -0.0122222900390625,
+              "gold_margin_sum": -0.0122222900390625,
+              "gold_margin_char": -0.0007377624511719638,
+              "gold_margin_token": -0.003688812255859375
+            },
+            "wins": 0,
+            "losses": 0,
+            "flips": 0
+          }
+        },
+        "direction": "Cell policy minus the shared initial-current model",
+        "inference": "Per-cell and group summaries are descriptive; no per-cell significance or winner selection."
+      },
+      "normalization_outcomes": {
+        "sum": {
+          "baseline_correct": 34,
+          "current_correct": 34,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "char": {
+          "baseline_correct": 36,
+          "current_correct": 36,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        },
+        "token": {
+          "baseline_correct": 29,
+          "current_correct": 29,
+          "wins": 0,
+          "losses": 0,
+          "flips": 0,
+          "baseline_ties": 0,
+          "current_ties": 0
+        }
+      }
+    }
+  ],
+  "aggregate": {
+    "status": "complete",
+    "cells": 6,
+    "unique_evaluation_examples": 64,
+    "cell_example_pairs": 384,
+    "independent_unit_claim": "Evaluation questions, not cell-question pairs",
+    "mean_deltas": {
+      "accuracy": 0.005208333333333333,
+      "accuracy_sum": 0.005208333333333333,
+      "accuracy_char": 0.0,
+      "accuracy_token": 0.0,
+      "gold_margin": 4.248569409052531e-05,
+      "gold_margin_sum": 4.248569409052531e-05,
+      "gold_margin_char": 2.660354313310798e-05,
+      "gold_margin_token": 0.00026467212992343505
+    },
+    "primary_metric": "accuracy",
+    "primary_confidence_interval": {
+      "method": "Shared-question percentile bootstrap of the equal-weight fixed-cell mean accuracy delta",
+      "confidence": 0.95,
+      "samples": 1000,
+      "seed": 1729,
+      "example_count": 64,
+      "mean_delta": 0.005208333333333333,
+      "interval": [
+        0.0,
+        0.015625
+      ],
+      "assumption": "Question IDs are representative independent sampling units. All cells share each sampled question index. Conditional on these fixed cells; no uncertainty estimate across seeds, tensors or models.",
+      "status": "estimated",
+      "warnings": [],
+      "cell_count": 6,
+      "cell_resampling": false
+    },
+    "cell_accuracy_delta_distribution": {
+      "mean": 0.005208333333333333,
+      "minimum": 0.0,
+      "maximum": 0.015625,
+      "sample_standard_deviation": 0.008068715304598786,
+      "interpretation": "Descriptive variation of fixed conditions; no seed-population confidence interval"
+    },
+    "groups": {
+      "ARC-Easy": {
+        "examples": 64,
+        "mean_deltas": {
+          "accuracy": 0.005208333333333333,
+          "accuracy_sum": 0.005208333333333333,
+          "accuracy_char": 0.0,
+          "accuracy_token": 0.0,
+          "gold_margin": 4.248569409052531e-05,
+          "gold_margin_sum": 4.248569409052531e-05,
+          "gold_margin_char": 2.660354313310798e-05,
+          "gold_margin_token": 0.00026467212992343505
+        }
+      }
+    },
+    "winner_selected": false,
+    "selection_policy": "All prespecified cells receive equal weight, including rejected campaigns whose policy keeps the baseline. Failed/cancelled studies have no aggregate.",
+    "multiplicity": "Only the prespecified aggregate accuracy has an interval. Other metrics, cells and groups are descriptive; no simultaneous significance or post-selection claim.",
+    "normalization": "sum",
+    "per_question_mean_accuracy_deltas": [
+      {
+        "id": "VASoL_2010_3_13",
+        "delta": 0.0
+      },
+      {
+        "id": "MCAS_2004_9_7",
+        "delta": 0.0
+      },
+      {
+        "id": "MCAS_2005_8_20",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_401125",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_416521",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_400844",
+        "delta": 0.0
+      },
+      {
+        "id": "FCAT_2012_8_4",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_408709",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7239365",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7013370",
+        "delta": 0.3333333333333333
+      },
+      {
+        "id": "Mercury_7018393",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7159880",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_415686",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7179253",
+        "delta": 0.0
+      },
+      {
+        "id": "ACTAAP_2014_5_5",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_415338",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7283710",
+        "delta": 0.0
+      },
+      {
+        "id": "LEAP_2008_4_10286",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_406016",
+        "delta": 0.0
+      },
+      {
+        "id": "NYSEDREGENTS_2008_8_10",
+        "delta": 0.0
+      },
+      {
+        "id": "TIMSS_2011_8_pg101",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7007473",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7146195",
+        "delta": 0.0
+      },
+      {
+        "id": "MCAS_2005_8_17",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7099260",
+        "delta": 0.0
+      },
+      {
+        "id": "AKDE&ED_2012_8_7",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7173653",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7001715",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7090668",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_406663",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7239313",
+        "delta": 0.0
+      },
+      {
+        "id": "NYSEDREGENTS_2013_8_26",
+        "delta": 0.0
+      },
+      {
+        "id": "VASoL_2009_5_17",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_LBS10588",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_403011",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7252403",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_404614",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_415335",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7200568",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_416684",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7041055",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7007683",
+        "delta": 0.0
+      },
+      {
+        "id": "TIMSS_1995_8_Q11",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_408628",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7075110",
+        "delta": 0.0
+      },
+      {
+        "id": "MEA_2014_5_8",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_413631",
+        "delta": 0.0
+      },
+      {
+        "id": "VASoL_2011_5_1",
+        "delta": 0.0
+      },
+      {
+        "id": "MCAS_2015_8_6",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7146108",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_405140",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7018428",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_412298",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_401780",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7167038",
+        "delta": 0.0
+      },
+      {
+        "id": "MEA_2016_8_18",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_400836",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7041545",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_SC_400583",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7115098",
+        "delta": 0.0
+      },
+      {
+        "id": "VASoL_2008_5_40",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_401583",
+        "delta": 0.0
+      },
+      {
+        "id": "MCAS_2004_5_21",
+        "delta": 0.0
+      },
+      {
+        "id": "Mercury_7207113",
+        "delta": 0.0
+      }
+    ]
+  },
+  "restoration": {
+    "initialized": true,
+    "selected_tensors_restored": true,
+    "workspace_unchanged": true,
+    "gradient_flags_restored": true,
+    "gradient_buffers_restored": true,
+    "snapshots_complete": true,
+    "snapshot_tensors": 2,
+    "snapshot_bytes": 4608,
+    "gradient_snapshot_bytes": 0,
+    "scope": "Every declared edit tensor, pre-existing gradient buffer, gradient flag, initial overlay, revision and transaction history; source-file signatures remain checked.",
+    "all_loaded_state_dict_values_sha256_before": "47914e2ddcf3f216ae1293054f1605c26eadc34115e32eb9054c16404f6ad3a8",
+    "all_loaded_state_dict_values_sha256_after": "47914e2ddcf3f216ae1293054f1605c26eadc34115e32eb9054c16404f6ad3a8",
+    "all_loaded_state_dict_values_restored": true,
+    "source_bytes_verified_unchanged": true,
+    "initial_revision": 0,
+    "final_revision": 0,
+    "transactions_created": 0,
+    "model_parameters": 134515008
+  },
+  "uniform_choice_expected_accuracy": 0.25,
+  "choice_count_distribution": {
+    "4": 64
+  },
+  "timings": {
+    "asset_verification_and_freeze_seconds": 4.107542728001135,
+    "model_load_seconds": 3.76393651699982,
+    "replication_and_restoration_seconds": 364.3601235289989,
+    "total_seconds": 373.2610952940013
+  },
+  "raw_evidence": {
+    "frozen-plan.json": "80caff0a0650d0862233f208304915845ea4b7902e54543931038f91e114bcf0",
+    "execution-started.json": "4371fa74819b2a8351c888dcddf12d552e3eb36e41b2a5a4fe20f5c146d59dce",
+    "historical-token-check.json": "8e9de4cb82c3d79c8359973851c86782af58dbcc64f5f5945c551374814afbe8",
+    "replication-raw.json": "d158c6f17ce5eb11215fed1c4134103a5a6fc5940dafd9681d946b1301b0a620"
+  },
+  "limitations": [
+    "Cells share one holdout. Their question-level outcomes are correlated; cell count does not multiply independent evidence.",
+    "The single primary interval is conditional on the frozen cells; no seed/tensor/model population uncertainty or best-cell significance is claimed.",
+    "Exact text/token separation does not detect semantic paraphrases, unknown pretraining contamination or prior use outside this study.",
+    "No differential-privacy reusable-holdout algorithm is implemented. Reusing results to design later studies can introduce adaptive selection bias.",
+    "One 64-question subset of ARC-Easy, one small pretrained model and six fixed data/tensor conditions; not a full benchmark score or six independently trained models.",
+    "Each condition has only four final-audit examples. The seed-1729 audit was previously measured in v0.3, and both tensor conditions reuse each seed's campaign/audit data.",
+    "Freshness means exclusion of the known v0.3 test IDs and exact prompt/token contexts only. Prior undocumented evaluation, semantic overlap and pretraining contamination remain unknown.",
+    "Surrogate target log-probability improvements are distinct from multiple-choice accuracy and general capability preservation.",
+    "The primary fixed-cell mean interval resamples 64 question indices, not 384 supposedly independent cell-question pairs. No best condition is selected or applied.",
+    "No chat template, few-shot examples, answer-label-only scoring or free generation; preprocessing differs from official leaderboard protocols."
+  ],
+  "attribution": "AI2 Reasoning Challenge (Clark et al., 2018), Allen Institute for AI; CC-BY-SA-4.0. Adaptations: deterministic selections with disclosed prior-ID exclusion, explicit Question/Answer prompts and leading-space continuations, original answer-label mapping. Raw benchmark text and weight values remain outside the repository; this summary publishes numerical aggregates, per-question mean accuracy deltas, identifiers and hashes."
+}
