@@ -46,6 +46,16 @@ original failed CI run remains visible in the pull request.
 The full local suite was then rerun with the corrected fixture: **488 passed,
 no skips**, with the same one deprecation warning.
 
+Windows CI also exposed checkout line-ending conversion of the immutable
+scientific predeclaration: its CRLF bytes differed from the declared LF hash.
+The repository now declares LF checkout for text files in `.gitattributes` so
+source/evidence identities survive Windows Git defaults. The byte-level hash
+assertion remains strict; the scientific predeclaration and all measured source
+files retain their original bytes. This is a checkout reproducibility fix,
+not a change to the frozen protocol or a normalization of measured evidence.
+A separate checkout with `core.autocrlf=true` and `core.eol=crlf` preserved the
+exact indexed bytes of all 126 tracked files under this policy.
+
 ## Model support has distinct evidence levels
 
 | Evidence level | What was checked | Limit |
