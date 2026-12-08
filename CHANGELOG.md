@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.0 — 2026-12-08
+
+Connected pinned public evaluation data, cumulative-edit interference measurements, and explicit external SAE conversion. Reproducible neutral and negative results on real models are published as well.
+
+### Added
+
+- Conditional multiple-choice evaluation: summed/character/token-normalized candidate loglikelihood, accuracy, gold margin, wins/losses, worst changes, paired bootstrap, and source-versus-current cumulative-overlay comparisons.
+- ARC-Easy/Challenge importer for an official revision: label mapping, SHA-based deterministic subsets, actual source-file hashes, and provenance/license/preprocessing records. JSON and optional Parquet input.
+- Frozen editing campaigns of at most 8 steps: per-step gates, previous-target matrices, loss since acquisition, cumulative preservation, one final-candidate audit, and atomic proposal application.
+- Explicit SAELens standard/ReLU F32 conversion: input-centering/bias formulas, SafeTensors shape/dtype/finiteness checks, original config/file hashes, actual activation-width checks, and model/revision binding.
+- Represent unknown external SAE training overlap as `null` and measure reconstruction, behavioral replacement, and residual-preserving feature interventions separately.
+- Multiple-choice, cumulative-editing, and external-SAE screens in the English research UI, with 7 file-based CLI commands and input validators.
+- Pinned SmolLM2/ARC and GPT-2/public-SAE reproduction scripts, aggregate JSON, and documentation of cost, source restoration, and protocol limits.
+- Include new examples, measured evidence, and reproduction code in distributions; verify wheel/sdist code, metadata, and required reproduction files.
+
+### Fixed
+
+- Preserve meaningful capitalization in scientific choices: do not merge `Rr`/`rr` or `mW`/`MW`; reject exact-string duplicates and actual token aliases.
+- Map official GPT-2 base-model names to the execution model unambiguously. Verify exact architectural parity of legacy F32 causal masks and reject edited derived masks.
+- Require intervention names to be stored in the actual checkpoint, preventing execution-object aliases from bypassing resource checks and dtype contracts.
+- Do not report journal/report failure after SAE storage as an artifact-save failure. Retain the saved artifact ID/path and unconfirmed-record status, and display them in the UI.
+- Prevent SAE-list refresh failures from hiding results/downloads of already completed jobs.
+- Distinguish declared-only audit overlap from overlap with actually evaluated audits. Compare token hashes only under compatible model/tokenizer metadata, and report text overlap separately.
+- Restrict reproduction caches to exact file allowlists; reject source symlinks, additional checkpoint indexes/shards, and result paths inside input directories. Check implementation hashes before and after measurement.
+
+### Measured scope
+
+On the fixed 64-question ARC sample, the accepted edit of 4 BF16 coordinates left summed-score accuracy at **32/64 → 32/64**; character/token-normalized accuracies were also unchanged. The first of two steps was rejected by its holdout, and only the second was accepted. Some log-probability decreases were recorded as well.
+
+With public GPT-2 and a 24,576-feature SAE, the maximum error against an independent source-formula implementation was approximately **1.19e-7**. Prespecified feature 0 was inactive on all four inputs, so its removal effect was also zero. Equivalence to the original TransformerLens hook/BOS/preprocessing and external training overlap were not established.
+
+These results do not establish improved general intelligence, preservation of every ability, or decoding of every weight's meaning. The [v0.3 validation record](docs/validation-v0.3.md) and both public-model measurement documents state execution conditions and remaining limits.
+
 ## 0.2.0 — 2026-12-07
 
 A research expansion connecting actual evaluation with causal experiments. The v0.1 file editor and APIs remain available.

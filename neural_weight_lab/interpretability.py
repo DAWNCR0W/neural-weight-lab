@@ -525,14 +525,19 @@ def load_sae(runtime, directory):
     from safetensors import safe_open
     directory = Path(directory)
     manifest_path, weight_path = directory / "nwl_sae.json", directory / "sae.safetensors"
-    if manifest_path.is_symlink() or weight_path.is_symlink():
+    if directory.is_symlink() or manifest_path.is_symlink() or weight_path.is_symlink():
         raise ValueError("SAE artifact files must not be symbolic links")
-    if manifest_path.stat().st_size > 1_048_576 or weight_path.stat().st_size > 16_777_216:
+    if manifest_path.stat().st_size > 1_048_576:
         raise ValueError("SAE artifact exceeds the size budget")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeError) as exc:
         raise ValueError("Invalid SAE manifest") from exc
+    from .sae_adapters import EXTERNAL_SAE_SCHEMA, load_external_sae
+    if isinstance(manifest, dict) and manifest.get("schema") == EXTERNAL_SAE_SCHEMA:
+        return load_external_sae(runtime, directory, manifest)
+    if weight_path.stat().st_size > 16_777_216:
+        raise ValueError("SAE artifact exceeds the size budget")
     if not isinstance(manifest, dict) or manifest.get("schema") != SAE_SCHEMA or manifest.get("architecture") != "linear_relu":
         raise ValueError("Unsupported SAE schema or architecture")
     if manifest.get("normalization") != "training_mean_and_scalar_rms" or manifest.get("activation_scope") != "last_prompt_token":
@@ -586,13 +591,25 @@ def evaluate_sae(runtime, directory, examples, feature_index=None, feature_scale
     values = _collect(runtime, layer, checked, cancel)
     if values.shape[-1] != manifest["input_width"]:
         raise ValueError("SAE input width does not match the actual module output")
-    training_prompts = set(manifest["training"]["prompt_sha256"])
-    training_token_prompts = set(manifest["training"]["prompt_token_sha256"])
-    overlap = [index for index, item in enumerate(checked)
-               if (_digest(item["prompt"].strip()) in training_prompts
-                   or _prompt_fingerprint(runtime, item["prompt"]) in training_token_prompts)]
+    from .sae_adapters import EXTERNAL_SAE_SCHEMA, WARNINGS
+    external = manifest["schema"] == EXTERNAL_SAE_SCHEMA
+    reconstruction = _reconstruction(weights, values)
+    if external:
+        overlap, is_holdout = None, None
+        warnings = list(WARNINGS)
+        reconstruction["reference_center"] = "source decoder bias" if manifest["source"]["apply_b_dec_to_input"] else "zero"
+        reconstruction["explained_variance_against_reference_center"] = reconstruction.pop("explained_variance_against_training_center")
+    else:
+        training_prompts = set(manifest["training"]["prompt_sha256"])
+        training_token_prompts = set(manifest["training"]["prompt_token_sha256"])
+        overlap = [index for index, item in enumerate(checked)
+                   if (_digest(item["prompt"].strip()) in training_prompts
+                       or _prompt_fingerprint(runtime, item["prompt"]) in training_token_prompts)]
+        is_holdout, warnings = not overlap, []
     return {"manifest": manifest, "revision": runtime.revision, "score_name": SCORE_NAME,
-            "reconstruction": _reconstruction(weights, values),
+            "reconstruction": reconstruction,
             "behavior": _behavior(runtime, layer, weights, checked, feature_index, feature_scale, cancel),
-            "training_overlap_indices": overlap, "is_sae_holdout": not overlap,
+            "training_overlap_indices": overlap, "is_sae_holdout": is_holdout,
+            "training_overlap_status": "unknown_external_training_data" if external else "checked_against_local_training_fingerprints",
+            "warnings": warnings,
             "interpretation": "Feature indices identify dictionary coordinates, not verified meanings. Intervention preserves the SAE reconstruction residual and changes one component at the last prompt token only."}

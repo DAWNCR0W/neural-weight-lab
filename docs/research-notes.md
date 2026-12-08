@@ -1,8 +1,24 @@
-# v0.2.0 research notes: evidence, implementation choices and remaining validation
+# Research notes: evidence, implementation choices and remaining validation
 
-Review date: **2026-12-07**. The sources below are limited to original papers, public materials from the research teams and official API documentation. This records which implementation choices they informed and what has been implemented, rather than claiming to reproduce their research results. In particular, performance figures from the original papers are not Neural Weight Lab performance figures.
+Initial review: **2026-12-07**; additional v0.3 review: **2026-12-08**. The sources below are limited to original papers, public materials from the research teams and official API documentation. This records which implementation choices they informed and what has been implemented, rather than claiming to reproduce their research results. In particular, performance figures from the original papers are not Neural Weight Lab performance figures.
 
-## Primary sources and their relationship to the design
+## Additional v0.3 review — 2026-12-08
+
+v0.3 reviewed the primary sources below to extend **reproducible measurement and bounded conversion contracts**. Reviewing a newly introduced algorithm is distinct from implementing or reproducing it.
+
+| Source | What informed this implementation | Remaining boundaries |
+|---|---|---|
+| [Official AI2 ARC dataset card and pinned revision](https://huggingface.co/datasets/allenai/ai2_arc/blob/210d026faf9955653af8916fad021475a3f00453/README.md), [original paper](https://arxiv.org/abs/1803.05457) | Map choice labels to answerKey, preserve SHA-based sampling, provenance and CC-BY-SA-4.0 attribution. Separate conditional candidate sum/character/token scores from actual changes in answer correctness | A 64-question subset with its own prompt/normalization; no claim of the same protocol as official full ARC results. Model pretraining contamination is unknown |
+| [Gupta et al., Model Editing at Scale leads to Gradual and Catastrophic Forgetting](https://arxiv.org/abs/2401.07453), ACL Findings 2024 | Record prior-target score matrices, losses relative to acquisition and cumulative preservation in addition to immediate editing success | Small finite campaigns, not reproduction of thousands of ROME/MEMIT edits |
+| [Ma et al., More Edits, More Stable](https://proceedings.mlr.press/v306/ma26f.html), ICML 2026 | Examine the need to distinguish repeated-edit stability from single-edit success and freeze the same order and conditions | StableEdit's running-statistics normalization, whitening and warm-up are not implemented; a candidate algorithm for future comparison |
+| [Wang et al., The Labyrinth and the Thread](https://proceedings.mlr.press/v306/wang26ki.html), ICML 2026 | Examine the need for evaluation that considers cumulative constraints | Do not apply the paper's optimization-equivalence assumptions or preservation properties to the current projected-gradient implementation |
+| [Liu et al., SCAN](https://arxiv.org/abs/2603.15226), 2026 preprint | Examine why circuit-based editing claims require actual interventions together with knowledge/general-performance preservation checks | Sparse transcoders, circuit tracing, the SCAN editing algorithm and paper performance are not reproduced |
+| [SAELens standard SAE implementation, pinned commit](https://github.com/decoderesearch/SAELens/blob/16f5346208e084f518d362de2804f1918735d87e/sae_lens/saes/standard_sae.py), [shared input processing](https://github.com/decoderesearch/SAELens/blob/16f5346208e084f518d362de2804f1918735d87e/sae_lens/saes/sae.py) | Explicitly convert standard/ReLU encoder, decoder and input-bias formulas and compare with an independent `functional.linear` reference | Only the width of a user-selected HF hook is checked. Equivalence to the original framework's BOS, centering, folding and other behavior, and external training overlap, remain unverified |
+| [Transformers base_model_prefix](https://huggingface.co/docs/transformers/v4.57.1/en/main_classes/model), [PyTorch nonpersistent-buffer contract](https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html) | Explicitly map original checkpoint names to executable parameters and check the actual values of legacy GPT-2 causal masks | No arbitrary name guessing or acceptance of arbitrary nonpersistent buffers. Modified derived masks are rejected for execution |
+
+Implementation and measurements are linked in [multiple-choice evaluation](multiple-choice.md), [cumulative campaigns](campaigns.md), [external SAE conversion](sae-adapters.md), [ARC reference validation](arc-reference-validation.md) and [public SAE reference validation](external-sae-reference-validation.md). Actual public-model results retain metrics without improvement and inactive features.
+
+## v0.2 primary sources and their relationship to the design
 
 | Primary source | Question informing the design | Actual v0.2.0 implementation and boundaries |
 |---|---|---|

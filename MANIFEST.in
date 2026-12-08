@@ -1,8 +1,10 @@
 include CHANGELOG.md
 recursive-include docs *.md
-recursive-include examples *.py *.jsonl
+recursive-include docs/evidence *.json
+recursive-include examples *.py *.jsonl *.json
 recursive-include scripts *.py
 include tests/ui/README.md
 include tests/ui/package.json
 include tests/ui/package-lock.json
 include tests/ui/smoke.mjs
+include tests/ui/make_external_sae.py

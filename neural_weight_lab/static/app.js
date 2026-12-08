@@ -106,7 +106,7 @@ async function openModel(path,demo=false) {
 }
 async function refreshAfterEdit() {await loadState();await loadView();const h=await api('/history');state.history=h.history||[];render();}
 function modelSummary(){const m=state.server.model;return `<div class="model-summary">
-  <div class="metric"><div class="metric-label">PARAMETERS ${icon('cpu')}</div><div class="metric-value">${compact(m.parameters)}</div><div class="metric-desc">${count(m.parameters)} scalar weights</div></div>
+  <div class="metric"><div class="metric-label">STORED SCALARS ${icon('cpu')}</div><div class="metric-value">${compact(m.parameters)}</div><div class="metric-desc">${count(m.parameters)} elements · weights and buffers</div></div>
   <div class="metric"><div class="metric-label">TENSORS ${icon('layers')}</div><div class="metric-value">${count(typeof m.tensors==='number'?m.tensors:state.tensors.length)}</div><div class="metric-desc">${esc(m.format||'SafeTensors')} · ${bytes(m.bytes)}</div></div>
   <div class="metric"><div class="metric-label">CURRENT REVISION ${icon('clock')}</div><div class="metric-value">r${m.revision??0}</div><div class="metric-desc">Original weights + reversible edits</div></div>
   <div class="metric"><div class="metric-label">MODIFIED VALUES ${icon('sliders')}</div><div class="metric-value">${count(typeof m.edits==='number'?m.edits:0)}<small>weights</small></div><div class="metric-desc">Export to a new checkpoint</div></div>

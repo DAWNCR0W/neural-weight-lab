@@ -141,6 +141,20 @@ The first snapshot computes checkpoint hashes, incurring read costs proportional
 
 Evaluation reports also include the dataset fingerprint, split, generation/scoring/bootstrap settings, and library versions. SAE artifacts are stored as `sae/<id>/nwl_sae.json` and `sae.safetensors`. Loading verifies model/overlay/metadata fingerprints, revision, layer, shape, normalization, training settings, data fingerprints, and the weight checksum. Artifacts are not automatically reused across revisions, and overlapping training samples are not labeled independent evaluation. See the [artifact contract](interpretability.md#5-artifact-contract-and-external-dictionaries).
 
+## Additional execution contracts in v0.3
+
+`multiple_choice.py` computes per-candidate conditional loglikelihood sums and explicit character/token normalizations. It rejects inputs with merges across the joint-tokenization boundary or distinct candidates that produce identical tokens. Source comparisons restore temporary values only in the execution model and preserve the current overlay, revision, and history. `benchmarks.py` maps official ARC answer labels to actual candidate indices and selects samples in SHA order under a fixed seed. The CLI records the original Parquet/JSON file hash; caller provenance declarations received by the Python importer are not described as remote-source authentication.
+
+`campaigns.py` freezes the canonical plan hash and checks normalized-text and actual-token overlap across targets, preservation data, step holdouts, and the final audit. It stacks temporary sparse interventions, continues only accepted steps, and records previous-target scores throughout. Loss since acquisition is distinguished from loss relative to a previous best. The final candidate's audit is evaluated once after selection, with no search retries based on its result. Exceptions and cancellation restore temporary values and requires_grad flags. Actual application commits the accepted net changes at the current revision as one atomic change.
+
+Audit reuse annotations inspect only the bounded saved journal in the same workspace. They distinguish evaluated audits from declarations, and compare token fingerprints only under compatible model/tokenizer identities. Normalized-text overlap is checked separately. Uses outside those records and pretraining contamination remain unknown.
+
+`sae_adapters.py` converts the explicit standard/ReLU F32 contract into internal encoder/decoder parameters while preserving original-config/weight hashes and source declarations. `nwl-external-sae-v1` represents unknown external training overlap as `null`. Matching widths alone do not establish equivalence to the original hook. If journal/report writing fails after the SAE files' atomic rename, the result separately reports successful artifact storage and unconfirmed recording, retaining the artifact ID and path.
+
+Additional job kinds are `multiple_choice`, `campaign`, and `sae_import`. Validation endpoints are `/api/datasets/validate-choices` and `/api/campaigns/validate`. They share the existing sequential queue, session, revision, and cancellation contracts. External SAE source paths are restricted to the configured models directory, and the source configuration can be downloaded.
+
+HF checkpoint mapping uses an exact name or a unique name formed by adding `base_model_prefix` once. Every executable parameter must still be backed by actual workspace storage. Official GPT-2 legacy F32 causal masks are accepted only when their values exactly match the architecture's current boolean triangular mask; edited masks are rejected. These masks are not trainable parameters, so source element counts may differ from executable parameter counts. Source weight files are not modified.
+
 ## Primary references
 
 - [Official SafeTensors documentation](https://huggingface.co/docs/safetensors/index)

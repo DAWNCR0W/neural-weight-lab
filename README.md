@@ -4,9 +4,23 @@
 
 SafeTensors editing, actual performance comparisons, activation patching, sparse autoencoders (SAEs), constrained edit proposals, and experiment records are connected in one interface. The application consists of a Python server and a static web UI, with no separate frontend build or cloud account required.
 
-> **Scope of v0.2.0**: A research workbench for weight editing, evaluation on separate data, and actual causal interventions. It does not decode the meaning of every weight or guarantee preservation of other abilities across all inputs. Analysis values shown in the interface come from actual computations; the application does not invent unverified semantic labels or performance improvements.
+> **Scope of v0.3.0**: A research workbench connecting weight editing, public-data evaluation, measurement of cumulative-edit interference, and explicit external SAE conversion. It does not decode the meaning of every weight or guarantee preservation of other abilities across all inputs. Analysis values shown in the interface come from actual computations; the application does not invent unverified semantic labels or performance improvements.
 
-## New research workflows in v0.2
+## New research workflows in v0.3
+
+| Research question | New functionality | Interpretation scope |
+|---|---|---|
+| Do answers to real multiple-choice questions improve? | Conditional candidate loglikelihood, summed/character/token-normalized scores, accuracy, gold margin, answer changes, and paired bootstrap | Results for the model revision and fixed dataset, preprocessing, and normalization |
+| Do later edits forget earlier successes? | Frozen campaigns of at most 8 steps, previous-target score matrices, cumulative preservation checks, and a final audit of the last candidate | Interference on the supplied finite sample; no search retries after seeing the final audit |
+| Can a public SAE be inspected directly? | Explicit SAELens standard/ReLU F32 conversion, provenance/weight hashes, formula parity, reconstruction/output changes, and residual-preserving interventions | Restricted formats and shape checks for the user-declared module; training overlap and equivalence to the original framework are separate questions |
+
+The ARC importer records the official revision and selection seed. It distinguishes scientifically different choices such as `Rr`/`rr` and `mW`/`MW`, and rejects candidates with identical actual token sequences. Ordinary application commands do not automatically download models or benchmarks.
+
+[Multiple-choice evaluation and ARC import](docs/multiple-choice.md) · [Cumulative editing](docs/campaigns.md) · [External SAEs](docs/sae-adapters.md) · [v0.3 validation](docs/validation-v0.3.md) · [Release notes](docs/releases/v0.3.0.md)
+
+Reproduction scripts verify SHA-256 hashes of pinned public files and accompany actual measurement records. The [ARC subset and SmolLM2 editing campaign](docs/arc-reference-validation.md) and [GPT-2 with a public SAE](docs/external-sae-reference-validation.md) document successes, rejections, side effects, and scope. These are not full official ARC scores or formal SAEBench results.
+
+## Existing research workflows
 
 Open **Research protocols** in the left navigation. Long-running jobs are queued sequentially, bound to the current model session and revision, and can be cancelled.
 
@@ -16,14 +30,14 @@ Open **Research protocols** in the left navigation. Long-running jobs are queued
 | Can averages hide side effects? | Worst per-example/per-group changes and comparison of the entire cumulative overlay with the source | No guarantee for abilities not evaluated |
 | Which internal locations affect the result? | Patch prompt-only activations from a clean input into a contrasting input | Causal effects for the specified corruption, locations, and score |
 | Do feature candidates recur on other inputs? | Select candidates by discovery-label association → measure holdout association and actual removal effects | Meanings remain hypotheses to validate |
-| Can sparse activation features be learned? | Actually train a ReLU SAE, save SafeTensors, measure separate reconstruction/behavior, and intervene on features | Small reference SAE; no automatic semantic decoding or general external SAE compatibility |
+| Can sparse activation features be learned? | Actually train a ReLU SAE, save SafeTensors, measure reconstruction/behavior on separate data, and intervene on features | Small reference SAE; external conversion has a separate explicit standard/ReLU contract |
 | Can selected directions in large tensors be examined? | Directional derivatives, curvature, and measurements for at most 4,096 coordinates without a full gradient | Memory for executing the full model is still required |
 | Can proposals with large side effects be rejected? | Dtype-aware trust radius, backtracking, per-example preservation limits, and one separate validation check | Apply only proposals that pass; empirical conditions on finite samples |
 | Can an exact statement be proved for a small circuit? | Rational interval bounds for the built-in demo's fixed activation and final linear layer | Exact-real affine circuit only; not a proof for the full floating-point model |
 
 [Changelog](CHANGELOG.md) · [Evaluation protocol](docs/evaluation.md) · [Interpretability experiments](docs/interpretability.md) · [Editing and bound equations](docs/editing.md) · [Research basis](docs/research-notes.md) · [Roadmap](docs/research-roadmap.md)
 
-Generation, edit comparison, directional analysis, patching, and SAE workflows were also executed on CPU with the public pretrained **SmolLM2-135M-Instruct** model. In that run, improved log probability did not improve accuracy, and the small SAE's holdout reconstruction was poor. The pinned revision, measurements, restoration checks, and reproduction code are published in the [real-model validation record](docs/real-model-validation.md).
+v0.2 also executed generation, edit comparison, directional analysis, patching, and SAE workflows on CPU with the public pretrained **SmolLM2-135M-Instruct** model. In that run, improved log probability did not improve accuracy, and the small SAE's holdout reconstruction was poor. The pinned revision, measurements, restoration checks, and reproduction code are preserved in the [v0.2 real-model validation record](docs/real-model-validation.md).
 
 ## Quick start
 
@@ -129,6 +143,19 @@ python -m pip install -e ".[evaluation]"
 
 Python's `create_lm_eval_adapter(runtime)` creates an actual `lm_eval.api.model.LM` implementation using the current workspace weights. Supported requests are `loglikelihood`, `loglikelihood_rolling`, and greedy `generate_until`. Editing after adapter creation requires a new adapter. The application does not automatically download external datasets or execute generated code. See the [installation, invocation, and validation scope](docs/evaluation.md).
 
+### Run multiple-choice evaluation and cumulative editing
+
+```bash
+nwl validate-choices examples/multiple-choice-demo.json
+nwl evaluate-choices --model models/tiny-demo --dataset examples/multiple-choice-demo.json --normalization sum --output choices-report.json
+nwl validate-campaign examples/edit-campaign-demo.json
+nwl campaign --model models/tiny-demo --plan examples/edit-campaign-demo.json --output campaign-report.json
+```
+
+These examples check format and functionality. `campaign` is a **proposal-generation command** that preserves the initial edit state. In the UI's cumulative-editing screen, an accepted proposal can be applied at the current revision as one change and undone. Reusing final-audit data does not create a new independent audit. The UI's reuse annotation covers only the bounded records retained in the same workspace.
+
+To convert an already downloaded official ARC Parquet file, use `nwl prepare-arc /path/to/test-00000-of-00001.parquet --config ARC-Easy --source-split test --limit 64 --seed 1729 --output arc64.json`. Parquet requires `pyarrow`. For external SAEs, use the UI's **External SAE** screen or `nwl import-sae --help`. Source paths imported through the application must be inside the configured models directory.
+
 ## Interpreting evaluation scores
 
 The original intervention workflows and editing objective use the **mean log probability of the tokens in the target string**. Values closer to 0 assign higher probability to that string. Multiple examples are aggregated by averaging their per-example means. The v0.2 separate evaluation also reports free-generation accuracy and F1 as distinct metrics.
@@ -137,7 +164,7 @@ The original intervention workflows and editing objective use the **mean log pro
 - `predicted_change` is a first-order approximation at the current point. Larger edits may produce larger errors.
 - `effective_delta` accounts for rounding to the file dtype. A small requested BF16 change may round to zero.
 - Maintaining preservation-example scores does not guarantee preservation of every output or other abilities.
-- Prompts and targets are tokenized separately. Do not compare absolute scores across different tokenizers/models as a general performance metric.
+- Existing interventions tokenize prompts and targets separately. The new multiple-choice evaluation validates jointly tokenized boundaries and conditional loglikelihood sums. These are different scoring protocols. Do not compare absolute scores across different tokenizers/models as a general performance metric.
 
 See [analysis design](docs/architecture.md) for equations, measurement scope, and reproduction procedures, and the [research roadmap](docs/research-roadmap.md) for implementation boundaries across the nine goals.
 
@@ -145,9 +172,9 @@ See [analysis design](docs/architecture.md) for equations, measurement scope, an
 
 File browsing uses mmap and partial reads. Inference and backpropagation require loading the model into memory. **The reference runtime executes in float32 by default; if the checkpoint contains any F64 tensor, the entire model executes in float64.** F16/BF16 storage values are read as float32, while edit and intervention values are rounded to the original file dtype. Numerical results are therefore not guaranteed to match a conventional F16/BF16 inference engine exactly. Memory use depends on model size, compute dtype, and context length, whether or not a GPU is available.
 
-| Item | v0.2 default |
+| Item | v0.3 default |
 |---|---:|
-| Checkpoint parameter count for model execution | 100,000,000 |
+| Stored elements in the execution checkpoint, including buffers | 100,000,000 |
 | Gradient analysis of a selected tensor | 4,194,304 elements |
 | SVD matrix | 262,144 elements |
 | Research sequence | At most 512 tokens, within the model context |
@@ -160,6 +187,9 @@ File browsing uses mmap and partial reads. Inference and backpropagation require
 | Dataset / evaluation of one split | At most 1,024 / 256 examples |
 | Paired bootstrap | At most 5,000 resamples |
 | SAE training/evaluation | 64 examples each, 256 features, 1,000 steps, and module width at most 4,096 |
+| External SAE conversion | At most 65,536 features, 32,000,000 encoder coordinates, and a 256 MiB file |
+| Multiple-choice candidates | 2–8 per question; 2 MiB dataset |
+| Cumulative editing plan | At most 8 steps, 16,384 total requested coordinates, and a 256 KiB plan |
 | Research queue / retained job states | At most 8 active jobs including the running job / the latest 64 jobs |
 
 The execution model limit is configurable through `NWL_MAX_RUNTIME_PARAMETERS`. Raising it does not automatically increase other tensor or sequence limits. Undo storage counts each recorded change even when the same cell is edited repeatedly. On reaching the history limit, export a new checkpoint and reopen it to continue. GPU performance has not been measured in this repository.
@@ -213,7 +243,7 @@ Tests use real SafeTensors files, the offline demo, and locally generated GPT-2 
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [validation record](docs/validation.md) for actual v0.2 test results and unverified environments. See the [separate instructions](tests/ui/README.md) for UI integration checks.
+See the [v0.3 validation record](docs/validation-v0.3.md) for current test results and unverified environments. The [v0.2 record](docs/validation.md) and [separate UI integration instructions](tests/ui/README.md) are also available.
 
 ## Operational boundaries
 
@@ -226,7 +256,10 @@ The default server command binds only to `127.0.0.1`. User accounts, remote auth
 | `neural_weight_lab/tensors.py` | Format validation, mmap, overlay, patches, Undo/Redo, export |
 | `neural_weight_lab/runtime.py` | Model execution, autograd, interventions, SVD, constrained proposals |
 | `neural_weight_lab/evaluation.py`, `lm_eval_adapter.py` | Splits, metrics, source comparisons, and harness integration |
+| `neural_weight_lab/multiple_choice.py`, `benchmarks.py` | Conditional candidate evaluation and pinned ARC conversion |
+| `neural_weight_lab/campaigns.py` | Frozen sequential editing, preservation, retention matrices, and final audits |
 | `neural_weight_lab/interpretability.py` | Patching, contrastive profiles, and SAEs |
+| `neural_weight_lab/sae_adapters.py`, `cli_research.py` | Explicit external SAE conversion and file-based research commands |
 | `neural_weight_lab/certificates.py` | Exact rational bounds for fixed affine circuits |
 | `neural_weight_lab/jobs.py`, `research_api.py` | Cancellable sequential jobs and validated research APIs |
 | `neural_weight_lab/app.py` | API, serialized model state, experiment journal |
