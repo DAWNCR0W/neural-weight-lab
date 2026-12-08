@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.0 — 2026-12-08
+
+Make the common web workflows easier to use, distinguish model eligibility from actual execution, and validate the complete edit/undo path across more native architectures and three public pretrained checkpoints.
+
+### Added
+
+- Four primary workflows: Start, Weights, Compare effects, and Guided edit. Structured example rows cover common generation, multiple-choice, target, preservation and holdout inputs; JSON and advanced research protocols remain available through disclosures.
+- Metadata-only model previews and a versioned compatibility report, with actionable blockers, operation-specific availability, precision/context/resource details and a separate revision-bound execution check.
+- An explicit queued exact-load/finite-forward check, `GET /api/compatibility`, `POST /api/models/check`, and `nwl check-model PATH [--load]`. Portable runtime device, parameter-limit and known-buffer-budget options are exposed on `serve` and `check-model`.
+- Native architecture regression fixtures for GPT-2, Llama, Qwen2, Qwen3 dense, Gemma2, OPT, GPT-NeoX and Phi-3, including actual score parity, gradients, sparse edits, undo and source preservation. These are small engineering fixtures, not pretrained quality benchmarks.
+- A frozen public reference driver, exact model/file/implementation identities, retained failed attempt, three-model integration evidence, and a predeclared Qwen/ARC policy-versus-control study.
+
+### Fixed
+
+- Synchronize checkpoint values in owned chunks of at most 1,048,576 elements, including overlays, BF16 conversion, strided destinations, tied aliases and legacy causal masks. This fixes Qwen's 136,134,656-element embedding without raising the full-tensor materialization cap. Complete Hugging Face model allocation is still required.
+- Restore temporary gradient flags without replacing existing gradient buffers; preserve RNG across lazy model loading and explicit verification; discard partially synchronized runtimes after errors or cancellation while retaining the workspace overlay.
+- Handle native configurations saved with `return_dict=False`, multiple generation EOS IDs, native context limits and tokenizer metadata identities. Ordinary CLI verification failures produce bounded JSON diagnostics and nonzero status.
+- Retain completed job evidence before refreshing lock-protected metadata; defer refreshes behind queued work. Ignore stale model-preview responses, preserve unsaved edits during model selection, and permit bounded relative-path opening beyond the discovery list.
+- Prevent old proposals from being applied as if they matched changed form settings. Saved proposals without a local submission signature require actual journal inputs and explicit review. Oversized gradient tensors remain browsable but cannot silently become guided-edit selections.
+- Preserve significant whitespace, case, accepted-answer lists, correct-option identities, dataset wrappers and metadata in structured editors. Keep persistent errors, disclosure/focus state and one keyboard tab stop for the tensor matrix.
+
+### Measured scope
+
+Pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct all pass actual execution, generation, nonzero sensitivity, edit propagation, undo and source/restoration checks. An arbitrary requested +0.02 norm-coordinate edit lowers the declared two-example mean target score for all three; effective changes differ with source dtype rounding. The initial Qwen load failure and the less compliant SmolLM2 chat completion are retained.
+
+The fixed Qwen/ARC study accepts one of two steps, changing one BF16 coordinate with an effective L2 norm of 0.01348876953125. Baseline, policy and the exactly norm-matched opposite-sign control all score **23/32 (71.875%)** under primary summed likelihood, with no answer flips. The zero accuracy-change interval is degenerate on this sample, not a population guarantee. The policy's mean gold-margin change is +0.00012232 with a 95% interval of [-0.00129878, +0.00154313]; the worst question regresses by 0.00844955. Small preservation-score losses remain visible. This is a retained neutral result.
+
+Local verification completed with **488 Python tests, no skips**, including actual TransformerLens and evaluation-harness execution, plus **38 real-backend DOM check groups with zero JavaScript errors**. Browser rendering was unavailable, so these checks do not establish CSS/mobile rendering or full accessibility compliance. CPU observations do not establish GPU/MPS, quantized, custom-code or every-checkpoint support.
+
+See [v0.5 validation](docs/validation-v0.5.md), [public measurements](docs/multimodel-reference-validation.md), [model compatibility](docs/model-compatibility.md), [UI workflows](docs/ui-workflows.md), and [release notes](docs/releases/v0.5.0.md). Exact meanings for all weights, arbitrary-edit perfect prediction and improvement without loss of every other ability remain unresolved.
+
 ## 0.4.0 — 2026-12-08
 
 Added fixed-condition replication, controlled semantic hypotheses and actual independent framework comparisons, with API/CLI/UI integration and reproducible public-model evidence.

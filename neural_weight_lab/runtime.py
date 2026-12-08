@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import re
 import unicodedata
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ MAX_TOKENS = 512
 MAX_SVD_ELEMENTS = 262_144
 MAX_ANALYSIS_PARAMETERS = 4_194_304
 MAX_DIRECTION_COORDINATES = 4096
+MAX_SYNC_CHUNK_ELEMENTS = 1_048_576
 
 
 class _NonFiniteScoreError(ValueError):
@@ -164,6 +166,8 @@ class ResearchRuntime:
         self._params = {}
         self._checkpoint_name_map = {}
         self._derived_buffers = set()
+        self._execution_check = None
+        self._last_load_error = None
         self._tensor_meta = {x["name"]: x for x in workspace.list_tensors()}
         source = Path(workspace.summary()["source"])
         self._source_name = source.name
@@ -177,6 +181,24 @@ class ResearchRuntime:
         names = {"nwl_model.json", "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
                  "special_tokens_map.json", "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "chat_template.jinja",
                  "model.safetensors.index.json"}
+        # Locally declared tokenizer file names also belong to provenance.
+        # Invalid configuration is reported by compatibility(), not by this
+        # constructor; changes to tokenizer_config.json still invalidate it.
+        tokenizer_config = self.directory / "tokenizer_config.json"
+        try:
+            if tokenizer_config.is_file() and tokenizer_config.stat().st_size <= 1_048_576:
+                with tokenizer_config.open("rb") as stream:
+                    payload = stream.read(1_048_577)
+                if len(payload) > 1_048_576:
+                    raise ValueError("Tokenizer configuration exceeds its metadata budget")
+                data = json.loads(payload.decode("utf-8"))
+                if isinstance(data, dict):
+                    for key in ("tokenizer_file", "vocab_file", "merges_file"):
+                        name = data.get(key)
+                        if isinstance(name, str) and Path(name).name == name:
+                            names.add(name)
+        except (ValueError, OSError):
+            pass
         result = {}
         for path in sorted(self.directory.iterdir()):
             if path.name not in names and path.suffix not in {".model", ".tiktoken"}:
@@ -208,6 +230,7 @@ class ResearchRuntime:
                 "device": str(getattr(self, "_device", os.getenv("NWL_DEVICE", "auto"))), "metadata": self._metadata_hashes,
                 "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
                 "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+                "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
                 "checkpoint_binding": {"renamed_parameters": sum(a != b for a, b in self._checkpoint_name_map.items() if a not in self._derived_buffers),
                                        "validated_derived_buffers": sorted(self._derived_buffers),
                                        "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."}}
@@ -216,52 +239,77 @@ class ResearchRuntime:
     def revision(self):
         return self.workspace.summary()["revision"]
 
+    def compatibility(self):
+        """Inspect local metadata without loading a model or reading weight values."""
+        from .compatibility import inspect_compatibility
+        return inspect_compatibility(self, max_tokens=MAX_TOKENS)
+
     def info(self):
-        summary = self.workspace.summary()
-        result = {"available": False, "backend": None, "model_type": "checkpoint-only", "parameters": summary["parameters"],
-                  "capabilities": ["decompose"], "score_name": SCORE_NAME, "revision": self.revision, "compute_dtype": self._execution_dtype_name}
-        try:
-            self._check_provenance()
-        except (OSError, ValueError) as exc:
-            result["reason"] = str(exc)
-            return result
-        if not importlib.util.find_spec("torch"):
-            result["reason"] = "Install the research extra for autograd and executable model experiments."
-            return result
-        config = self.directory / "nwl_model.json"
-        if config.is_file():
-            try:
-                parsed = json.loads(config.read_text(encoding="utf-8"))
-            except (ValueError, OSError):
-                result["reason"] = "Invalid nwl_model.json"
-                return result
-            if parsed.get("format") == DEMO_FORMAT:
-                result.update(available=True, backend="torch-demo", model_type="tiny-char-mlp", demo=True,
-                              limitations=[parsed.get("disclaimer", "Synthetic demo, not an LLM."), "Semantic labels are unverified; scores measure the supplied examples only."])
-        elif (self.directory / "config.json").is_file():
-            if self._source_is_file and self._source_name != "model.safetensors":
-                result["reason"] = "Hugging Face execution requires the checkpoint directory or its exact model.safetensors file. Custom single-file names are editable but cannot be executed."
-                return result
-            if self._source_is_file and (self.directory / "model.safetensors.index.json").is_file():
-                result["reason"] = "Open the checkpoint directory to execute a sharded model; a single shard is incomplete."
-                return result
-            if importlib.util.find_spec("transformers"):
-                result.update(available=True, backend="transformers", model_type="local-causal-lm", demo=False,
-                              limitations=["Runtime support is confirmed on first load. Architecture and tokenizer must be supported locally.",
-                                           "No remote code or remote model downloads. Target log probabilities use separately tokenized prompt and target."])
-            else:
-                result["reason"] = "Install transformers using the research extra to execute a local Hugging Face causal LM."
-        else:
-            result["reason"] = "Weights can be edited, but inference needs nwl_model.json or a local Hugging Face config.json and tokenizer."
-        if result["available"]:
-            limit = int(os.getenv("NWL_MAX_RUNTIME_PARAMETERS", "100000000"))
-            if summary["parameters"] > limit:
-                result.update(available=False, reason=f"Runtime limit is {limit:,} parameters. Increase NWL_MAX_RUNTIME_PARAMETERS only when sufficient memory is available.")
-            else:
-                result["capabilities"] = ["predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize", "directional_sensitivity", "optimize_guarded", "resource_estimate"]
+        report = self.compatibility()
+        result = {key: report[key] for key in ("available", "backend", "model_type", "parameters", "capabilities",
+                                               "revision", "compute_dtype", "demo", "status")}
+        result.update(score_name=SCORE_NAME, compatibility=report,
+                      limitations=[item["message"] for item in report["warnings"]])
+        if report["blockers"]:
+            result["reason"] = report["blockers"][0]["message"]
         return result
 
-    def _ensure_model(self):
+    def verify(self, cancel_check=None):
+        """Check exact weight binding and one finite forward, without changing edits.
+
+        This check establishes bounded execution only, not model quality or the
+        compatibility of every optional analysis, prompt or hardware kernel.
+        """
+        torch = _torch()
+        python_state, numpy_state = random.getstate(), np.random.get_state()
+        cuda_devices = list(range(torch.cuda.device_count())) if torch.cuda.is_initialized() else []
+        try:
+            with torch.random.fork_rng(devices=cuda_devices):
+                return self._verify_execution(cancel_check)
+        finally:
+            random.setstate(python_state)
+            np.random.set_state(numpy_state)
+
+    def _assert_probe_hooks_absent(self):
+        from torch.nn.modules import module as global_hooks
+        if global_hooks._global_forward_hooks or global_hooks._global_forward_pre_hooks:
+            raise ValueError("Execution check requires no global forward hooks")
+        if self.model is not None and any(module._forward_hooks or module._forward_pre_hooks
+                                          for module in self.model.modules()):
+            raise ValueError("Execution check requires no existing model forward hooks")
+
+    def _verify_execution(self, cancel_check):
+        self._cancel(cancel_check)
+        self._execution_check = None
+        self._assert_probe_hooks_absent()
+        self._ensure_model(cancel_check=cancel_check)
+        self._cancel(cancel_check)
+        self._assert_probe_hooks_absent()
+        if any(module.training for module in self.model.modules()):
+            raise ValueError("Execution check requires evaluation mode on every module")
+        torch = _torch()
+        if self._backend == "torch-demo":
+            token, vocabulary_size = 1, len(self._config["vocabulary"])
+        else:
+            vocabulary_size = self.model.get_input_embeddings().num_embeddings
+            candidates = (self.tokenizer.bos_token_id, self.tokenizer.eos_token_id, 0)
+            token = next(value for value in candidates if type(value) is int and 0 <= value < vocabulary_size)
+        self._execution_check = None
+        with torch.no_grad():
+            logits = self._logits(torch.tensor([[token]], dtype=torch.long, device=self._device))
+            if logits.ndim != 3 or tuple(logits.shape[:2]) != (1, 1) or logits.shape[-1] < 1:
+                raise ValueError("Execution check expected a [1, 1, vocabulary] causal logits tensor")
+            if not torch.isfinite(logits).all():
+                raise ValueError("Execution check produced non-finite logits; inspect the active edits")
+            self._cancel(cancel_check)
+            self._execution_check = {"status": "passed", "revision": self.revision, "checked_revision": self.revision, "input_tokens": 1,
+                                     "input_token_id": token, "output_vocabulary": int(logits.shape[-1]),
+                                     "compute_dtype": str(logits.dtype).removeprefix("torch."),
+                                     "device": str(logits.device), "finite_logits": True,
+                                     "scope": "Exact checkpoint parameter binding and one token forward only; no model-quality or general analysis guarantee."}
+        return self.compatibility()
+
+    def _ensure_model(self, cancel_check=None):
         """Load/synchronize atomically with respect to the runtime's usability.
 
         An incomplete copy or failed device transfer must not leave a partly
@@ -270,8 +318,10 @@ class ResearchRuntime:
         """
         torch = _torch()
         try:
-            return self._ensure_model_impl()
+            return self._ensure_model_impl(cancel_check=cancel_check)
         except Exception as exc:
+            self._execution_check = None
+            self._last_load_error = str(exc)[:2000]
             self.model, self.tokenizer, self._params = None, None, {}
             self._loaded_revision, self._backend = None, None
             self._checkpoint_name_map, self._derived_buffers = {}, set()
@@ -279,7 +329,7 @@ class ResearchRuntime:
                 raise ValueError("Model loading ran out of memory; the executable runtime was discarded and workspace edits were retained. Use a smaller model or a larger memory budget.") from exc
             raise
 
-    def _ensure_model_impl(self):
+    def _ensure_model_impl(self, cancel_check=None):
         self._check_provenance()
         torch = _torch()
         if self.model is None:
@@ -297,7 +347,7 @@ class ResearchRuntime:
                 from transformers import AutoModelForCausalLM, AutoTokenizer
                 self.tokenizer = AutoTokenizer.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False)
                 model, loading = AutoModelForCausalLM.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False,
-                                                                     use_safetensors=True, torch_dtype=execution_dtype, output_loading_info=True)
+                                                                     use_safetensors=True, torch_dtype=execution_dtype, output_loading_info=True, return_dict=True)
                 if loading.get("missing_keys") or loading.get("mismatched_keys") or loading.get("error_msgs"):
                     raise ValueError("Local checkpoint is incomplete or incompatible with its model architecture; randomly initialized replacements are not allowed")
                 self.model = model.to(device)
@@ -328,28 +378,67 @@ class ResearchRuntime:
             if uncovered:
                 raise ValueError(f"Workspace does not cover all executable model parameters: {', '.join(uncovered[:5])}. Open the complete checkpoint directory.")
             aliases = {}
+            sync_revision = self.revision
             with torch.no_grad():
                 for name in self._tensor_meta:
-                    value = torch.as_tensor(np.array(self.workspace.read_tensor(name), copy=True), device=self._device)
-                    if name in self._derived_buffers:
-                        # Legacy GPT-2 stores an F32 causal mask that modern HF
-                        # derives as a nonpersistent bool buffer. Some attention
-                        # backends do not read that buffer; accepting an edited
-                        # mask would falsely imply it affects execution.
-                        expected = torch.tril(torch.ones(state[name].shape, dtype=torch.bool, device=self._device))
-                        if not torch.equal(state[name], expected) or not torch.equal(value, expected.to(value.dtype)):
-                            raise ValueError(f"Legacy GPT-2 causal mask {name} differs from the architecture; edited derived buffers cannot be executed")
-                        continue
-                    value = value.to(state[name].dtype)
-                    if value.shape != state[name].shape:
-                        raise ValueError(f"Model shape mismatch for {name}")
-                    ptr = (state[name].untyped_storage().data_ptr(), state[name].storage_offset(), tuple(state[name].shape))
-                    if ptr in aliases and not torch.equal(value, state[name]):
-                        raise ValueError(f"Tied checkpoint tensors disagree: {aliases[ptr]} and {name}. Update both consistently before running experiments.")
-                    state[name].copy_(value)
+                    target = state[name]
+                    ptr = (target.untyped_storage().data_ptr(), target.storage_offset(), tuple(target.shape))
+                    previous_alias = aliases.get(ptr)
+                    self._sync_checkpoint_tensor(name, target, sync_revision, previous_alias, cancel_check)
                     aliases[ptr] = name
+            self._cancel(cancel_check)
+            if self.revision != sync_revision:
+                raise ValueError("Workspace revision changed during executable model synchronization")
             self._loaded_revision = self.revision
+            self._execution_check = None
+            self._last_load_error = None
         return self.model
+
+    @staticmethod
+    def _flat_indices(parameter, start, count):
+        """Bounded logical indices for a strided tensor; never flatten-copy it."""
+        torch = _torch()
+        remaining = torch.arange(start, start + count, dtype=torch.long, device=parameter.device)
+        indices = []
+        for dimension in reversed(parameter.shape):
+            indices.append(remaining.remainder(dimension))
+            remaining = torch.div(remaining, dimension, rounding_mode="floor")
+        return tuple(reversed(indices))
+
+    def _sync_checkpoint_tensor(self, name, target, revision, previous_alias, cancel_check):
+        """Copy one source tensor using bounded, dtype-preserving transfers."""
+        torch = _torch()
+        contiguous = target.is_contiguous()
+        flat = target.view(-1) if contiguous else None
+        for start, values in self.workspace.iter_tensor_chunks(name, chunk_elements=MAX_SYNC_CHUNK_ELEMENTS):
+            self._cancel(cancel_check)
+            if self.revision != revision:
+                raise ValueError("Workspace revision changed during executable model synchronization")
+            # SafeTensors byte order is fixed; Torch expects native-endian
+            # NumPy arrays. Any endian conversion remains confined to a chunk.
+            values = values.astype(values.dtype.newbyteorder("="), copy=False)
+            source = torch.as_tensor(values, device=target.device)
+            key = slice(start, start + len(values)) if contiguous else self._flat_indices(target, start, len(values))
+            current = flat[key] if contiguous else target[key]
+            if name in self._derived_buffers:
+                width = target.shape[-1]
+                positions = torch.arange(start, start + len(values), dtype=torch.long, device=target.device)
+                expected = positions.remainder(width) <= torch.div(positions, width, rounding_mode="floor").remainder(width)
+                if not torch.equal(current, expected) or not torch.equal(source, expected.to(source.dtype)):
+                    raise ValueError(f"Legacy GPT-2 causal mask {name} differs from the architecture; edited derived buffers cannot be executed")
+                del source, current, key, values, positions, expected
+                continue
+            source = source.to(target.dtype)
+            if previous_alias is not None:
+                if not torch.equal(source, current):
+                    raise ValueError(f"Tied checkpoint tensors disagree: {previous_alias} and {name}. Update both consistently before running experiments.")
+            elif contiguous:
+                current.copy_(source)
+            else:
+                target[key] = source
+            # Do not retain previous transfer/index arrays while constructing
+            # the next chunk's bounded staging buffers.
+            del source, current, key, values
 
     def _checkpoint_state(self):
         """Map stored names to executable tensors without rewriting source bytes.
@@ -456,17 +545,24 @@ class ResearchRuntime:
                     cuda = {"available": False, "reason": str(exc)}
             else:
                 cuda = {"available": False, "reason": "CUDA is unavailable in this PyTorch installation or device environment."}
-        required = model_bytes + buffers
+        sync_buffers = max((min(MAX_SYNC_CHUNK_ELEMENTS, int(meta["count"])) *
+                            (2 * max(4, int(meta.get("bytes", int(meta["count"]) * itemsize)) // max(1, int(meta["count"])))
+                             + 3 * itemsize + 8 * (len(meta["shape"]) + 4) + 4)
+                            for meta in self._tensor_meta.values()), default=0)
+        # Sorting an existing sparse overlay creates a bounded temporary index.
+        sync_buffers += int(summary["edits"]) * 80
+        required = model_bytes + buffers + sync_buffers
         return {"revision": self.revision, "analysis": analysis, "tensor": tensor,
                 "checkpoint_bytes": summary["bytes"], "checkpoint_parameters": summary["parameters"],
                 "compute_dtype": self._execution_dtype_name, "device": device, "model_loaded": self.model is not None,
                 "estimated_parameter_bytes": model_bytes, "largest_tensor_runtime_bytes": max(sizes.values(), default=0),
-                "estimated_analysis_buffer_bytes": buffers, "estimated_known_bytes": required,
+                "estimated_analysis_buffer_bytes": buffers, "estimated_sync_buffer_bytes": sync_buffers,
+                "sync_chunk_elements": MAX_SYNC_CHUNK_ELEMENTS, "estimated_known_bytes": required,
                 "selected_parameters": selected_count, "budget_bytes": budget,
                 "within_configured_budget": budget is None or required <= budget, "cuda": cuda,
-                "estimate_scope": "Checkpoint-backed parameters/buffers and partial analysis planning buffers; guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+                "estimate_scope": "Checkpoint-backed parameters/buffers, bounded synchronization staging including strided indices, and partial analysis planning buffers; sparse-overlay sorting uses an approximate Python-object allowance. Guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
                 "excluded": ["forward activations and attention workspaces", "autograd saved tensors", "loading/conversion temporaries", "allocator fragmentation and framework overhead", "architecture buffers absent from the checkpoint"],
-                "limits": {"runtime_parameters": int(os.getenv("NWL_MAX_RUNTIME_PARAMETERS", "100000000")),
+                "limits": {"runtime_parameters": self._runtime_parameter_limit(),
                            "gradient_tensor_elements": MAX_ANALYSIS_PARAMETERS, "direction_coordinates": MAX_DIRECTION_COORDINATES}}
 
     def _preflight_resources(self, tensor=None, analysis="inference", selected_parameters=1):
@@ -480,6 +576,8 @@ class ResearchRuntime:
             # Cached but unallocated blocks can be reused by this process.
             reusable = max(0, cuda["reserved_bytes"] - cuda["allocated_bytes"])
             extra = estimate["estimated_analysis_buffer_bytes"]
+            if self.model is None or self._loaded_revision != self.revision:
+                extra += estimate["estimated_sync_buffer_bytes"]
             if self.model is None:
                 extra += estimate["estimated_parameter_bytes"]
             if extra > cuda["free_bytes"] + reusable:
@@ -508,14 +606,35 @@ class ResearchRuntime:
             raise ValueError("An empty prompt requires a tokenizer BOS or EOS token")
         return token
 
+    @staticmethod
+    def _runtime_parameter_limit():
+        from .compatibility import runtime_parameter_limit
+        return runtime_parameter_limit()
+
     def _context_limit(self):
-        configured = getattr(getattr(self.model, "config", None), "max_position_embeddings", MAX_TOKENS)
-        return min(MAX_TOKENS, int(configured))
+        from .compatibility import model_context_limit
+        config = getattr(self.model, "config", None)
+        values = config.to_dict() if config is not None and hasattr(config, "to_dict") else {}
+        limit = model_context_limit(values)
+        return min(MAX_TOKENS, limit) if limit else MAX_TOKENS
 
     def _logits(self, ids):
         if self._backend == "torch-demo":
             return self.model(ids)
-        return self.model(input_ids=ids, use_cache=False).logits
+        return self.model(input_ids=ids, use_cache=False, return_dict=True,
+                          output_attentions=False, output_hidden_states=False).logits
+
+    def _eos_ids(self):
+        """Honor a model's declared generation terminators, including lists."""
+        if self._backend == "torch-demo":
+            return {3}
+        for owner in (getattr(self.model, "generation_config", None), getattr(self.model, "config", None), self.tokenizer):
+            value = getattr(owner, "eos_token_id", None)
+            if type(value) is int:
+                return {value}
+            if isinstance(value, (list, tuple)) and value and all(type(item) is int for item in value):
+                return set(value)
+        return set()
 
     def _validate_examples(self, examples):
         if not isinstance(examples, list) or not 1 <= len(examples) <= MAX_EXAMPLES:
@@ -574,10 +693,7 @@ class ResearchRuntime:
     def _parameter(self, tensor):
         if tensor in self._tensor_meta:
             self._preflight_resources(tensor, "gradient")
-        param = self._executable_parameter(tensor)
-        for candidate in self.model.parameters():
-            candidate.requires_grad_(candidate is param)
-        return param
+        return self._executable_parameter(tensor)
 
     @staticmethod
     def _indices(param, indices):
@@ -649,16 +765,23 @@ class ResearchRuntime:
     def _gradient(self, examples, parameter, cancel_check=None):
         torch = _torch()
         total = torch.zeros_like(parameter)
-        for example in examples:
-            self._cancel(cancel_check)
-            score, _ = self._score(example["prompt"], example["target"])
-            if not score.requires_grad:
-                # A selected expert/branch can be completely unused for an
-                # input. With all other parameters frozen there is no graph.
-                continue
-            grad, = torch.autograd.grad(score, parameter, allow_unused=True)
-            if grad is not None:
-                total.add_(grad.detach() / len(examples))
+        flags = [(candidate, candidate.requires_grad) for candidate in self.model.parameters()]
+        try:
+            for candidate, _original in flags:
+                candidate.requires_grad_(candidate is parameter)
+            for example in examples:
+                self._cancel(cancel_check)
+                score, _ = self._score(example["prompt"], example["target"])
+                if not score.requires_grad:
+                    # An unused expert/branch can have no graph when all other
+                    # parameters are frozen. Its selected gradient is zero.
+                    continue
+                grad, = torch.autograd.grad(score, parameter, allow_unused=True)
+                if grad is not None:
+                    total.add_(grad.detach() / len(examples))
+        finally:
+            for candidate, original in flags:
+                candidate.requires_grad_(original)
         if not torch.isfinite(total).all():
             raise ValueError("Gradient contains non-finite values")
         return total
@@ -675,7 +798,7 @@ class ResearchRuntime:
         if len(ids) + max_new_tokens > context_limit:
             raise ValueError(f"Prompt plus generation exceeds the {context_limit}-token limit")
         generated, scores = [], []
-        eos = 3 if self._backend == "torch-demo" else self.tokenizer.eos_token_id
+        eos = self._eos_ids()
         with torch.no_grad():
             for _ in range(max_new_tokens):
                 logits = self._logits(torch.tensor([ids], dtype=torch.long, device=self._device))[0, -1]
@@ -687,7 +810,7 @@ class ResearchRuntime:
                 scores.append(float(torch.log_softmax(logits, -1)[token]))
                 generated.append(token)
                 ids.append(token)
-                if token == eos:
+                if token in eos:
                     break
         completion = self._decode(generated)
         return {"text": prompt + completion, "completion": completion, "token_scores": scores, "backend": self._backend,

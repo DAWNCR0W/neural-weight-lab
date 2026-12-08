@@ -27,6 +27,7 @@ MAX_PATCH_CELLS = 250_000
 MAX_HISTORY_CELLS = 250_000
 MAX_HISTORY_TRANSACTIONS = 1_000
 MAX_READ_ELEMENTS = 100_000_000
+MAX_TENSOR_CHUNK_ELEMENTS = 1_048_576
 PATCH_SCHEMA = "neural-weight-lab.patch.v1"
 # Windows historically reports creation time as st_ctime, unlike POSIX's
 # metadata change time. Cached fingerprints need content verification there.
@@ -510,6 +511,39 @@ class TensorWorkspace:
         for flat, value in self._overlay.get(name, {}).items():
             values[flat] = value
         return values.reshape(spec.shape)
+
+    def iter_tensor_chunks(self, name: str, chunk_elements: int = MAX_TENSOR_CHUNK_ELEMENTS):
+        """Yield owned flat arrays with current edits, without full materialization.
+
+        Chunk arrays never retain a view into the source mmap. Consumers must
+        finish iteration to establish the final source/revision check. The
+        workspace is serialized by callers; mutations between yields fail rather
+        than silently assembling values from multiple revisions.
+        """
+        self._ensure_unchanged()
+        spec = self._spec(name)
+        chunk_elements = _integer(chunk_elements, "chunk_elements", 1)
+        if chunk_elements > MAX_TENSOR_CHUNK_ELEMENTS:
+            raise ValueError(f"Tensor chunks are limited to {MAX_TENSOR_CHUNK_ELEMENTS:,} elements")
+        revision = self.revision
+        changes = sorted(self._overlay.get(name, {}).items())
+        cursor = 0
+        for start in range(0, spec.count, chunk_elements):
+            self._ensure_unchanged()
+            if self.revision != revision:
+                raise ValueError("Workspace revision changed during tensor streaming")
+            stop = min(start + chunk_elements, spec.count)
+            raw = self._array(spec)[start:stop]
+            values = (raw.astype("<u4") << 16).view("<f4") if spec.dtype == "BF16" else raw.copy()
+            del raw
+            while cursor < len(changes) and changes[cursor][0] < stop:
+                flat, value = changes[cursor]
+                values[flat - start] = value
+                cursor += 1
+            yield start, values
+        self._ensure_unchanged()
+        if self.revision != revision:
+            raise ValueError("Workspace revision changed during tensor streaming")
 
     def _fingerprint(self) -> dict:
         self._ensure_unchanged()

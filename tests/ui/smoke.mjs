@@ -38,7 +38,11 @@ server.on('error', error => { spawnError = error; logs += `\n${error.message}`; 
 let window;
 const checks = [];
 const uiHttpErrors = [];
+const expectedHttpFailures=[];
+const observedExpectedFailures=[];
 const uiRequests = [];
+const jobSnapshots=[];
+let deferModelCheck=false,releaseModelCheckResponse;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitUntil(predicate, label, timeout = 90000) {
@@ -71,6 +75,7 @@ function click(selector) {
   const element = $(selector);
   assert.ok(element, `Missing UI element: ${selector}`);
   assert.notEqual(element.disabled, true, `Disabled UI action: ${selector}`);
+  let disclosure=element.closest('details');while(disclosure){disclosure.open=true;disclosure=disclosure.parentElement?.closest('details');}
   element.click();
 }
 function input(selector, value) {
@@ -115,7 +120,9 @@ try {
     const endpoint = new URL(url, origin);
     uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname });
     const response = await fetch(endpoint, options);
-    if (!response.ok) uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);
+    if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
+    if (!response.ok){const key=`${options.method||'GET'} ${endpoint.pathname} ${response.status}`,index=expectedHttpFailures.indexOf(key);if(index>=0){expectedHttpFailures.splice(index,1);observedExpectedFailures.push(key);}else uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);}
+    if(deferModelCheck&&endpoint.pathname==='/api/models/check'){deferModelCheck=false;await new Promise(resolve=>{releaseModelCheckResponse=resolve;});}
     return response;
   };
   const downloads = [];
@@ -127,9 +134,33 @@ try {
   const html = (await fs.readFile(path.join(staticRoot, 'index.html'), 'utf8'))
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
   window.document.write(html);
+  window.eval(await fs.readFile(path.join(staticRoot, 'workflows.js'), 'utf8'));
+  const eligibility=window.NWLWorkflow;
+  const metadata=[{name:'token_embedding',count:136000000,editable:true},{name:'output_norm',count:896,editable:true},{name:'mask',count:1,editable:false}];
+  assert.equal(eligibility.chooseGradientTensor(metadata,'token_embedding',4194304).name,'output_norm');
+  assert.equal(eligibility.gradientEligibility(metadata[0],4194304).eligible,false);
+  assert.equal(eligibility.gradientEligibility(metadata[2],4194304).eligible,false);
+  assert.equal(eligibility.chooseGradientTensor(metadata,'token_embedding',10),null);
+  checks.push('metadata-only tensor selection excludes oversized and read-only tensors without model allocation');
   window.eval(await fs.readFile(path.join(staticRoot, 'research-examples.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'research.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
+  await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
+  assert.ok($('.readiness-card'));
+  assert.equal(window.document.querySelectorAll('.task-card').length,3);
+  assert.equal($('.tensor-navigation').classList.contains('collapsed'),true);
+  assert.equal($('.tool-picker'),null);
+  checks.push('task-oriented start, model readiness, and progressively disclosed controls');
+  click('[data-action=research-check-runtime]');
+  let executionJob;
+  await waitUntil(async()=>{const jobs=(await api('/jobs')).jobs.filter(job=>job.kind==='runtime_check');if(!jobs.length)return false;executionJob=jobs[0];if(executionJob.status==='failed')throw new Error(executionJob.error);return executionJob.status==='succeeded';},'actual execution check');
+  const execution=(await api('/jobs/'+executionJob.id)).result;
+  assert.equal(execution.execution_check.status,'passed');
+  assert.equal(execution.execution_check.finite_logits,true);
+  await waitUntil(()=>$('.execution-check')?.textContent.includes('finite outputs'),'execution check result scope');
+  assert.equal((await api('/state')).model.revision,0);
+  checks.push('asynchronous exact model load and finite forward check with honest scope');
+  click('[data-tab=explorer]');await idle();
   await waitUntil(() => $('.matrix'), 'actual tensor rendering');
   assert.ok($('.model-summary'));
   const tensor = $('.tensor-item.selected').dataset.name;
@@ -137,6 +168,14 @@ try {
   const original = Number($('[data-form=edit] input').value);
   assert.equal(original, (await api(viewRoute)).values[0][0]);
   assert.equal($('.cell.selected').getAttribute('aria-pressed'), 'true');
+  $('.cell.selected').focus();
+  $('.cell.selected').dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  assert.equal($('.cell.selected').dataset.col,'1');
+  assert.equal(window.document.activeElement,$('.cell.selected'));
+  $('.cell.selected').dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  assert.equal($('.cell.selected').dataset.col,'0');
+  assert.equal(window.document.querySelectorAll('.cell[tabindex="0"]').length,1);
+  checks.push('keyboard weight selection uses one tab stop and preserves focused coordinates');
   assert.ok($('[data-mode=heatmap]').getAttribute('aria-label'));
   checks.push('renders real weights, selected state, accessible controls');
 
@@ -252,8 +291,13 @@ try {
       `${kind} exact experiment rendered evidence`);
     return full.result;
   }
-  click('[data-tab=research]'); await idle();
+  click('[data-tab=compare]'); await idle();
   assert.ok($('.research-layout'));
+  assert.ok($('[data-dataset-index="2"][data-dataset-field=prompt]'));
+  assert.equal($('[data-disclosure=json-dataset]').open,false);
+  input('[data-dataset-index="2"][data-dataset-field=prompt]','the sky is');
+  assert.equal(JSON.parse($('[data-research-field=dataset]').value)[2].prompt,'the sky is');
+  checks.push('structured comparison data editor synchronizes the actual submitted dataset');
   click('[data-action=research-validate]');
   await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Validation complete'), 'split validation');
   const benchmark = await researchRun('benchmark');
@@ -264,7 +308,9 @@ try {
   assert.ok($('#research-result').textContent.includes('overlap with training prompts'));
   checks.push('queued paired holdout metrics, split validation, visible training contamination');
 
-  click('[data-action=research-kind][data-kind=activation_patch]');
+  click('[data-tab=research]');await idle();
+  assert.equal($('.tool-picker').open,false);
+  click('[data-action=research-kind][data-kind=activation_patch]'); await idle();
   input('[data-research-field=module]', 'head');
   input('[data-research-field=target]', ' ');
   const patched = await researchRun('activation_patch');
@@ -272,17 +318,17 @@ try {
   assert.equal((await api('/state')).model.revision, 4);
   checks.push('prompt-only activation patching job and exact output-head recovery');
 
-  click('[data-action=research-kind][data-kind=directional]');
+  click('[data-action=research-kind][data-kind=directional]'); await idle();
   const directional = await researchRun('directional');
   assert.equal(directional.uses_backpropagation, false);
   assert.ok(Number.isFinite(directional.actual_change));
-  click('[data-action=research-kind][data-kind=profile]');
+  click('[data-action=research-kind][data-kind=profile]'); await idle();
   const profile = await researchRun('profile');
   assert.equal(profile.candidates.length, 6);
   assert.ok(profile.candidates.every(candidate => candidate.semantic_status === 'unverified_hypothesis'));
   checks.push('sparse directional probes and discovery/holdout causal feature profiles');
 
-  click('[data-action=research-kind][data-kind=sae_train]');
+  click('[data-action=research-kind][data-kind=sae_train]'); await idle();
   input('[data-research-field=module]', 'mlp');
   input('[data-research-field=saeSteps]', 4);
   input('[data-research-field=saeFeatures]', 8);
@@ -296,7 +342,7 @@ try {
   assert.ok($('#research-result').textContent.includes('mean_feature_score_change'));
   checks.push('real SAE fitting, persisted artifact, residual-preserving feature intervention');
 
-  click('[data-action=research-kind][data-kind=certificate]');
+  click('[data-action=research-kind][data-kind=certificate]'); await idle();
   input('[data-research-field=epsilon]', 0);
   const certificate = await researchRun('certificate');
   assert.equal(certificate.scope, 'exact_real_affine_top1_with_frozen_activation');
@@ -304,24 +350,52 @@ try {
   assert.ok($('#research-result').textContent.includes('Fixed'));
   checks.push('exact rational frozen-head certificate with visible conditional scope');
 
+  click('[data-tab=explorer]');await idle();
   click('[data-action=tensor][data-name="head.weight"]'); await idle();
   click('[data-tab=research]'); await idle();
-  click('[data-action=research-kind][data-kind=guarded_optimize]');
+  click('[data-tab=edit]');await idle();
+  assert.ok($('[data-example-set=targets][data-example-field=prompt]'));
+  assert.equal($('[data-disclosure=json-targets]').open,false);
+  input('[data-example-set=targets][data-example-field=prompt]','hello');
+  assert.equal(JSON.parse($('[data-research-field=targets]').value)[0].prompt,'hello');
+  checks.push('guided edit uses structured goal, preservation, and held-out rows');
   input('[data-research-field=targets]', JSON.stringify([{prompt:'hello',target:' blue',group:'target'}]));
   input('[data-research-field=maxParameters]', 64);
   input('[data-research-field=preserveDrop]', 1);
   input('[data-research-field=holdoutDrop]', 1);
-  const guarded = await researchRun('guarded_optimize');
+  const currentForSaved=await api('/state');
+  const externalJobResponse=await fetch(origin+'/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-NWL-Token':currentForSaved.token},body:JSON.stringify({kind:'guarded_optimize',session_id:currentForSaved.session_id,revision:currentForSaved.model.revision,payload:{target_examples:[{prompt:'hello',target:' blue',group:'target'}],preserve_examples:[{prompt:'good',target:' morning',group:'preserve'}],holdout_examples:[{prompt:'the sky is',target:' blue',group:'holdout'}],tensor:'head.weight',step_size:0.01,max_parameters:64,max_preserve_drop:1,max_holdout_drop:1}})});
+  assert.equal(externalJobResponse.ok,true);const externalJob=await externalJobResponse.json();
+  click('[data-tab=edit]');await idle();
+  await waitUntil(()=>$('#research-result .json-details')?.textContent.includes(externalJob.id)||$('[data-action=research-review-inputs]'),'proposal loaded without local submission metadata');
+  assert.equal($('[data-action=research-apply]').disabled,true);
+  click('[data-action=research-review-inputs]');await idle();
+  assert.ok($('.saved-proposal-review').textContent.includes('Recorded experiment inputs'));
+  click('[data-action=research-acknowledge-proposal]');
+  assert.equal($('[data-action=research-apply]').disabled,false);
+  input('[data-research-field=step]','0.02');assert.equal($('[data-action=research-apply]').disabled,true);
+  input('[data-research-field=step]','0.01');assert.equal($('[data-action=research-apply]').disabled,false);
+  checks.push('restored proposals require review of actual recorded inputs before application');
+  const guardedCount=(await api('/jobs')).jobs.filter(job=>job.kind==='guarded_optimize').length;
+  const guarded = await researchRun('guarded_optimize',guardedCount);
   assert.equal(guarded.accepted, true);
   assert.ok(guarded.target_report.change > 0);
   assert.ok(guarded.holdout_report.worst_example_change >= -1);
   assert.equal((await api('/state')).model.revision, 4);
+  const measuredTargets=$('[data-research-field=targets]').value;
+  input('[data-research-field=targets]',JSON.stringify([{prompt:'hello changed',target:' blue',group:'target'}]));
+  assert.equal($('[data-action=research-apply]').disabled,true);
+  assert.equal($('#research-settings-note').hidden,false);
+  input('[data-research-field=targets]',measuredTargets);
+  assert.equal($('[data-action=research-apply]').disabled,false);
+  assert.equal($('#research-settings-note').hidden,true);
+  checks.push('changed proposal inputs disable application until the measured settings are restored');
   const beforeApplyRequests = uiRequests.length;
   click('[data-action=research-apply]');
   // Even programmatic clicks behind the busy overlay must not submit a second
   // mutation or a competing metadata request before this action completes.
   click('[data-action=research-apply]');
-  click('[data-action=research-load]');
+  click('[data-tab=start]');
   // Wait for the user's visible completion before reading model state. Polling
   // /state concurrently can legitimately race the non-blocking mutation lock.
   await waitUntil(() => $('[data-action=research-apply]')?.textContent === 'Applied', 'applied proposal control');
@@ -332,7 +406,14 @@ try {
   assert.equal(applyRequests.filter(request => ['/api/modules', '/api/resources', '/api/sae'].includes(request.path)).length, 0);
   checks.push('measured guarded proposal, one-time holdout gate, atomic UI application');
 
-  click('[data-action=research-kind][data-kind=multiple_choice]');
+  click('[data-tab=research]');await idle();
+  click('[data-action=research-kind][data-kind=multiple_choice]'); await idle();
+  assert.ok($('[data-choice-index="0"][data-choice-field=prompt]'));
+  assert.equal($('[data-disclosure=json-choices]').open,false);
+  const firstChoice=$('[data-choice-index="0"][data-choice-field=choice]').value;
+  input('[data-choice-index="0"][data-choice-field=choice]',firstChoice);
+  assert.equal(JSON.parse($('[data-research-field=choiceDataset]').value).examples[0].choices[0],firstChoice);
+  checks.push('structured multiple-choice editor preserves choice text and answer indices');
   click('[data-action=research-validate]');
   await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Multiple-choice validation complete'), 'choice validation');
   const choice = await researchRun('multiple_choice');
@@ -343,7 +424,7 @@ try {
   assert.equal((await api('/state')).model.revision, 5);
   checks.push('choice validation, actual conditional scores, all normalization metrics and immutable revision');
 
-  click('[data-action=research-kind][data-kind=campaign]');
+  click('[data-action=research-kind][data-kind=campaign]'); await idle();
   click('[data-action=research-validate]');
   await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Campaign validation complete'), 'campaign validation');
   const campaign = await researchRun('campaign');
@@ -369,7 +450,7 @@ try {
   assert.equal($('[data-action=research-apply]').disabled, true);
   checks.push('sequential campaign matrix, final audit, restored simulation and single proposal transaction');
 
-  click('[data-action=research-kind][data-kind=replication]');
+  click('[data-action=research-kind][data-kind=replication]'); await idle();
   click('[data-action=research-validate]');
   await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Replication validation complete'), 'replication validation');
   const replication = await researchRun('replication');
@@ -412,7 +493,7 @@ try {
   const [preparationExit] = await once(prepare, 'exit');
   assert.equal(preparationExit, 0, preparationLog);
   const externalBefore = await sourceHashes(externalPath);
-  click('[data-action=research-kind][data-kind=sae_import]');
+  click('[data-action=research-kind][data-kind=sae_import]'); await idle();
   input('[data-research-field=module]', 'mlp');
   input('[data-research-field=saeSource]', 'authored-ui-sae');
   input('[data-research-field=saeSourceURL]', 'https://example.org/authored-ui-fixture');
@@ -433,7 +514,7 @@ try {
   assert.deepEqual(await sourceHashes(externalPath), externalBefore);
   checks.push('external SAE import and intervention, visible unknown training overlap, unchanged source weights');
 
-  click('[data-action=research-kind][data-kind=semantic_validate]');
+  click('[data-action=research-kind][data-kind=semantic_validate]'); await idle();
   input('[data-research-field=artifact]', imported.artifact_id);
   input('[data-research-field=feature]', 0);
   input('[data-research-field=permutations]', 100);
@@ -448,23 +529,112 @@ try {
   assert.equal((await api('/state')).model.revision, 6);
   checks.push('semantic hypothesis, discovery calibration, held-out counterexamples and actual controlled feature interventions');
 
-  click('[data-action=research-kind][data-kind=framework_alignment]');
+  click('[data-action=research-kind][data-kind=framework_alignment]'); await idle();
   assert.ok($('.research-layout').textContent.includes('local GPT-2 checkpoint'));
+  assert.equal($('[data-research-form=run] button[type=submit]').disabled,true);
+  assert.ok($('.research-layout').textContent.includes('Check model readiness'));
+  assert.equal((await api('/jobs')).jobs.some(job=>job.kind==='framework_alignment'),false);
+  assert.equal((await api('/state')).model.revision,6);
+  checks.push('model-specific unsupported operation is explained before queue submission');
+
+  click('[data-tab=start]');await idle();
+  const checkCount=(await api('/jobs')).jobs.filter(job=>job.kind==='runtime_check').length;
+  click('[data-action=research-check-runtime]');
+  let concurrentCheck;
+  await waitUntil(async()=>{const jobs=(await api('/jobs')).jobs.filter(job=>job.kind==='runtime_check');if(jobs.length<=checkCount)return false;concurrentCheck=jobs[0];return concurrentCheck.status==='succeeded';},'bounded execution check before queued training');
+  click('[data-tab=research]');await idle();
+  click('[data-action=research-kind][data-kind=sae_train]');await idle();
+  input('[data-research-field=module]','mlp');
+  const alphabet=['a','e','i','o','u','h','l','w'];
+  input('[data-research-field=saeTrain]',JSON.stringify(Array.from({length:64},(_,i)=>({prompt:'hello '+alphabet[Math.floor(i/8)]+alphabet[i%8],target:' world'}))));
+  input('[data-research-field=saeHoldout]',JSON.stringify([{prompt:'the sky is',target:' blue'},{prompt:'welcome',target:' friend'}]));
+  input('[data-research-field=saeFeatures]',256);
+  input('[data-research-field=saeSteps]',1000);
+  const trainCount=(await api('/jobs')).jobs.filter(job=>job.kind==='sae_train').length;
   await submit('[data-research-form=run]');
-  let alignmentJob;
-  await waitUntil(async () => {
-    const jobs = (await api('/jobs')).jobs.filter(job => job.kind === 'framework_alignment');
-    if (!jobs.length || jobs[0].status !== 'failed') return false;
-    alignmentJob = jobs[0];
-    return true;
-  }, 'unsupported demo framework rejection');
-  assert.match(alignmentJob.error, /alignment|GPT2LMHeadModel/);
-  await waitUntil(() => $('#research-result').textContent.includes(alignmentJob.error), 'explicit optional framework requirement');
-  assert.equal((await api('/state')).model.revision, 6);
-  checks.push('optional framework requirements and honest rejection of an unsupported demo runtime');
+  await waitUntil(async()=>(await api('/jobs')).jobs.filter(job=>job.kind==='sae_train').length>trainCount,'real long-running SAE job accepted');
+  await submit('[data-research-form=run]');
+  await waitUntil(async()=>(await api('/jobs')).jobs.filter(job=>job.kind==='sae_train').length>trainCount+1,'second actual SAE job queued');
+  click('[data-tab=start]');await idle();
+  await waitUntil(()=>$('.execution-check .json-details')?.textContent.includes(concurrentCheck.id),'completed check evidence retained while later work is queued');
+  assert.ok(jobSnapshots.some(snapshot=>snapshot.busy&&snapshot.jobs.some(job=>job.id===concurrentCheck.id&&job.status==='succeeded')));
+  const checksBeforeCancel=(await api('/jobs')).jobs.filter(job=>job.kind==='runtime_check').length;
+  click('[data-action=research-check-runtime]');
+  let queuedCheck;
+  await waitUntil(async()=>{const jobs=(await api('/jobs')).jobs.filter(job=>job.kind==='runtime_check');if(jobs.length<=checksBeforeCancel)return false;queuedCheck=jobs[0];return Boolean($(`[data-action=research-cancel][data-id="${queuedCheck.id}"]`));},'queued execution check cancel control');
+  click(`[data-action=research-cancel][data-id="${queuedCheck.id}"]`);
+  await waitUntil(async()=>(await api('/jobs/'+queuedCheck.id)).status==='cancelled','queued execution check cancellation');
+  click('[data-tab=research]');await idle();
+  const outstanding=(await api('/jobs')).jobs.filter(job=>job.kind==='sae_train'&&['running','queued'].includes(job.status));
+  for(const job of outstanding){const cancel=$(`[data-action=research-cancel][data-id="${job.id}"]`);if(cancel&&!cancel.disabled){click(`[data-action=research-cancel][data-id="${job.id}"]`);await waitUntil(async()=>{const latest=await api('/jobs/'+job.id);return latest.cancel_requested||!['running','queued'].includes(latest.status);},'SAE cancellation request');}}
+  await waitUntil(async()=>!(await api('/jobs')).busy,'cancelled operations finish restoration');
+  click('[data-tab=start]');await idle();
+  await waitUntil(()=>$('.execution-check')?.textContent.includes('cancelled'),'visible cancelled execution-check status');
+  assert.equal((await api('/state')).model.revision,6);
+  checks.push('completed evidence survives a busy queue; actual queued-job cancellation preserves the model');
+
+  click('[data-tab=start]');await idle();
+  const beforeCheck=await api('/state');
+  const inspectionFile=path.join(modelsRoot,'weights-only.safetensors');
+  await fs.copyFile(Object.keys(originals)[0],inspectionFile);
+  click('[data-action=refresh-models]');await idle();
+  const chooseModel=value=>{const select=$('#model-select');select.value=value;select.dispatchEvent(new window.Event('change',{bubbles:true}));};
+  chooseModel('weights-only.safetensors');
+  click('[data-action=check-model]');await idle();
+  assert.ok($('.model-switcher .readiness-card').textContent.includes('Weight inspection available'));
+  assert.equal((await api('/state')).session_id,beforeCheck.session_id);
+  assert.equal((await api('/state')).model.revision,6);
+  checks.push('metadata-only checkpoint preview keeps the active model and edited revision');
+  deferModelCheck=true;releaseModelCheckResponse=undefined;
+  click('[data-action=check-model]');
+  await waitUntil(()=>typeof releaseModelCheckResponse==='function','real metadata response ready for deferred delivery');
+  chooseModel('tiny-demo');
+  releaseModelCheckResponse();await idle();
+  assert.equal($('.model-switcher .readiness-card'),null,'Stale readiness for another selection must not reappear');
+  chooseModel('weights-only.safetensors');
+  checks.push('a delayed real metadata response cannot overwrite readiness for a newer selection');
+
+  const inspectionBytes=await fs.readFile(inspectionFile);
+  await fs.rm(inspectionFile);
+  expectedHttpFailures.push('POST /api/models/check 404');
+  click('[data-action=check-model]');await idle();
+  assert.ok($('.model-switcher [role=alert]'));
+  assert.ok(observedExpectedFailures.includes('POST /api/models/check 404'));
+  assert.equal((await api('/state')).session_id,beforeCheck.session_id);
+  await fs.writeFile(inspectionFile,inspectionBytes);
+  checks.push('missing checkpoint preview gives an inline recoverable error without losing edits');
+
+  let confirmation='';window.confirm=message=>{confirmation=message;return false;};
+  const opensBefore=uiRequests.filter(request=>request.path==='/api/open').length;
+  await submit('[data-form=open]');
+  assert.ok(confirmation.includes('not exported'));
+  assert.equal(uiRequests.filter(request=>request.path==='/api/open').length,opensBefore);
+  assert.equal((await api('/state')).session_id,beforeCheck.session_id);
+  checks.push('cancelling model switch preserves unexported edits and sends no open request');
+  const deepRelative='nested/a/b/c/d/e/deep.safetensors';
+  const deepPath=path.join(modelsRoot,deepRelative);await fs.mkdir(path.dirname(deepPath),{recursive:true});await fs.writeFile(deepPath,inspectionBytes);
+  click('[data-action=refresh-models]');await idle();
+  assert.equal(Array.from($('#model-select').options).some(option=>option.value===deepRelative),false);
+  input('[data-field=relativePath]',deepRelative);
+  click('[data-action=check-model-path]');await idle();
+  assert.ok($('#relative-path-preview').textContent.includes('Weight inspection available'));
+  assert.equal((await api('/state')).session_id,beforeCheck.session_id);
+  window.confirm=()=>true;
+  await submit('[data-form=open-path]');
+  checks.push('a known relative path beyond bounded discovery can be checked and explicitly opened');
+  await waitUntil(()=>$('.readiness-card')?.textContent.includes('Weight inspection available'),'inspection-only model opened');
+  click('[data-tab=compare]');await idle();
+  assert.equal($('[data-research-form=run] button[type=submit]').disabled,true);
+  assert.equal($('[data-dataset-index="0"][data-dataset-field=prompt]').value,'');
+  click('[data-tab=edit]');await idle();
+  assert.equal($('[data-research-form=run] button[type=submit]').disabled,true);
+  click('[data-tab=explorer]');await idle();
+  assert.ok($('.matrix'));
+  checks.push('inspection-only models keep weight browsing while execution is gated and demo defaults are cleared');
 
   const finalSources = await sourceHashes(modelsRoot);
   for (const [filename, digest] of Object.entries(originals)) assert.equal(finalSources[filename], digest, 'Original checkpoint bytes changed');
+  assert.equal(expectedHttpFailures.length,0,'An expected failure did not occur');
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));
   assert.equal(window.document.querySelectorAll('.toast.error').length, 0);
   checks.push('immutable original checkpoint bytes and no JavaScript errors');
