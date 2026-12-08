@@ -8,12 +8,12 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 |---|---|
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Search tensors, inspect values, edit a coordinate or region, and undo changes |
-| **Compare effects** | Enter prompt/answer rows and compare source versus current edits on a declared data split |
+| **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
 
 Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
 
-> **Scope of v0.5.0:** Model readiness, broader causal-architecture validation and simpler experiment workflows. A successful execution check covers exact parameter binding and one bounded forward pass. It does not certify model quality, every analysis, every weight's meaning, or preservation of abilities outside the measured examples.
+> **Scope of v0.6.0:** Fixed multi-task generated-answer comparisons, explicit native chat formatting, preserved partial evidence and simpler evaluation setup. A successful execution check covers exact parameter binding and one bounded forward pass. Neither that check nor a finite evaluation certifies every weight's meaning or preservation of abilities outside the measured examples.
 
 ## Quick start
 
@@ -79,11 +79,11 @@ The execution-size default is deliberately conservative: 100 million stored scal
 nwl serve --models-dir /path/to/local/models --device cpu --max-runtime-parameters 600000000 --memory-budget-mb 4096
 ```
 
-These flags also work with `check-model`. The memory budget covers known planning buffers, not total peak memory: loading, activations and framework overhead need additional capacity. Raising a limit does not establish compatibility or make insufficient hardware sufficient. These portable flags override `NWL_DEVICE`, `NWL_MAX_RUNTIME_PARAMETERS` and `NWL_MEMORY_BUDGET_MB` for the current process.
+These flags also work with `check-model`, `evaluate`, `evaluate-suite` and the model-based research commands. The memory budget covers known planning buffers, not total peak memory: loading, activations and framework overhead need additional capacity. Raising a limit does not establish compatibility or make insufficient hardware sufficient. These portable flags override `NWL_DEVICE`, `NWL_MAX_RUNTIME_PARAMETERS` and `NWL_MEMORY_BUDGET_MB` for the current process.
 
 Compatibility states distinguish **ready to load**, **loaded at the current revision**, and **inspection only**. A passed forward check is separately bound to its exact revision. Eight native causal families have dedicated small, offline integration fixtures: GPT-2, Llama, Qwen2, Qwen3, Gemma2, OPT, GPT-NeoX and Phi-3. These fixtures test real execution and edit propagation, not pretrained model quality. See the [compatibility matrix and limits](docs/model-compatibility.md) and [public-model validation](docs/multimodel-reference-validation.md).
 
-Inputs are raw text. Chat templates are not silently applied, and prompt and target are tokenized separately. Use the intended model-specific formatting explicitly and keep it fixed across comparisons.
+Inputs default to raw text. Single-dataset and task-suite generation evaluation can explicitly use a local native chat template; the exact rendered strings, token IDs and template identity are recorded. Other editing/intervention protocols still consume the literal supplied text. Prompt and target are tokenized separately for target scores. See [prompt formats](docs/prompt-formats.md) for the supported scope and native-template controls.
 
 | File/model | Browsing and editing | Execution and analysis |
 |---|---|---|
@@ -101,21 +101,22 @@ Running a pretrained model requires `config.json`, tokenizer files, and the comp
 
 The advanced tool groups retain multiple-choice evaluation, cumulative edit campaigns, fixed-condition replication, sensitivity and activation interventions, SAE training/import/evaluation, semantic hypotheses and independent framework comparisons. Jobs run sequentially, can be cancelled cooperatively, and retain measured evidence with explicit persistence status.
 
-The v0.5 public checks execute pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct through actual generation, sensitivity, sparse edits and undo. In the separate fixed Qwen/ARC experiment, the original model, accepted one-coordinate policy and matched opposite-sign control all answer **23/32** test questions correctly under the primary score, with no answer changes. This is a neutral measured outcome; local score gains and losses are retained. See the source-bound reports below for identities, uncertainty and limits.
+Current-source public checks execute pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct through actual generation, sensitivity, sparse edits and undo. The new fixed ARC/BoolQ generated-answer study does not demonstrate an accuracy gain: SmolLM2's strict complete-answer match falls from **1/32 to 0/32** because an answer gains extra explanation, while Qwen2.5 remains **11/32** with identical completions. The source-bound reports retain controls, likelihood changes, uncertainty and format/termination limitations.
 
-- [v0.5 release notes](docs/releases/v0.5.0.md), [validation scope](docs/validation-v0.5.md), [guided UI workflows](docs/ui-workflows.md), and [multi-model reference protocol](docs/multimodel-reference-validation.md).
+- [v0.6 release notes](docs/releases/v0.6.0.md), [validation scope](docs/validation-v0.6.md), [guided UI workflows](docs/ui-workflows.md), and [generated-answer reference protocol](docs/generation-suite-reference-validation.md).
+- [Task suites](docs/evaluation-suites.md), [prompt formats](docs/prompt-formats.md), and [v0.6 research decisions](docs/v0.6-research-sources.md).
 - [Evaluation](docs/evaluation.md), [multiple-choice evaluation](docs/multiple-choice.md), [constrained editing](docs/editing.md), [campaigns](docs/campaigns.md), and [fixed-condition replication](docs/replication.md).
 - [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
 - [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
 
-Historical [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) remain bound to their recorded source versions. Negative outcomes remain visible. They are not silently relabeled as measurements of the latest code.
+Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-choice study](docs/multimodel-reference-validation.md) retain their original 23/32 unchanged result on different questions and a different scoring protocol. The [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) also remain bound to their recorded source versions. Negative outcomes stay visible; old measurements are not silently relabeled as current-code evidence.
 
 ## What the interface supports
 
 1. **Weight browsing** — Search names, inspect dtype/shape/size, and view two-dimensional slices and heatmaps. Leading axes of higher-dimensional tensors are flattened into rows. Statistics describe the currently visible window.
 2. **Numerical editing** — Set a cell value directly, or add, scale, or zero a selected region. Stored values are rounded to the actual dtype. Supports Undo/Redo per change group and revision conflict checks.
 3. **Sensitivity** — Specify a prompt, target output, weight coordinate, and perturbation. Compare the `gradient × effective_delta` prediction with the measured score change after intervention.
-4. **Compare** — Enter structured prompt/answer rows, or import JSON/JSONL in advanced settings. Measure actual greedy answer accuracy/F1 separately from target-token log probabilities. Groups are user-supplied names, not automatically identified coding or mathematical abilities.
+4. **Compare** — Choose one dataset, a fixed task suite, or multiple-choice likelihood. Enter structured rows or import files; optionally set native chat formatting for generation evaluation. Suites show equal-task normalized exact match, regressions and uncertainty, and retain completed tasks if interrupted. Task/group names are user labels, not automatically identified coding or mathematical abilities.
 5. **Candidate search** — Find coordinates with large absolute gradients of the mean evaluation score in the selected tensor. Select a candidate to continue with a real intervention experiment.
 6. **Ablation / activations** — Compare the effects of temporarily zeroing a region and collect activation statistics using actual forward hooks. The model is restored after the experiment.
 7. **Numerical SVD** — Compute singular values, energy fractions, and reconstruction errors for small matrices. SVD is not a semantic decomposition or an implementation of VPD.
@@ -146,6 +147,33 @@ nwl evaluate --model models/tiny-demo --dataset examples/holdout-demo.jsonl --sp
 ```
 
 To evaluate current edits from the CLI, add `--patch weight-patch.json`. The report includes the dataset, execution protocol, actual scores, and exact weight patch; existing output files are not overwritten. Accuracy/F1 range from 0 to 1 and are distinct from log-probability changes. Bootstrap intervals estimate sample uncertainty; they do not prove data independence or global preservation.
+
+### Compare a fixed suite of generated-answer tasks
+
+In **Compare effects**, choose **Task suite**, add named tasks and their answer
+rows, then validate and run. Prompt-format and decoding settings remain in a
+collapsed section for each task. The suite prepares every task before measuring
+the source checkpoint and current cumulative edits; it never chooses or applies
+a winning edit.
+
+```bash
+nwl validate-suite examples/evaluation-suite-demo.json
+nwl evaluate-suite --model models/tiny-demo --suite examples/evaluation-suite-demo.json --output suite-report.json
+```
+
+For a local chat model, a single-dataset example is:
+
+```bash
+nwl evaluate --model /path/to/local/chat-model --dataset answers.json --prompt-format chat --max-new-tokens 16 --output chat-report.json
+```
+
+Set `prompt_format` on each suite task that should use chat formatting. Mixed
+raw/chat tasks are supported. Raw mode remains the default; the character demo has no native chat
+template. Named templates and an explicitly supported thinking option are
+available in advanced settings. A failed or cancelled suite keeps completed
+task evidence and reports no aggregate. A failed journal write does not erase
+completed evidence returned by the running job or CLI. See the [suite contract](docs/evaluation-suites.md)
+and [formatting contract](docs/prompt-formats.md).
 
 You can optionally connect to the actual EleutherAI `lm-evaluation-harness`.
 
@@ -196,6 +224,7 @@ The original intervention workflows and editing objective use the **mean log pro
 - `predicted_change` is a first-order approximation at the current point. Larger edits may produce larger errors.
 - `effective_delta` accounts for rounding to the file dtype. A small requested BF16 change may round to zero.
 - Maintaining preservation-example scores does not guarantee preservation of every output or other abilities.
+- Generated-answer exact match checks the complete completion against the declared answer alternatives. An otherwise correct label followed by extra explanation can fail a strict short-answer task. Fix the output format, alternatives and decoding budget before evaluation; inspect the actual completion before interpreting a mismatch as a loss of factual knowledge.
 - Existing interventions tokenize prompts and targets separately. The new multiple-choice evaluation validates jointly tokenized boundaries and conditional loglikelihood sums. These are different scoring protocols. Do not compare absolute scores across different tokenizers/models as a general performance metric.
 
 See [analysis design](docs/architecture.md) for equations, measurement scope, and reproduction procedures, and the [research roadmap](docs/research-roadmap.md) for implementation boundaries across the nine goals.
@@ -263,7 +292,7 @@ Setting `NWL_MEMORY_BUDGET_MB` enables preflight checks against planned allocati
 - Checkpoints can only be exported to a different path; existing destinations are never overwritten.
 - Directory exports also copy supported config/tokenizer files. Exporting a single `.safetensors` file saves weights only; sharded checkpoints must be exported as directories.
 - Generated working model/experiment files and credentials are not included in Git. Documentation contains reproducible synthetic examples and validation results for selected public models.
-- Research job states exist only for the server session. Successful records, patches, and SAE artifacts persist on disk; failed/cancelled replication reports are also journaled when persistence succeeds. A journal failure leaves that partial evidence in the current job with an explicit unconfirmed status. Cancellation completes after temporary interventions have been restored.
+- Research job states exist only for the server session. Successful records, patches, and SAE artifacts persist on disk; failed/cancelled replication and task-suite reports are also journaled when persistence succeeds. A journal failure leaves measured evidence in the current job with an explicit unconfirmed status. Compact journals use the same 16 MiB total-record limit as the reader. Cancellation completes after temporary interventions have been restored.
 
 ## Development and verification
 
@@ -294,6 +323,8 @@ The default server command binds only to `127.0.0.1`. User accounts, remote auth
 | `neural_weight_lab/multiple_choice.py`, `benchmarks.py` | Conditional candidate evaluation and pinned ARC conversion |
 | `neural_weight_lab/campaigns.py` | Frozen sequential editing, preservation, retention matrices, and final audits |
 | `neural_weight_lab/replication.py` | Fixed-cell study execution, shared-question aggregation and incomplete evidence |
+| `neural_weight_lab/evaluation_suites.py` | Frozen generated-answer tasks, equal-task uncertainty and partial evidence |
+| `neural_weight_lab/prompting.py` | Explicit native raw/chat inputs, deterministic tokenization and frozen provenance |
 | `neural_weight_lab/interpretability.py` | Patching, contrastive profiles, and SAEs |
 | `neural_weight_lab/semantic_validation.py` | Frozen feature hypotheses, held-out detection and controlled interventions |
 | `neural_weight_lab/framework_alignment.py` | Independent pinned TransformerLens comparison with local HF GPT-2 |

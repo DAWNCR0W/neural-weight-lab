@@ -9,3 +9,4 @@ include tests/ui/package.json
 include tests/ui/package-lock.json
 include tests/ui/smoke.mjs
 include tests/ui/make_external_sae.py
+include tests/ui/make_chat_model.py

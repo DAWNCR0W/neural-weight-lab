@@ -35,10 +35,27 @@ class DatasetInput(Input):
     dataset: str | list[dict[str, Any]] | dict[str, Any]
 
 
+class PromptFormatInput(Input):
+    mode: Literal["raw", "chat"] = "raw"
+    system: str = Field(default="", max_length=2048)
+    template_name: str | None = Field(default=None, min_length=1, max_length=128)
+    enable_thinking: Annotated[bool, Field(strict=True)] | None = None
+
+
 class BenchmarkInput(DatasetInput):
     split: Literal["edit", "validation", "holdout"] = "holdout"
     max_new_tokens: int = Field(default=32, ge=1, le=128)
     stop: list[str] = Field(default_factory=lambda: ["\n"], max_length=8)
+    bootstrap_samples: int = Field(default=1000, ge=100, le=5000)
+    seed: int = Field(default=1729, ge=0, le=2**32 - 1)
+    prompt_format: PromptFormatInput = Field(default_factory=PromptFormatInput)
+
+
+class SuiteInput(Input):
+    suite: str | dict[str, Any]
+
+
+class EvaluationSuiteInput(SuiteInput):
     bootstrap_samples: int = Field(default=1000, ge=100, le=5000)
     seed: int = Field(default=1729, ge=0, le=2**32 - 1)
 
@@ -171,13 +188,15 @@ MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
           "campaign": CampaignInput, "sae_import": SAEImportInput,
           "replication": CampaignInput, "semantic_validate": SemanticInput,
-          "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput}
+          "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput,
+          "evaluation_suite": EvaluationSuiteInput}
 
-COMPLETE_EVIDENCE_KINDS = {"replication", "semantic_validate", "framework_alignment", "runtime_check"}
+COMPLETE_EVIDENCE_KINDS = {"replication", "semantic_validate", "framework_alignment", "runtime_check",
+                           "benchmark", "evaluation_suite"}
 
 
 class JobInput(Input):
-    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check"]
+    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -368,8 +387,17 @@ def register_research_routes(app, lab):
             return runtime.verify(cancel_check=check_cancel)
         if kind == "benchmark":
             from .evaluation import compare_evaluation, parse_dataset
+            from .prompting import prepare_prompt_dataset
             dataset = parse_dataset(values.pop("dataset"))
-            return compare_evaluation(runtime, dataset, check_cancel=check_cancel, **values)
+            effective, manifest = prepare_prompt_dataset(runtime, dataset, values.pop("prompt_format"),
+                                                         check_cancel=check_cancel)
+            result = compare_evaluation(runtime, effective, check_cancel=check_cancel, **values)
+            result.update(source_dataset_sha256=dataset["dataset_sha256"], prompt_manifest=manifest)
+            return result
+        if kind == "evaluation_suite":
+            from .evaluation_suites import compare_suite
+            return compare_suite(runtime, check_cancel=check_cancel,
+                                 progress=getattr(check_cancel, "report_progress", None), **values)
         if kind == "multiple_choice":
             from .multiple_choice import compare_multiple_choice
             return compare_multiple_choice(runtime, check_cancel=check_cancel, **values)
@@ -444,6 +472,11 @@ def register_research_routes(app, lab):
         from .multiple_choice import validate_multiple_choice
         return validate_multiple_choice(data.dataset)
 
+    @app.post("/api/evaluation-suite/validate")
+    def validate_evaluation_suite(data: SuiteInput):
+        from .evaluation_suites import parse_suite
+        return parse_suite(data.suite)
+
     @app.post("/api/campaigns/validate")
     def validate_campaign_plan(data: CampaignInput):
         from .campaigns import validate_campaign
@@ -489,13 +522,14 @@ def register_research_routes(app, lab):
                 except Exception as exc:
                     from .jobs import partial_evidence
                     partial = partial_evidence(exc)
-                    if partial is not None and data.kind == "replication":
+                    if partial is not None and data.kind in {"replication", "evaluation_suite"}:
                         try:
-                            annotate_replication(partial)
+                            if data.kind == "replication":
+                                annotate_replication(partial)
                             record = lab.record(data.kind, payload.model_dump(), partial)
                             partial.update(experiment_id=record["id"], journal_status="recorded")
                         except Exception:
-                            logging.getLogger(__name__).exception("Could not confirm incomplete replication journal")
+                            logging.getLogger(__name__).exception("Could not confirm incomplete %s journal", data.kind)
                             partial.update(experiment_id=None, journal_status="unconfirmed",
                                            journal_warning="Incomplete evidence remains in this job, but its journal record could not be confirmed. The study has no complete aggregate.")
                         exc.partial_result = partial

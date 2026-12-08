@@ -1,6 +1,11 @@
 # Independent evaluation and before/after comparison
 
-In addition to target-token log probabilities, v0.2 measures **agreement between actually generated answers and references**. It runs the original checkpoint and current edited state with identical data, generation lengths and stop strings, then returns per-example/per-group changes and the worst observed changes. Any claim of improvement must identify the data and metrics on which it occurred.
+In addition to target-token log probabilities, evaluation measures **agreement between actually generated answers and references**. It runs the original checkpoint and current edited state with identical data, generation lengths and stop strings, then returns per-example/per-group changes and the worst observed changes. Any claim of improvement must identify the data and metrics on which it occurred.
+
+For several fixed generated-answer tasks, see [evaluation suites](evaluation-suites.md).
+Single-dataset and suite comparisons can explicitly use [native prompt formats](prompt-formats.md);
+raw text remains the default. A format change is a change to the experiment and
+must stay fixed across source/current comparisons.
 
 ## Data format and splits
 

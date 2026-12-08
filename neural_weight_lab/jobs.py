@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import threading
 import uuid
 from collections import deque
@@ -18,14 +19,15 @@ class JobCancelled(Exception):
 
 
 def partial_evidence(exc):
-    """Retain bounded incomplete replication evidence without calling it success."""
+    """Retain bounded incomplete study evidence without calling it success."""
     value = getattr(exc, "partial_result", None)
-    if (not isinstance(value, dict) or value.get("schema") != "nwl-replication-report-v1"
+    if (not isinstance(value, dict) or value.get("schema") not in {
+            "nwl-replication-report-v1", "nwl-evaluation-suite-report-v1"}
             or value.get("status") not in {"failed", "cancelled"}
             or "aggregate" not in value or value["aggregate"] is not None):
         return None
     try:
-        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         if len(encoded.encode("utf-8")) > 8 * 1024 * 1024:
             return None
         return json.loads(encoded)
@@ -71,7 +73,7 @@ class ResearchJobs:
                 "id": identifier, "kind": kind, "session_id": session_id,
                 "model_revision": revision, "status": "queued", "cancel_requested": False,
                 "created_at": _now(), "started_at": None, "finished_at": None,
-                "result": None, "error": None,
+                "result": None, "error": None, "progress": None,
             }
             self._events[identifier] = threading.Event()
             self._pending.append((identifier, runner))
@@ -99,6 +101,26 @@ class ResearchJobs:
         def check_cancel():
             if event.is_set():
                 raise JobCancelled("Research job cancelled; temporary interventions were restored.")
+
+        def report_progress(value):
+            # Only bounded phase metadata belongs in polling responses. Model
+            # inputs, measurements and partial results remain in evidence.
+            if (not isinstance(value, dict)
+                    or set(value) != {"phase", "task_id", "completed_tasks", "total_tasks"}
+                    or value["phase"] not in {"preflight", "baseline", "current", "completed"}
+                    or (value["task_id"] is not None and (not isinstance(value["task_id"], str)
+                        or re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value["task_id"]) is None))
+                    or type(value["completed_tasks"]) is not int or type(value["total_tasks"]) is not int
+                    or not 0 <= value["completed_tasks"] <= value["total_tasks"] <= 8
+                    or value["total_tasks"] < 1):
+                raise ValueError("Invalid bounded research progress")
+            with self._lock:
+                if job["status"] == "running":
+                    job["progress"] = copy.deepcopy(value)
+
+        # Preserve the existing one-argument runner contract. Long protocols
+        # can optionally publish progress without retaining request closures.
+        check_cancel.report_progress = report_progress
 
         try:
             check_cancel()

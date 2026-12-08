@@ -203,8 +203,7 @@ def greedy_generate(runtime, prompt: str, *, max_new_tokens=32, stop=None, check
     ids = runtime._encode(prompt) or [runtime._bos()]
     if len(ids) + max_new_tokens > runtime._context_limit():
         raise ValueError("Prompt plus requested generation exceeds the research context limit")
-    eos = 3 if runtime._backend == "torch-demo" else runtime.tokenizer.eos_token_id
-    eos_ids = set(eos if isinstance(eos, (list, tuple)) else [eos])
+    eos_ids = runtime._eos_ids()
     generated, completion, reason, matched = [], "", "length", None
     with torch.no_grad():
         for _ in range(max_new_tokens):
@@ -364,6 +363,8 @@ def _prepare(runtime, dataset, split, max_new_tokens, stop, check_cancel):
     protocol = _generation_protocol(max_new_tokens, stop)
     _check(check_cancel)
     runtime._ensure_model()
+    protocol["eos_token_ids"] = sorted(runtime._eos_ids())
+    protocol["eos_selection"] = "First nonempty native EOS setting: generation_config, model config, tokenizer; all IDs in that setting terminate generation"
     patch = runtime.workspace.patch()
     # Validate all sequence budgets before changing the executable model.
     for example in examples:

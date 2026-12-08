@@ -10,12 +10,22 @@ from pathlib import Path
 from . import __version__
 
 COMMANDS = {"validate-choices", "evaluate-choices", "prepare-arc", "validate-campaign", "campaign", "import-sae",
-            "validate-replication", "replicate", "validate-semantics", "verify-framework"}
+            "validate-replication", "replicate", "validate-semantics", "verify-framework",
+            "validate-suite", "evaluate-suite"}
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
 
 
-def add_research_commands(commands):
+def add_research_commands(commands, runtime_options=None):
+    validate_suite = commands.add_parser("validate-suite", help="Validate a frozen multi-task generation suite without loading a model")
+    validate_suite.add_argument("suite", type=Path)
+    suite = commands.add_parser("evaluate-suite", help="Compare source/current generated answers on every declared task")
+    suite.add_argument("--model", type=Path, required=True)
+    suite.add_argument("--suite", type=Path, required=True)
+    suite.add_argument("--patch", type=Path)
+    suite.add_argument("--bootstrap-samples", type=int, default=1000)
+    suite.add_argument("--seed", type=int, default=1729)
+    suite.add_argument("--output", type=Path)
     choices = commands.add_parser("validate-choices", help="Validate a multiple-choice dataset and split identities")
     choices.add_argument("dataset", type=Path)
     evaluate = commands.add_parser("evaluate-choices", help="Compare original/current conditional choice likelihoods")
@@ -76,6 +86,9 @@ def add_research_commands(commands):
     sae.add_argument("--license", dest="license_id", required=True)
     sae.add_argument("--probe-prompt", default="")
     sae.add_argument("--output", type=Path)
+    if runtime_options is not None:
+        for command in (suite, evaluate, campaign, replicate, semantics, alignment, sae):
+            runtime_options(command)
 
 
 def _read_bytes(path, limit):
@@ -139,6 +152,11 @@ def run_research_command(args, parser):
     if args.command not in COMMANDS:
         return False
     try:
+        if args.command == "validate-suite":
+            from .evaluation_suites import parse_suite
+            result = parse_suite(_text(args.suite))
+            print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
+            return True
         if args.command == "validate-choices":
             from .multiple_choice import validate_multiple_choice
             result = validate_multiple_choice(_text(args.dataset))
@@ -166,11 +184,14 @@ def run_research_command(args, parser):
             return True
         from .runtime import ResearchRuntime
         from .tensors import TensorWorkspace
-        directory = {"campaign": "campaigns", "replicate": "replications",
+        directory = {"campaign": "campaigns", "replicate": "replications", "evaluate-suite": "evaluation-suites",
                      "validate-semantics": "semantic-hypotheses", "verify-framework": "framework-alignment"}.get(args.command, "evaluations")
         output = _new_output(args.output, directory)
         # Validate input files before loading the model or creating an SAE artifact.
-        if args.command == "evaluate-choices":
+        if args.command == "evaluate-suite":
+            from .evaluation_suites import parse_suite
+            suite = parse_suite(_text(args.suite))
+        elif args.command == "evaluate-choices":
             from .multiple_choice import validate_multiple_choice
             dataset = validate_multiple_choice(_text(args.dataset))
         elif args.command == "campaign":
@@ -193,7 +214,25 @@ def run_research_command(args, parser):
                 from .evaluation import _loads
                 workspace.apply_patch(_loads(_text(args.patch, 16 * 1024 * 1024)))
             runtime = ResearchRuntime(workspace)
-            if args.command == "evaluate-choices":
+            if args.command == "evaluate-suite":
+                from .evaluation_suites import SuiteCancelled, SuiteError, compare_suite
+                from .jobs import partial_evidence
+                try:
+                    result = compare_suite(runtime, suite, bootstrap_samples=args.bootstrap_samples, seed=args.seed)
+                except (SuiteError, SuiteCancelled) as exc:
+                    partial = partial_evidence(exc)
+                    if partial is None:
+                        raise
+                    partial["app_version"] = __version__
+                    try:
+                        _write_json(output, partial)
+                    except Exception as write_error:
+                        parser.exit(status=1, message=json.dumps({"status": "failed", "aggregate": None,
+                            "report_status": "unconfirmed", "report_path": str(output.absolute()),
+                            "error": str(exc), "report_error": str(write_error), "partial_result": partial},
+                            ensure_ascii=False, allow_nan=False, indent=2) + "\n")
+                    parser.exit(status=1, message=f"{exc}\nIncomplete evidence saved to {output.resolve()}; no aggregate was produced.\n")
+            elif args.command == "evaluate-choices":
                 from .multiple_choice import compare_multiple_choice
                 result = compare_multiple_choice(runtime, dataset, split=args.split, normalization=args.normalization,
                     bootstrap_samples=args.bootstrap_samples, seed=args.seed)
@@ -233,7 +272,7 @@ def run_research_command(args, parser):
                 result.update(app_version=__version__, weight_patch=workspace.patch())
                 _write_json(output, result)
             except Exception as exc:
-                if args.command in {"replicate", "validate-semantics", "verify-framework"}:
+                if args.command in {"replicate", "validate-semantics", "verify-framework", "evaluate-suite"}:
                     outcome = {**result, "app_version": __version__, "report_status": "unconfirmed",
                                "report_path": str(output.absolute()), "report_error": f"{type(exc).__name__}: {exc}",
                                "report_warning": "Measurement completed. Report publication could not be confirmed; preserve this returned evidence. Repeating the measurement does not create fresh held-out data."}

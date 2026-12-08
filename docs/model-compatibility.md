@@ -1,6 +1,6 @@
 # Model compatibility and execution checks
 
-Neural Weight Lab v0.5 separates three questions: whether the checkpoint can be
+Neural Weight Lab separates three questions: whether the checkpoint can be
 inspected, whether its metadata permits a local execution attempt, and whether
 its current weights have actually completed a bounded forward pass.
 
@@ -135,9 +135,11 @@ release's public-model validation records for separate pretrained evidence.
   files remain untouched; provenance discloses this execution policy.
 - Generation honors the model generation configuration's EOS ID or EOS list,
   falling back to model and tokenizer declarations. It uses greedy decoding.
-- Inputs are raw text. The application does not implicitly apply chat templates
-  or add instruction/system formatting. Prompt and target are encoded
-  separately for target log-probability measurements.
+- Inputs default to raw text. Generated-answer evaluation can explicitly use a
+  locally stored native chat template, including a named template and supported
+  options; other protocols consume literal supplied text. The application never
+  chooses formatting implicitly. Prompt and target remain encoded separately
+  for target log-probability measurements. See [prompt formats](prompt-formats.md).
 - Recognized context keys include `max_position_embeddings`, `n_positions`,
   `max_seq_len`, `seq_length` and `n_ctx`; the smallest declared positive limit
   is combined with the 512-token application cap. An unknown model limit stays
