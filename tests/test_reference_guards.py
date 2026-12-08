@@ -145,7 +145,8 @@ def _release_checkout(root):
     for name, value in contents.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(value, encoding="utf-8")
+        # Match the archive payload exactly, including LF on Windows.
+        path.write_bytes(value.encode("utf-8"))
     return {name: value.encode("utf-8") for name, value in contents.items()}
 
 
