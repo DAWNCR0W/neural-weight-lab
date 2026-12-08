@@ -544,9 +544,9 @@ def create_app(
             if len(candidates) != 1 or candidates[0].is_symlink():
                 raise ValueError("Measured proposal was not found.")
             record = json.loads(candidates[0].read_text(encoding="utf-8"))
-            if record["kind"] not in {"optimize", "guarded_optimize"} or record["session_id"] != lab.session_id:
+            if record["kind"] not in {"optimize", "guarded_optimize", "campaign"} or record["session_id"] != lab.session_id:
                 raise ValueError("Proposal belongs to another experiment or model session.")
-            if record["kind"] == "guarded_optimize" and not record["result"].get("accepted"):
+            if record["kind"] in {"guarded_optimize", "campaign"} and not record["result"].get("accepted"):
                 raise ValueError("This proposal failed its preservation or holdout checks and cannot be applied.")
             if record["model_revision"] != ws.summary()["revision"]:
                 raise ValueError("Weights changed after this proposal. Measure a new proposal first.")

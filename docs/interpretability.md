@@ -163,7 +163,9 @@ The manifest includes the original checkpoint SHA-256, current sparse-edit-state
 
 `load_sae` validates this contract and rejects mismatched shapes, dtypes, finiteness, model identity, revision or file hashes. Editing the checkpoint requires a new artifact. Undo changes the revision even when values return to their earlier state, so an old artifact is not automatically approved again. This is not a cryptographic attestation of active external hooks or the entire environment, and training-data claims in an external manifest are declarations by its provider.
 
-An external SAE can be converted and loaded only if it uses the same operations as this contract. **This is not a general adapter that directly reads SAELens, Gemma Scope, JumpReLU, gated SAE or Top-K SAE files.** Dictionaries with different biases, centering, scales, orientations or trained layers cannot be used merely by renaming tensors. The original project's license and checkpoint terms must also be checked separately.
+v0.3 converts **explicit SAELens standard/ReLU F32 dictionaries without activation normalization** under a separate `nwl-external-sae-v1` contract. It checks the orientations, biases and input centering of `cfg.json` and the four original tensors, and preserves the source configuration. Because external training inputs are unknown, `is_sae_holdout` and overlap indices are `null`; a user-selected module is a binding whose actual activation dimensions have been checked. This does not establish equivalence of hooks or preprocessing across frameworks. See [external SAE adapters](sae-adapters.md) for the detailed contract and formulas.
+
+Gemma Scope, JumpReLU, gated SAE, Top-K and ambiguous legacy configurations are unsupported. Dictionaries with different biases, centering, scales, orientations or trained layers cannot be used merely by renaming tensors. The original project's license and checkpoint terms must also be checked separately. The training limits below differ from the external-conversion limits.
 
 ## Resource limits and cleanup
 

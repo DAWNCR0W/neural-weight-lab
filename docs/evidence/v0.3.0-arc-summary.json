@@ -1,0 +1,1340 @@
+{
+  "schema": "nwl-arc-reference-summary-v1",
+  "status": "completed",
+  "experiment_sha256": "194404b8dc8f34709edef5c2027ff007356cdb7a62bf42fa0ba50b82db3e3268",
+  "plan_sha256": "706620b516e982f6165c193b1140c7f0bd6cd30f6e5619a568602ac3a483d6f0",
+  "code_sha256": {
+    "neural_weight_lab/__init__.py": "7a644af7fec0e4e10347a1aab19d72455ca11fc420ff891166078c01f5ec4351",
+    "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+    "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+    "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
+    "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+    "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+    "neural_weight_lab/runtime.py": "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+    "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
+    "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe"
+  },
+  "model": {
+    "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "license": "Apache-2.0"
+  },
+  "dataset": {
+    "repository": "allenai/ai2_arc",
+    "revision": "210d026faf9955653af8916fad021475a3f00453",
+    "configuration": "ARC-Easy",
+    "license": "CC-BY-SA-4.0",
+    "source_population_counts": {
+      "train": 2251,
+      "validation": 570,
+      "test": 2376
+    },
+    "selected_ids": {
+      "step-1-target": [
+        "NYSEDREGENTS_2004_8_12",
+        "Mercury_402571"
+      ],
+      "step-1-gate": [
+        "Mercury_7228410",
+        "Mercury_400613"
+      ],
+      "step-2-target": [
+        "Mercury_SC_401268",
+        "Mercury_7248168"
+      ],
+      "step-2-gate": [
+        "Mercury_SC_405793",
+        "Mercury_7027073"
+      ],
+      "preserve": [
+        "Mercury_SC_407380",
+        "AIMS_2009_4_7",
+        "Mercury_7205485",
+        "Mercury_7008295"
+      ],
+      "final-audit": [
+        "AKDE&ED_2012_8_31",
+        "MCAS_2009_8_4",
+        "VASoL_2008_3_26",
+        "MCAS_2000_8_6"
+      ],
+      "test": [
+        "Mercury_SC_405026",
+        "Mercury_7245158",
+        "Mercury_400752",
+        "VASoL_2008_5_11",
+        "Mercury_7014035",
+        "Mercury_SC_407507",
+        "NAEP_2000_8_S11+5",
+        "Mercury_7092190",
+        "NYSEDREGENTS_2013_8_22",
+        "ACTAAP_2007_7_17",
+        "Mercury_7056648",
+        "CSZ30263",
+        "Mercury_407259",
+        "Mercury_7217910",
+        "Mercury_7264145",
+        "MDSA_2008_5_23",
+        "Mercury_7263288",
+        "MDSA_2007_8_25",
+        "NCEOGA_2013_5_6",
+        "Mercury_7213483",
+        "Mercury_7234273",
+        "Mercury_181545",
+        "MSA_2012_8_9",
+        "Mercury_404096",
+        "Mercury_7220465",
+        "CSZ40385",
+        "Mercury_7140298",
+        "Mercury_7168718",
+        "ACTAAP_2008_5_5",
+        "Mercury_7029855",
+        "CSZ30499",
+        "TIMSS_2003_4_pg8",
+        "Mercury_402560",
+        "Mercury_7207078",
+        "Mercury_7163415",
+        "Mercury_SC_401155",
+        "TIMSS_2003_4_pg14",
+        "NYSEDREGENTS_2008_4_20",
+        "Mercury_7220955",
+        "CSZ_2009_8_CSZ30651",
+        "Mercury_7205573",
+        "NYSEDREGENTS_2012_8_9",
+        "Mercury_400620",
+        "Mercury_7014000",
+        "Mercury_7201040",
+        "Mercury_7015925",
+        "NYSEDREGENTS_2010_4_3",
+        "Mercury_SC_409574",
+        "Mercury_SC_401316",
+        "Mercury_416414",
+        "Mercury_414500",
+        "Mercury_SC_415394",
+        "WASL_2003_5_8",
+        "Mercury_7092243",
+        "Mercury_SC_400118",
+        "Mercury_402634",
+        "MDSA_2007_8_60",
+        "Mercury_192343",
+        "WASL_2005_5_10",
+        "NYSEDREGENTS_2010_4_23",
+        "Mercury_7171535",
+        "Mercury_400715",
+        "Mercury_SC_401779",
+        "Mercury_7080465"
+      ]
+    },
+    "dataset_sha256": {
+      "train": "1dd33bd244f74137d8e47761cc84d5e43bd5d25f017c25638fbee66f32f04e3e",
+      "validation": "1dc4801f6ec0fbcedd9cbef9e27441f3e3294fb403ba50daf6c80795a9399d11",
+      "test": "4e961317389c954df00857ef9ebc22f72a946ea8b52589c9620f68897e16b60f"
+    },
+    "selection": "Ascending SHA-256 of UTF-8 1729:source_id, then source_id; first 12 train, 4 validation, 64 test. No outcome-based filtering.",
+    "pretraining_overlap": "Unknown; source-split separation is not pretraining decontamination."
+  },
+  "assets": [
+    {
+      "kind": "model",
+      "name": "config.json",
+      "bytes": 861,
+      "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "generation_config.json",
+      "bytes": 132,
+      "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/generation_config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "merges.txt",
+      "bytes": 466391,
+      "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/merges.txt",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "model.safetensors",
+      "bytes": 269060552,
+      "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/model.safetensors",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "special_tokens_map.json",
+      "bytes": 655,
+      "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/special_tokens_map.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "tokenizer.json",
+      "bytes": 2104556,
+      "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "tokenizer_config.json",
+      "bytes": 3764,
+      "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer_config.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "model",
+      "name": "vocab.json",
+      "bytes": 800662,
+      "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/12fd25f77366fa6b3b4b768ec3050bf629380bac/vocab.json",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/train-00000-of-00001.parquet",
+      "bytes": 330598,
+      "sha256": "b315db8a4be597dc7daa50a4e70d48dd7c990c32085629e6ccd8c926beaa80b5",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/train-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/validation-00000-of-00001.parquet",
+      "bytes": 86080,
+      "sha256": "ed890ff1e4cef7a7140d3a30dcea3ed2c9d467c6458f447ad9ef0176d8dcbb74",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/validation-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    },
+    {
+      "kind": "dataset",
+      "name": "ARC-Easy/test-00000-of-00001.parquet",
+      "bytes": 346257,
+      "sha256": "4160597d618ae851c7eb04e281574f3f654776216ac6b6641588d64527b47177",
+      "url": "https://huggingface.co/datasets/allenai/ai2_arc/resolve/210d026faf9955653af8916fad021475a3f00453/ARC-Easy/test-00000-of-00001.parquet",
+      "origin": "verified_cache"
+    }
+  ],
+  "environment": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "device": "cpu",
+    "dtype": "float32",
+    "intra_op_threads": 2,
+    "inter_op_threads": 2,
+    "runtime_parameter_limit": 150000000,
+    "known_buffer_budget_mib": 2048,
+    "deterministic_algorithms": true,
+    "pyarrow_version": "26.0.1",
+    "safetensors_version": "0.8.0",
+    "peak_process_rss_bytes": 1682898944
+  },
+  "frozen_parameters": {
+    "steps": [
+      {
+        "id": "arc-train-1",
+        "tensor": "model.norm.weight",
+        "step_size": 0.02,
+        "max_parameters": 64,
+        "max_backtracks": 4,
+        "min_target_gain": 0.0,
+        "max_preserve_drop": 0.01,
+        "max_holdout_drop": 0.01
+      },
+      {
+        "id": "arc-train-2",
+        "tensor": "model.norm.weight",
+        "step_size": 0.02,
+        "max_parameters": 64,
+        "max_backtracks": 4,
+        "min_target_gain": 0.0,
+        "max_preserve_drop": 0.01,
+        "max_holdout_drop": 0.01
+      }
+    ],
+    "protect_previous_targets": true,
+    "max_cumulative_preserve_drop": 0.01,
+    "max_previous_target_drop": 0.01,
+    "max_audit_drop": 0.01
+  },
+  "token_separation": {
+    "checked_prompts": 80,
+    "checked_candidates": 317,
+    "normalized_prompt_disjoint": true,
+    "token_prompt_disjoint": true,
+    "prompt_fingerprints": {
+      "step-1-target": [
+        {
+          "id": "NYSEDREGENTS_2004_8_12",
+          "prompt_token_sha256": "3e3060c606933d986f20b16e12243e3b725e249f47822bf36917bcd21abc7334"
+        },
+        {
+          "id": "Mercury_402571",
+          "prompt_token_sha256": "49b3637ebceedd32fa13d5c1103f25cc9216e240565ea47eb60a65005ee29306"
+        }
+      ],
+      "step-1-gate": [
+        {
+          "id": "Mercury_7228410",
+          "prompt_token_sha256": "d31098b3ea710907e049f3ebcabbcbf603a463970538164990ad8d8ca0c07daf"
+        },
+        {
+          "id": "Mercury_400613",
+          "prompt_token_sha256": "e90b00b0d388b23171f10638e5c05ef1dc13a8e22237a38d67bbdf3b6d4d5230"
+        }
+      ],
+      "step-2-target": [
+        {
+          "id": "Mercury_SC_401268",
+          "prompt_token_sha256": "a81d053af7beea8fd357d9516529d16c0afd8273527013481b7c1c372f939927"
+        },
+        {
+          "id": "Mercury_7248168",
+          "prompt_token_sha256": "8e0831b7dc9791eba463018a100b85b4dc8acb0e8a8104034f89c1218c56d7a8"
+        }
+      ],
+      "step-2-gate": [
+        {
+          "id": "Mercury_SC_405793",
+          "prompt_token_sha256": "6a73f7b455ce0118d063d099cdf5fa62e46c365fa3488ca10be625bb9afa6693"
+        },
+        {
+          "id": "Mercury_7027073",
+          "prompt_token_sha256": "190a7158dd1c16fcd18896c8637bd5567091e6929c8cf35d24c63091c8e59b1c"
+        }
+      ],
+      "preserve": [
+        {
+          "id": "Mercury_SC_407380",
+          "prompt_token_sha256": "a070f74a48338fbdbe17bad7dd8957ff8294a1bda60b1e8ed5fc22a25f4bb84a"
+        },
+        {
+          "id": "AIMS_2009_4_7",
+          "prompt_token_sha256": "d63562de0941884a58801c6b3b4ea719500ae577b425b9d7ecf508429e2fe697"
+        },
+        {
+          "id": "Mercury_7205485",
+          "prompt_token_sha256": "279e83d4bfac2143dfdf243f8e5d7c204374d62794d087c1a0ba13e048ee47c6"
+        },
+        {
+          "id": "Mercury_7008295",
+          "prompt_token_sha256": "cd7b93a36cb7a5647425f21e870a778f593fa625de55f6249b190a755465c47d"
+        }
+      ],
+      "final-audit": [
+        {
+          "id": "AKDE&ED_2012_8_31",
+          "prompt_token_sha256": "2bda5998e7ae640c578aa81e19f2ee7ebcc6128c134d74c2dff6146ba5cdd1a1"
+        },
+        {
+          "id": "MCAS_2009_8_4",
+          "prompt_token_sha256": "79d421b96d4cdcdc2def4c26b7597523366f9c936dcd9bc45ea053d314cad73c"
+        },
+        {
+          "id": "VASoL_2008_3_26",
+          "prompt_token_sha256": "d10d9d369d3d03beb27d62a931347e66eae3c2db934b8983ed8a4d7584668428"
+        },
+        {
+          "id": "MCAS_2000_8_6",
+          "prompt_token_sha256": "a3647b15c408db7126147ee69bb290c2d10c509a0fc54e11dd825f554446e8d2"
+        }
+      ],
+      "test": [
+        {
+          "id": "Mercury_SC_405026",
+          "prompt_token_sha256": "2c31c7843307a463f1fe7237b94e1cc08f23ab2234c34f911dca8d4cad7ae6e9"
+        },
+        {
+          "id": "Mercury_7245158",
+          "prompt_token_sha256": "4cfdbfffd45a24d5c08cc40cc50a983fb47d470f4684966d6aa7ba7db9e618d8"
+        },
+        {
+          "id": "Mercury_400752",
+          "prompt_token_sha256": "5075a90abb78437c1880901ba69ebbf64bdb3f97d3acdc81ab3bf61e62ee8e26"
+        },
+        {
+          "id": "VASoL_2008_5_11",
+          "prompt_token_sha256": "87b4ee91e1ac65ee00567eadd7d64157ff4a02bf2782442bc2555c45245b6330"
+        },
+        {
+          "id": "Mercury_7014035",
+          "prompt_token_sha256": "7a22e68eb72113f93515b390dd6d5019ba940a96c6ac8fffea650d8c036165db"
+        },
+        {
+          "id": "Mercury_SC_407507",
+          "prompt_token_sha256": "2bb29e09624eb72383be30251c37d61f853af897471a7155b7d65d6ef2fdf480"
+        },
+        {
+          "id": "NAEP_2000_8_S11+5",
+          "prompt_token_sha256": "c09a137da4cfe003f2fc60c2109cf87f0f05bc71e662dc7fed3d966f496a2445"
+        },
+        {
+          "id": "Mercury_7092190",
+          "prompt_token_sha256": "70acaf2f94f193471a0d415fd37e9304de07d87c6e9a9dc50c8c63acb72ca1ab"
+        },
+        {
+          "id": "NYSEDREGENTS_2013_8_22",
+          "prompt_token_sha256": "823b813456777644dc87a2fccca6bc5c8148fd0fca15f3491dfdce5a58c41885"
+        },
+        {
+          "id": "ACTAAP_2007_7_17",
+          "prompt_token_sha256": "9719ebdf3ddc462197868a65b1834636018c6579f377668b8371721d6d0ba068"
+        },
+        {
+          "id": "Mercury_7056648",
+          "prompt_token_sha256": "be0334698b56930bf8383d1954d79156262e934dd89b154b7e0e0fe550b11760"
+        },
+        {
+          "id": "CSZ30263",
+          "prompt_token_sha256": "bb92b53b09c13edbcb3f12b57b7dd7f23629a8a6c2c7186fa83b2f9e779ac88a"
+        },
+        {
+          "id": "Mercury_407259",
+          "prompt_token_sha256": "920b43d138e2cef98ec57ab709ed1693d4749a588b7a4d3eb1844db8c5d67487"
+        },
+        {
+          "id": "Mercury_7217910",
+          "prompt_token_sha256": "ce1cd6f6fe74caf38962732086c29dcc6490f1a35f06d0614e1dd281ea00699a"
+        },
+        {
+          "id": "Mercury_7264145",
+          "prompt_token_sha256": "b4a363a7421d5eafe1449668adcf3396a7e66ff7cd1ddf966a4050290c9ce4f7"
+        },
+        {
+          "id": "MDSA_2008_5_23",
+          "prompt_token_sha256": "fd12c6edc840f9d3f4e0bc1f00abb998a2687e565f2093e91a9ec94a2fb5bbc2"
+        },
+        {
+          "id": "Mercury_7263288",
+          "prompt_token_sha256": "0cc4e25d29e51270cc040d63c2060d19a09684863c4cd4a5a659ef1bef6e0bc5"
+        },
+        {
+          "id": "MDSA_2007_8_25",
+          "prompt_token_sha256": "56b47f44958e204dbda1d43bddb24e5e4d58761403b5eb5763e137078999ccfd"
+        },
+        {
+          "id": "NCEOGA_2013_5_6",
+          "prompt_token_sha256": "16e037942c271f25dfadcf695b6a21a177d837024c066db4d2c254811e8b8000"
+        },
+        {
+          "id": "Mercury_7213483",
+          "prompt_token_sha256": "3f709915439088ac6cc9c56cdc416cf430da56f2529643e172af7443e2446c33"
+        },
+        {
+          "id": "Mercury_7234273",
+          "prompt_token_sha256": "9daae74f9ff31399bddb900426214a8e9d56f0aeec79d4c7d7beba5da736e5e1"
+        },
+        {
+          "id": "Mercury_181545",
+          "prompt_token_sha256": "4ce5b96d1fdce92bfba546567a4c1e905a4ee9546419140c12294621d74f4023"
+        },
+        {
+          "id": "MSA_2012_8_9",
+          "prompt_token_sha256": "6fe67c460db4f154aed7c095fa914233275114fe80fc0913ebc5238f08e5f1f7"
+        },
+        {
+          "id": "Mercury_404096",
+          "prompt_token_sha256": "8af09394b3cda41c1b39944db9e8506d3072c6d9a64755ceef3a6dc678b47059"
+        },
+        {
+          "id": "Mercury_7220465",
+          "prompt_token_sha256": "e1abb566da220839a77dd7963bf8af6ea6d5f58856aa5418edcfc4bdd9021a21"
+        },
+        {
+          "id": "CSZ40385",
+          "prompt_token_sha256": "de7199c174f507d29f37147c4309dc51de08140239943d24df250fc91b7c340f"
+        },
+        {
+          "id": "Mercury_7140298",
+          "prompt_token_sha256": "e805d23d9038baf480fc4920701e6fc95881b533f62ea02122cc9ab0d0b8047a"
+        },
+        {
+          "id": "Mercury_7168718",
+          "prompt_token_sha256": "e1532e58aeba7eb7ea39a11970952a77e8297222629ff44981bf59d656be357c"
+        },
+        {
+          "id": "ACTAAP_2008_5_5",
+          "prompt_token_sha256": "aba433dd886277e4a9562abb7795fac0af5dad333528eddf643040eb8e2522e2"
+        },
+        {
+          "id": "Mercury_7029855",
+          "prompt_token_sha256": "aa854939d87d00b49dde91e33444fd6c3afde44a58e6e83a3f068a2510b32b33"
+        },
+        {
+          "id": "CSZ30499",
+          "prompt_token_sha256": "eb48ff625c89c5d5ba85aebc1b6c35e2b8d43c0b6a3ac21b9251523eefc5039a"
+        },
+        {
+          "id": "TIMSS_2003_4_pg8",
+          "prompt_token_sha256": "39ef16e1446ed1ab14a23e237a00c41544cd4d0b65f9b0199183460864f0f2a6"
+        },
+        {
+          "id": "Mercury_402560",
+          "prompt_token_sha256": "4656672e7fab2ff9a262e7749752152a3b6347f5ea83e5bb1f0daa05dd8be317"
+        },
+        {
+          "id": "Mercury_7207078",
+          "prompt_token_sha256": "accb4f398b85566ba63589c260430162ecc78c966ccdc9def64edc98e81a07ea"
+        },
+        {
+          "id": "Mercury_7163415",
+          "prompt_token_sha256": "af34e23699b65f14f83b8fd36b922d88da426e096a48e54a843e3d9295212d82"
+        },
+        {
+          "id": "Mercury_SC_401155",
+          "prompt_token_sha256": "2b1bdd562f7d5386d1fc44e15ca1521fccfedefb50c39979b7ee743af65515af"
+        },
+        {
+          "id": "TIMSS_2003_4_pg14",
+          "prompt_token_sha256": "641f7f2499340b4d89199deb0ecd52a887b60fe009c11e9620ffa1e25dd14170"
+        },
+        {
+          "id": "NYSEDREGENTS_2008_4_20",
+          "prompt_token_sha256": "3146955f3ba7b21a541d215c672ae4b2729a0af54d484674df900dea2c4d56a8"
+        },
+        {
+          "id": "Mercury_7220955",
+          "prompt_token_sha256": "e96c1be4efd8687e6f8de740a1db58721022fdbebf8a0402d188e56529ddbc7a"
+        },
+        {
+          "id": "CSZ_2009_8_CSZ30651",
+          "prompt_token_sha256": "34ff410446b959f09a577f96847d890028ec43b3327735d5ef0b5c660e5f259f"
+        },
+        {
+          "id": "Mercury_7205573",
+          "prompt_token_sha256": "279af1ed594cc691dfe88fcf7dc415085776f36ad8c43f4c2e160ba478ea1fa8"
+        },
+        {
+          "id": "NYSEDREGENTS_2012_8_9",
+          "prompt_token_sha256": "c663a15596fefb765b516f07f338ba8cdd2f7f29a02efc797e31e59bf23c9da5"
+        },
+        {
+          "id": "Mercury_400620",
+          "prompt_token_sha256": "08e2e7631b3aba149cc4f965f0c2ed8b163b1b978ee34501083f367cc9df7246"
+        },
+        {
+          "id": "Mercury_7014000",
+          "prompt_token_sha256": "d4ba5f88350d6c0f34d778460c3d0eb70aa7d063f8b2502488e31e7ee06184ea"
+        },
+        {
+          "id": "Mercury_7201040",
+          "prompt_token_sha256": "3c1fb3623e1912eb64b57166dbc201267d160d6ae0598b605c31ebc73ade1620"
+        },
+        {
+          "id": "Mercury_7015925",
+          "prompt_token_sha256": "857780481f921700ffd98c859fddcf7db41fbbf0e5d35c874695dfd4002b2543"
+        },
+        {
+          "id": "NYSEDREGENTS_2010_4_3",
+          "prompt_token_sha256": "27a6b968b51134412ca2e3de02d4d183e2e9ee0daa604162d9ee6562b9413e1e"
+        },
+        {
+          "id": "Mercury_SC_409574",
+          "prompt_token_sha256": "39f8372c50302476fdf28fc163ff116363afcf9d1534cf701823885f2fb9e0a3"
+        },
+        {
+          "id": "Mercury_SC_401316",
+          "prompt_token_sha256": "ea6e8da9ea8d6316c7d7200365177ea8e00f724d6e501625ca43405f1ad011f7"
+        },
+        {
+          "id": "Mercury_416414",
+          "prompt_token_sha256": "e97161a381aaeb6d5a64d7c3b1d2bda1a0b306e4d3f0300fba9bdc5bb98c1063"
+        },
+        {
+          "id": "Mercury_414500",
+          "prompt_token_sha256": "83ddda467d2ea21a9cd98485068703525a2753ea87a87a56b10c9313bf27f9de"
+        },
+        {
+          "id": "Mercury_SC_415394",
+          "prompt_token_sha256": "35f80942c77dc0486a93f0684842b23cecb846cbfd6b098a94407eaf4e508cb7"
+        },
+        {
+          "id": "WASL_2003_5_8",
+          "prompt_token_sha256": "563814ca1989c68aebe1108a2c2ff96de3a720ed023e1802be4be9a46db0d99b"
+        },
+        {
+          "id": "Mercury_7092243",
+          "prompt_token_sha256": "9c42ca6da9f01937ef488366daddf0290d7d94f13cd6490297ecab5909cae3df"
+        },
+        {
+          "id": "Mercury_SC_400118",
+          "prompt_token_sha256": "6aa12d8a83592c57ddcff90be1a3c86702aa5097d1f9c4415e700da0cecf916f"
+        },
+        {
+          "id": "Mercury_402634",
+          "prompt_token_sha256": "12e327fc62fcb599973341b2ef5960592dd8f0a6bc062ba31781712822f29d3a"
+        },
+        {
+          "id": "MDSA_2007_8_60",
+          "prompt_token_sha256": "9ef30a28ada965ef6c0e7c5bee87d41a64f7bb894d13839ed53908dd68e8e942"
+        },
+        {
+          "id": "Mercury_192343",
+          "prompt_token_sha256": "f26d99f2799e7253640bc1964a1a7e3c07490372a79d0377ef2afbaf36c1d087"
+        },
+        {
+          "id": "WASL_2005_5_10",
+          "prompt_token_sha256": "4c3fe1ebe44099215168cef74b30950c22f31bf3fde4352c534973cfc5b80bad"
+        },
+        {
+          "id": "NYSEDREGENTS_2010_4_23",
+          "prompt_token_sha256": "6c1dd124a84603ed4bffe4d2ea033fa86e1ab76130cb65dca9a47bf8a600ce19"
+        },
+        {
+          "id": "Mercury_7171535",
+          "prompt_token_sha256": "45ade30f45af5214d466a996702c3e8e034f8b5794f21f1e2ddee21bd88b1ef0"
+        },
+        {
+          "id": "Mercury_400715",
+          "prompt_token_sha256": "410f910976df87913f16befa225223e3716a0d66a220f68db8b08e6e4fdbe6b4"
+        },
+        {
+          "id": "Mercury_SC_401779",
+          "prompt_token_sha256": "eadd3bdd9dc074e36353de3798c792a6c6b5553e0a3de6d49d33dc07a21239e2"
+        },
+        {
+          "id": "Mercury_7080465",
+          "prompt_token_sha256": "d4eb8ae59410a49347f43463a3c4f5dd10cf35864b94fcf492acaff0e7e05b24"
+        }
+      ]
+    },
+    "scope": "Exact normalized/token inputs in this invocation; semantic or pretraining overlap remains unknown."
+  },
+  "campaign": {
+    "schema": "nwl-edit-campaign-report-v1",
+    "plan_sha256": "706620b516e982f6165c193b1140c7f0bd6cd30f6e5619a568602ac3a483d6f0",
+    "score_name": "mean_target_token_log_probability",
+    "accepted": true,
+    "rejection_reason": null,
+    "accepted_steps": 1,
+    "rejected_steps": 1,
+    "proposed_parameters": 4,
+    "audit_evaluated": true,
+    "audit_gate_enforced": true,
+    "audit_error": null,
+    "audit_examples_sha256": "873d6854ca2dcfbb4d745baa6c35923a1d2e1b7d405e8a3f8929ba49b0441d8f",
+    "audit_prompt_token_sha256": [
+      "a1b2ddb1ec90df3ee9f2adfc25a9b64472f9193837720917d83e173b52adda58",
+      "ace54d02dbc074518ef29feec5a86bcdb6ede59bcfe04916b1216f9d360f7b8d",
+      "a21b209d890354ab235d141629e98ec119fd76464c2ea71ea8bb3392e9e09f92",
+      "bf12a434b87bad3e8f3ef4d91923f320d416aa685400ee134484b4d62918455a"
+    ],
+    "cumulative_preserve_report": {
+      "before": -5.85582709312439,
+      "after": -5.85709148645401,
+      "change": -0.0012643933296203613,
+      "groups": {
+        "preserve": {
+          "before": -5.85582709312439,
+          "after": -5.85709148645401,
+          "change": -0.0012643933296203613,
+          "examples": 4
+        }
+      },
+      "worst_example_change": -0.0034122467041015625,
+      "worst_group_change": -0.0012643933296203613,
+      "max_absolute_example_change": 0.0034122467041015625
+    },
+    "target_report": {
+      "before": -5.643891155719757,
+      "after": -5.641641139984131,
+      "change": 0.0022500157356262207,
+      "groups": {
+        "step-1-target": {
+          "before": -3.89432942867279,
+          "after": -3.893852710723877,
+          "change": 0.00047671794891313013,
+          "examples": 2
+        },
+        "step-2-target": {
+          "before": -7.393452882766724,
+          "after": -7.389429569244385,
+          "change": 0.004023313522338867,
+          "examples": 2
+        }
+      },
+      "worst_example_change": -0.0006043910980224609,
+      "worst_group_change": 0.00047671794891313013,
+      "max_absolute_example_change": 0.005218505859375
+    },
+    "audit_report": {
+      "before": -5.160978853702545,
+      "after": -5.160272359848022,
+      "change": 0.0007064938545235933,
+      "groups": {
+        "final-audit": {
+          "before": -5.160978853702545,
+          "after": -5.160272359848022,
+          "change": 0.0007064938545235933,
+          "examples": 4
+        }
+      },
+      "worst_example_change": -0.0007686614990234375,
+      "worst_group_change": 0.0007064938545235933,
+      "max_absolute_example_change": 0.0028374195098876953
+    },
+    "retention_summary": {
+      "steps": [
+        {
+          "step_id": "arc-train-2",
+          "examples": 2,
+          "mean_change_since_acceptance": 0.0,
+          "worst_change_since_acceptance": 0.0
+        }
+      ],
+      "worst_change_since_acceptance": 0.0,
+      "worst_change_from_best": 0.0,
+      "backward_transfer_mean": null,
+      "backward_transfer_step_count": 0,
+      "reference": "Per-target score immediately after its own accepted edit; prior best is a separate diagnostic. Backward transfer averages prior acquired step means; the final summary excludes the most recent acquired step.",
+      "scope": "Reused edit targets and mean target-token log probability, not independent holdout accuracy."
+    },
+    "steps": [
+      {
+        "id": "arc-train-1",
+        "accepted": false,
+        "reason": "The independent holdout gate rejected the selected candidate; no further step was tried.",
+        "local_proposal": {
+          "accepted": false,
+          "rejection_reason": "The independent holdout gate rejected the selected candidate; no further step was tried.",
+          "target_change": 0.015422344207763228,
+          "preserve_change": -8.940696716397412e-05,
+          "holdout_evaluated": true,
+          "step_l2": 0.017469281074217108,
+          "trust_radius": 0.02,
+          "constraint_rank": 4,
+          "retained_gradient_fraction": 0.8073805694707049,
+          "proposed_parameters": 0,
+          "line_search": [
+            {
+              "trial": 0,
+              "requested_radius": 0.02,
+              "effective_l2": 0.017469281074217108,
+              "target_change": 0.015422344207763228,
+              "worst_preserve_example_change": -0.008585929870605469,
+              "worst_preserve_group_change": -8.940696716397412e-05,
+              "accepted_for_holdout": true,
+              "reason": null
+            }
+          ],
+          "thresholds": {
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01,
+            "min_target_gain": 0.0
+          },
+          "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+          "holdout_worst_example_change": -0.029325008392333984,
+          "holdout_worst_group_change": -0.0072917938232421875
+        },
+        "cumulative_preserve_report": null
+      },
+      {
+        "id": "arc-train-2",
+        "accepted": true,
+        "reason": null,
+        "local_proposal": {
+          "accepted": true,
+          "rejection_reason": null,
+          "target_change": 0.004023313522338867,
+          "preserve_change": -0.0012643933296203613,
+          "holdout_evaluated": true,
+          "step_l2": 0.015625,
+          "trust_radius": 0.02,
+          "constraint_rank": 4,
+          "retained_gradient_fraction": 0.6331457362945007,
+          "proposed_parameters": 4,
+          "line_search": [
+            {
+              "trial": 0,
+              "requested_radius": 0.02,
+              "effective_l2": 0.015625,
+              "target_change": 0.004023313522338867,
+              "worst_preserve_example_change": -0.0034122467041015625,
+              "worst_preserve_group_change": -0.0012643933296203613,
+              "accepted_for_holdout": true,
+              "reason": null
+            }
+          ],
+          "thresholds": {
+            "max_preserve_drop": 0.01,
+            "max_holdout_drop": 0.01,
+            "min_target_gain": 0.0
+          },
+          "holdout_policy": "One candidate is tested once after target/preserve line search. Holdout does not influence gradients or step selection; failure rejects without retry. Reusing this data across later attempts compromises independence.",
+          "holdout_worst_example_change": -4.38690185546875e-05,
+          "holdout_worst_group_change": 0.0004552602767944336
+        },
+        "cumulative_preserve_report": {
+          "before": -5.85582709312439,
+          "after": -5.85709148645401,
+          "change": -0.0012643933296203613,
+          "groups": {
+            "preserve": {
+              "before": -5.85582709312439,
+              "after": -5.85709148645401,
+              "change": -0.0012643933296203613,
+              "examples": 4
+            }
+          },
+          "worst_example_change": -0.0034122467041015625,
+          "worst_group_change": -0.0012643933296203613,
+          "max_absolute_example_change": 0.0034122467041015625
+        }
+      }
+    ]
+  },
+  "multiple_choice": {
+    "schema": "nwl-multiple-choice-report-v1",
+    "dataset_sha256": "4e961317389c954df00857ef9ebc22f72a946ea8b52589c9620f68897e16b60f",
+    "protocol": {
+      "scoring": "Conditional summed loglikelihood of each complete candidate; no free generation",
+      "prompt_format": "Caller-supplied completion text; no implicit chat template or added special tokens",
+      "primary_normalization": "sum",
+      "reported_normalizations": [
+        "sum",
+        "char",
+        "token"
+      ],
+      "character_length": "Unicode code points in the exact submitted continuation, including leading whitespace",
+      "token_length": "Actual continuation IDs from joint context/continuation tokenization",
+      "boundary": "Trailing context whitespace moves to continuation; reject prefix-changing BPE merges",
+      "empty_context": "EOT token from the evaluation harness convention",
+      "tie_break": "Lowest original candidate index for exact score ties; ties remain reported",
+      "truncation": "Rejected; no silent context or candidate truncation",
+      "bootstrap_samples": 1000,
+      "bootstrap_seed": 1729,
+      "bootstrap_confidence": 0.95
+    },
+    "protocol_sha256": "a831ead7bd792efcfc371fcb91bd819770730ed9a15ca5cd5550696b427168d3",
+    "versions": {
+      "neural_weight_lab": "0.3.0",
+      "python": "3.12.16",
+      "numpy": "2.5.5",
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2"
+    },
+    "runtime": {
+      "backend": "transformers",
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "metadata": [
+        {
+          "name": "config.json",
+          "bytes": 861,
+          "sha256": "8eb740e8bbe4cff95ea7b4588d17a2432deb16e8075bc5828ff7ba9be94d982a"
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 132,
+          "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"
+        },
+        {
+          "name": "merges.txt",
+          "bytes": 466391,
+          "sha256": "0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510"
+        },
+        {
+          "name": "special_tokens_map.json",
+          "bytes": 655,
+          "sha256": "2b7379f3ae813529281a5c602bc5a11c1d4e0a99107aaa597fe936c1e813ca52"
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 2104556,
+          "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c"
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 3764,
+          "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df"
+        },
+        {
+          "name": "vocab.json",
+          "bytes": 800662,
+          "sha256": "82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79"
+        }
+      ],
+      "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+      "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+      "checkpoint_binding": {
+        "renamed_parameters": 0,
+        "validated_derived_buffers": [],
+        "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+      }
+    },
+    "runtime_token_audit": {
+      "scheme": "nwl-mc-token-inputs-v1",
+      "checked_examples": 64,
+      "tokenized_dataset_sha256": "0710be95d92df711e5853fb80090a0fb333e74df487fa9de20cdda9432474dd3",
+      "repeated_prompt_token_sequences": 0,
+      "duplicate_choice_token_sequences": 0,
+      "candidate_scores_per_checkpoint": 253,
+      "scope": "Exact encoded model inputs across all supplied splits, including empty-context EOT fallback"
+    },
+    "elapsed_seconds": 83.12523552699986,
+    "warnings": [
+      "Multiple-choice likelihood accuracy is distinct from free-generation accuracy.",
+      "Character normalization includes supplied whitespace; it is not automatically an external harness acc_norm implementation.",
+      "Source metadata is supplied by the importer/caller; NWL computes the converted dataset fingerprint but does not independently attest the original source bytes."
+    ],
+    "interpretation": "Paired empirical comparison on this fixed candidate protocol. No claim of global preservation, absence of pretraining contamination, or full external-benchmark equivalence.",
+    "baseline": {
+      "aggregate": {
+        "examples": 64,
+        "accuracy": 0.5,
+        "accuracy_sum": 0.5,
+        "accuracy_char": 0.40625,
+        "accuracy_token": 0.484375,
+        "gold_margin": -0.6622991934418678,
+        "gold_margin_sum": -0.6622991934418678,
+        "gold_margin_char": -0.09383152226270906,
+        "gold_margin_token": -0.13669411058640682,
+        "worst_gold_margin": -25.587024688720703,
+        "tie_examples": 0
+      },
+      "groups": {
+        "ARC-Easy": {
+          "examples": 64,
+          "accuracy": 0.5,
+          "accuracy_sum": 0.5,
+          "accuracy_char": 0.40625,
+          "accuracy_token": 0.484375,
+          "gold_margin": -0.6622991934418678,
+          "gold_margin_sum": -0.6622991934418678,
+          "gold_margin_char": -0.09383152226270906,
+          "gold_margin_token": -0.13669411058640682,
+          "worst_gold_margin": -25.587024688720703,
+          "tie_examples": 0
+        }
+      },
+      "cost": {
+        "elapsed_seconds": 45.62132969000004,
+        "model_forward_calls": 253,
+        "scored_continuation_tokens": 1159,
+        "input_tokens_with_repeated_contexts": 7947
+      }
+    },
+    "current": {
+      "aggregate": {
+        "examples": 64,
+        "accuracy": 0.5,
+        "accuracy_sum": 0.5,
+        "accuracy_char": 0.40625,
+        "accuracy_token": 0.484375,
+        "gold_margin": -0.6624589636921883,
+        "gold_margin_sum": -0.6624589636921883,
+        "gold_margin_char": -0.09381430976344601,
+        "gold_margin_token": -0.13669538395207562,
+        "worst_gold_margin": -25.57858657836914,
+        "tie_examples": 0
+      },
+      "groups": {
+        "ARC-Easy": {
+          "examples": 64,
+          "accuracy": 0.5,
+          "accuracy_sum": 0.5,
+          "accuracy_char": 0.40625,
+          "accuracy_token": 0.484375,
+          "gold_margin": -0.6624589636921883,
+          "gold_margin_sum": -0.6624589636921883,
+          "gold_margin_char": -0.09381430976344601,
+          "gold_margin_token": -0.13669538395207562,
+          "worst_gold_margin": -25.57858657836914,
+          "tie_examples": 0
+        }
+      },
+      "cost": {
+        "elapsed_seconds": 36.948237643000084,
+        "model_forward_calls": 253,
+        "scored_continuation_tokens": 1159,
+        "input_tokens_with_repeated_contexts": 7947
+      }
+    },
+    "difference": {
+      "aggregate": {
+        "examples": 64,
+        "accuracy": 0.0,
+        "accuracy_sum": 0.0,
+        "accuracy_char": 0.0,
+        "accuracy_token": 0.0,
+        "gold_margin": -0.00015977025032043457,
+        "gold_margin_sum": -0.00015977025032043457,
+        "gold_margin_char": 1.721249926304189e-05,
+        "gold_margin_token": -1.2733656688176942e-06,
+        "flips": 0,
+        "wins": 0,
+        "losses": 0,
+        "worst_example_delta": {
+          "accuracy": 0.0,
+          "accuracy_sum": 0.0,
+          "accuracy_char": 0.0,
+          "accuracy_token": 0.0,
+          "gold_margin": -0.01515960693359375,
+          "gold_margin_sum": -0.01515960693359375,
+          "gold_margin_char": -0.0003668093213846646,
+          "gold_margin_token": -0.0031185150146484375
+        },
+        "confidence_intervals": {
+          "accuracy": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "accuracy_sum": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "accuracy_char": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "accuracy_token": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "gold_margin": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": -0.00015977025032043457,
+            "interval": [
+              -0.00102815106511116,
+              0.0007614061236381531
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": []
+          },
+          "gold_margin_sum": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": -0.00015977025032043457,
+            "interval": [
+              -0.00102815106511116,
+              0.0007614061236381531
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": []
+          },
+          "gold_margin_char": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": 1.721249926304189e-05,
+            "interval": [
+              -2.710071752761911e-05,
+              6.366153821724794e-05
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": []
+          },
+          "gold_margin_token": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "example_count": 64,
+            "mean_delta": -1.2733656688176942e-06,
+            "interval": [
+              -0.00028697185852342945,
+              0.00030975586621032525
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": []
+          }
+        }
+      },
+      "groups": {
+        "ARC-Easy": {
+          "examples": 64,
+          "accuracy": 0.0,
+          "accuracy_sum": 0.0,
+          "accuracy_char": 0.0,
+          "accuracy_token": 0.0,
+          "gold_margin": -0.00015977025032043457,
+          "gold_margin_sum": -0.00015977025032043457,
+          "gold_margin_char": 1.721249926304189e-05,
+          "gold_margin_token": -1.2733656688176942e-06,
+          "flips": 0,
+          "wins": 0,
+          "losses": 0,
+          "worst_example_delta": {
+            "accuracy": 0.0,
+            "accuracy_sum": 0.0,
+            "accuracy_char": 0.0,
+            "accuracy_token": 0.0,
+            "gold_margin": -0.01515960693359375,
+            "gold_margin_sum": -0.01515960693359375,
+            "gold_margin_char": -0.0003668093213846646,
+            "gold_margin_token": -0.0031185150146484375
+          },
+          "confidence_intervals": {
+            "accuracy": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "accuracy_sum": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "accuracy_char": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "accuracy_token": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "gold_margin": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": -0.00015977025032043457,
+              "interval": [
+                -0.00102815106511116,
+                0.0007614061236381531
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": []
+            },
+            "gold_margin_sum": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": -0.00015977025032043457,
+              "interval": [
+                -0.00102815106511116,
+                0.0007614061236381531
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": []
+            },
+            "gold_margin_char": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": 1.721249926304189e-05,
+              "interval": [
+                -2.710071752761911e-05,
+                6.366153821724794e-05
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": []
+            },
+            "gold_margin_token": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "example_count": 64,
+              "mean_delta": -1.2733656688176942e-06,
+              "interval": [
+                -0.00028697185852342945,
+                0.00030975586621032525
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": []
+            }
+          }
+        }
+      },
+      "direction": "Current minus original checkpoint; positive accuracy and gold-margin deltas are improvements on these examples"
+    },
+    "normalization_outcomes": {
+      "sum": {
+        "baseline_correct": 32,
+        "current_correct": 32,
+        "wins": 0,
+        "losses": 0,
+        "flips": 0,
+        "baseline_ties": 0,
+        "current_ties": 0
+      },
+      "char": {
+        "baseline_correct": 26,
+        "current_correct": 26,
+        "wins": 0,
+        "losses": 0,
+        "flips": 0,
+        "baseline_ties": 0,
+        "current_ties": 0
+      },
+      "token": {
+        "baseline_correct": 31,
+        "current_correct": 31,
+        "wins": 0,
+        "losses": 0,
+        "flips": 0,
+        "baseline_ties": 0,
+        "current_ties": 0
+      }
+    }
+  },
+  "uniform_choice_expected_accuracy": 0.25390625,
+  "choice_count_distribution": {
+    "3": 3,
+    "4": 61
+  },
+  "restoration": {
+    "source_bytes_verified_unchanged": true,
+    "overlay_restored": true,
+    "loaded_tensor_restored": true,
+    "proposal_applied_temporarily": true,
+    "initial_revision": 0,
+    "final_revision": 2,
+    "undo_transactions": 1
+  },
+  "timings": {
+    "asset_verification_and_download_seconds": 0.5746790759999385,
+    "model_load_seconds": 4.8085191270001815,
+    "campaign_seconds": 10.582155687999602,
+    "total_seconds": 103.96160268199992
+  },
+  "raw_evidence": {
+    "frozen-plan.json": "834392910313baa35a8d64d570e30fde58f9a4983da77a0f6dc16f3fe409ce4d",
+    "token-audit.json": "01655aceced85f16bfa51ce7af955e1d99c1ae8c3e16ab0fdcc26cc9a480db5e",
+    "campaign-raw.json": "5344a042ea310e12726d8cff01bd78c38b9bfd91755ff49dea24ef4488c90479",
+    "multiple-choice-raw.json": "cbe050265a46d93b51dc85ddeba8f8c615f08ed947306c02f460bf06ea7d7525"
+  },
+  "limitations": [
+    "One fixed 64-question subset, not the full ARC benchmark or an official leaderboard protocol.",
+    "No chat template, few-shot examples, or free generation. Normalization choices can change predictions.",
+    "Campaign scores use separately tokenized mean target log probabilities; MC uses joint conditional likelihoods.",
+    "Four validation audit inputs are too few to establish general preservation; rejected edits are not retried.",
+    "Training overlap of the pretrained model is unknown. Exact token separation is not semantic independence.",
+    "Paired bootstrap intervals describe this empirical sample, not all future tasks or edit choices.",
+    "All settings and selections were frozen before model inference; no audit/test-driven retuning was performed."
+  ],
+  "attribution": "AI2 Reasoning Challenge (Clark et al., 2018), Allen Institute for AI; CC-BY-SA-4.0. Adaptations: deterministic subset, explicit Question/Answer prompt, leading-space continuations, original answer-label mapping. Benchmark text is kept only in local raw evidence; this public summary contains aggregate results and identifiers."
+}
