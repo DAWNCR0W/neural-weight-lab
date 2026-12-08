@@ -7,8 +7,8 @@ others.
 
 ## Software verification
 
-The final local Python suite after the bounded-synchronization fix completed with
-**488 passed, no skips, in 43.21 seconds**. It ran with actual TransformerLens and
+The local Python suite after the bounded-synchronization fix completed with
+**488 passed, no skips**. It ran with actual TransformerLens and
 the actual evaluation harness available, using the isolated alignment dependency
 environment: Python 3.12.16, CPU PyTorch 2.15.0, Transformers 4.57.6 and NumPy
 1.26.4. The only warning was the existing Starlette/httpx TestClient deprecation.
@@ -35,6 +35,16 @@ verification script checks wheel and source contents against the checkout and
 requires the new documentation, examples and public evidence. Repository language
 verification applies to tracked UTF-8 files; numerical notation and specifically
 documented Unicode normalization fixtures retain their existing exceptions.
+
+The first pull-request CI run exposed an outdated release-test fixture: the
+packaging verifier required the new v0.5 reproduction files, but the synthetic
+checkout used by its positive test still listed only the earlier release files.
+The actual built wheel/source verification had passed. The fixture now includes
+the v0.5 files; the release requirements were not weakened, and no measured
+runtime or scientific source was changed to resolve that test failure. The
+original failed CI run remains visible in the pull request.
+The full local suite was then rerun with the corrected fixture: **488 passed,
+no skips**, with the same one deprecation warning.
 
 ## Model support has distinct evidence levels
 

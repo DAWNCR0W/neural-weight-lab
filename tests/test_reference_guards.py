@@ -142,12 +142,18 @@ def _release_checkout(root):
         "docs/framework-alignment.md", "docs/framework-alignment-reference-validation.md",
         "docs/evidence/v0.4.0-replication-summary.json", "docs/evidence/v0.4.0-semantic-summary.json",
         "docs/evidence/v0.4.0-framework-alignment-summary.json",
+        "docs/validation-v0.5.md", "docs/model-compatibility.md", "docs/ui-workflows.md",
+        "docs/multimodel-reference-validation.md", "docs/v0.5-research-sources.md",
+        "docs/evidence/v0.5.0-scientific-predeclaration.json",
+        "docs/evidence/v0.5.0-multimodel-attempt01-summary.json",
+        "docs/evidence/v0.5.0-multimodel-summary.json", "docs/evidence/v0.5.0-qwen-arc-summary.json",
         "examples/holdout-demo.jsonl", "examples/multiple-choice-demo.json", "examples/edit-campaign-demo.json",
         "examples/replication-demo.json", "examples/semantic-validation-demo.json",
         "tests/ui/smoke.mjs", "tests/ui/make_external_sae.py",
         "scripts/validate_arc_reference.py", "scripts/validate_external_sae_reference.py", "scripts/prepare_release.py",
         "scripts/validate_replication_reference.py", "scripts/validate_semantic_reference.py",
         "scripts/validate_framework_alignment_reference.py", "scripts/check_repository_language.py", "AGENTS.md",
+        "scripts/validate_multimodel_reference.py",
     ):
         contents[name] = "Authored offline release boundary fixture.\n" * 4
     for name, value in contents.items():
