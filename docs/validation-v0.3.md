@@ -52,6 +52,8 @@ Local execution used Linux and Python 3.12.16, CPU Torch 2.15.0+cpu, Transformer
 
 The required GitHub workflow executes core tests and builds on Ubuntu/Windows Python 3.11, optional harness tests on Ubuntu Python 3.12, and the real-backend DOM suite on Linux. The final main release job depends on all verification jobs. It checks same-run Linux distributions and their SHA-256 checksums before publishing the wheel, source archive and checksum manifest. [Actions](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml) is authoritative for each commit's remote pass/skip totals.
 
+The first PR Windows run exposed a test-fixture newline mismatch: nine distribution-guard cases wrote their checkout with Windows-translated CRLF while their supposedly matching archive contained LF. The actual byte-equality guard correctly rejected those inconsistent fixtures; the other 280 core tests passed and two optional cases skipped. The fixture now writes explicit UTF-8 bytes on every platform, preserving all intended archive mutations. All 21 focused guard tests passed locally after this correction; a fresh complete CI run is required before merge. Runtime/scoring code and published model measurements were unchanged.
+
 The source archive contains the authored examples, both reproduction scripts, published aggregate evidence, current package source, build metadata and versioned release notes. It excludes model weights. This release does not publish to PyPI.
 
 No CUDA, MPS, RTX 5090, multi-billion-parameter performance, complete ARC/SAEBench run or real-browser rendering measurement was performed. The next experimental gates remain explicit in the [research roadmap](research-roadmap.md).
