@@ -1,7 +1,7 @@
 {
   "schema": "nwl-arc-reference-summary-v1",
   "status": "completed",
-  "experiment_sha256": "194404b8dc8f34709edef5c2027ff007356cdb7a62bf42fa0ba50b82db3e3268",
+  "experiment_sha256": "f5dbc4cd88332d6853956dbdd95ab51bd23f26a4a5c995d6f270afffe265cb22",
   "plan_sha256": "706620b516e982f6165c193b1140c7f0bd6cd30f6e5619a568602ac3a483d6f0",
   "code_sha256": {
     "neural_weight_lab/__init__.py": "7a644af7fec0e4e10347a1aab19d72455ca11fc420ff891166078c01f5ec4351",
@@ -10,7 +10,7 @@
     "neural_weight_lab/evaluation.py": "63bbdcf9515c8043aac35c9cbb80509825e9f4aeeed9df388f901265a29bf110",
     "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
     "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
-    "neural_weight_lab/runtime.py": "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+    "neural_weight_lab/runtime.py": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
     "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
     "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe"
   },
@@ -234,7 +234,7 @@
     "deterministic_algorithms": true,
     "pyarrow_version": "26.0.1",
     "safetensors_version": "0.8.0",
-    "peak_process_rss_bytes": 1682898944
+    "peak_process_rss_bytes": 1689567232
   },
   "frozen_parameters": {
     "steps": [
@@ -879,7 +879,7 @@
       "candidate_scores_per_checkpoint": 253,
       "scope": "Exact encoded model inputs across all supplied splits, including empty-context EOT fallback"
     },
-    "elapsed_seconds": 83.12523552699986,
+    "elapsed_seconds": 81.7553704639995,
     "warnings": [
       "Multiple-choice likelihood accuracy is distinct from free-generation accuracy.",
       "Character normalization includes supplied whitespace; it is not automatically an external harness acc_norm implementation.",
@@ -916,7 +916,7 @@
         }
       },
       "cost": {
-        "elapsed_seconds": 45.62132969000004,
+        "elapsed_seconds": 39.85738397100067,
         "model_forward_calls": 253,
         "scored_continuation_tokens": 1159,
         "input_tokens_with_repeated_contexts": 7947
@@ -952,7 +952,7 @@
         }
       },
       "cost": {
-        "elapsed_seconds": 36.948237643000084,
+        "elapsed_seconds": 40.957664614999885,
         "model_forward_calls": 253,
         "scored_continuation_tokens": 1159,
         "input_tokens_with_repeated_contexts": 7947
@@ -1316,16 +1316,16 @@
     "undo_transactions": 1
   },
   "timings": {
-    "asset_verification_and_download_seconds": 0.5746790759999385,
-    "model_load_seconds": 4.8085191270001815,
-    "campaign_seconds": 10.582155687999602,
-    "total_seconds": 103.96160268199992
+    "asset_verification_and_download_seconds": 0.49811472999954276,
+    "model_load_seconds": 4.108081561999825,
+    "campaign_seconds": 13.458634966000318,
+    "total_seconds": 103.52809844500007
   },
   "raw_evidence": {
-    "frozen-plan.json": "834392910313baa35a8d64d570e30fde58f9a4983da77a0f6dc16f3fe409ce4d",
+    "frozen-plan.json": "1301df13b98236379b321e8c960769d9d54dadab75565cca70c5def74b276613",
     "token-audit.json": "01655aceced85f16bfa51ce7af955e1d99c1ae8c3e16ab0fdcc26cc9a480db5e",
     "campaign-raw.json": "5344a042ea310e12726d8cff01bd78c38b9bfd91755ff49dea24ef4488c90479",
-    "multiple-choice-raw.json": "cbe050265a46d93b51dc85ddeba8f8c615f08ed947306c02f460bf06ea7d7525"
+    "multiple-choice-raw.json": "483eeeca8f7df00856b5670758c928f5dbb3f79a2207cf9e2569d45289e63a7d"
   },
   "limitations": [
     "One fixed 64-question subset, not the full ARC benchmark or an official leaderboard protocol.",

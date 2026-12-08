@@ -1,0 +1,768 @@
+{
+  "schema": "nwl-english-provenance-v1",
+  "date": "2026-12-08",
+  "historical_commit_map": {
+    "801b2e50973d144e8df3801b775f99d19e50b580": "801b2e50973d144e8df3801b775f99d19e50b580",
+    "44c9914e75f29b78185f9868cdff5607588e8207": "c78ece291d74a74fae8e70ff04249331ed5069da",
+    "431b5c6efa81fbcba6ec458b74ca3f5559ce68b3": "72902b2e28daf09d1ab004e346062159d9a9062a",
+    "b317bc9c1344af94efdc39d10b3e3d991599ba52": "3dbb684e1b420f49bc46e27b1b77cff3081d6921",
+    "2346cabec2062d593ae556327f7103bc06cca4b9": "ca6f401661da06ca161893e37dce6657f0473385",
+    "9890fb32acbb0017d6f7595f69924fb59acd1e0c": "613c15fafe8d5bbf8acd50ecd82f3861df9f77cd",
+    "a9ab1d1dbe36800ab8952c59a4f9341152df41a7": "96b45d6f159acb993b4c78ea73e26358668c7420",
+    "1978fa1d1b97786c8c5433aad2b83f90fc6b981b": "b8b33ae54bf45eccbc818e126fb87ad3f62a2151",
+    "29c7b66c8bef521c4f379d2a15c4d142a1fcb49b": "d18cbbae75b47943647309fe64c19d89fd7eb0cf",
+    "2d58cfec0261ef830004c80e94e655d5101c6544": "124c29de52ec10d0cefdb68450c8ea41cc2a03d8",
+    "b7d5369e495d13e3818d61207643bbdf7117b437": "245cbafb768884c776a78e1c7293c998ccf1667b",
+    "b15a3e2d50e0268b257c2fb0e1a0bbdfb9be5b15": "7239961cf1a63ad723170077d7776c952e6db515",
+    "2debc56845a87c71e87851cdf72a4889c325547c": "0095c1e898851fd882b541bee61f7656b8f5a02b"
+  },
+  "historical_blob_map": [
+    {
+      "original_git_blob": "c26ff63eac1d180efe208f09b8dc76f5054e81b9",
+      "english_git_blob": "8a520897fea9e79807fc67044d02852a7c9254bf",
+      "original_sha256": "7a1b95ab03078fe95b679b7116f52c6f1f0cf6bdfa38f9ddbd6378ec32165ff5",
+      "english_sha256": "2b05456ff797b84d41849d47eef3f96a3a6e0877c895557e5f8c4d0c08d37338",
+      "paths": [
+        "README.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "cc49a58c1fbd7966d221a87dcf728398c1333cba",
+      "english_git_blob": "e2cbe58d094d5073851034fc958295b21f02d7cb",
+      "original_sha256": "dc5f5d0b2bef7e94553ba37f01c41afe9b2449c2243b0deb57260b64bcdb3050",
+      "english_sha256": "58d44bafc0b0dea7ea55b4a3778201711e3bfb44d08f42689f3b99e2efd212ff",
+      "paths": [
+        "docs/architecture.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "ba2be9f0aa54fe52008c7f57b7e225f0c91a2c75",
+      "english_git_blob": "d1f46e493b2b19a3a983eef885aead1e82cc292e",
+      "original_sha256": "c790ba3b7ba34016e9cd4784c292f39bb0f6d27f919f609b9c5be6bd1754489f",
+      "english_sha256": "81113e18374327b67fb934d2195b9aa5b6e8c1ecd5bc69a0af026ffa36c55b76",
+      "paths": [
+        "docs/research-roadmap.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "1a66ba8a969988dbe904a4cbe9a77169ad66016f",
+      "english_git_blob": "022aa4832c28a9480bb1c4ffd3e53c3c996a8fb3",
+      "original_sha256": "4982eb881ea42994c5b39e1b52517ac48799d4624feaed18b3d7f6cb2cc6d0bd",
+      "english_sha256": "b8398d3fb33eb39a84947dac13d0ca7d2a40c6a578e40b3979c7e7645268b90b",
+      "paths": [
+        "examples/evaluation.json"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "3826b0f20b27762dd8e9644c5a41ad04ec2bed06",
+      "english_git_blob": "71d9ef1430f4eb70d7100d3566f0a7b50903d1f2",
+      "original_sha256": "f178c51426318eb0f1d4388963c696d6b6c541950a93ad4a0a07131395c13e89",
+      "english_sha256": "c824b6a21a2440afed5b25039120700ed45a56a4b4487c4772a78f228cd63e57",
+      "paths": [
+        "neural_weight_lab/runtime.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "f896816163200fc8deb5c69e54e66af437643f2c",
+      "english_git_blob": "cd9f6f20e93c16fc72e8ba25f561fd9241158f47",
+      "original_sha256": "ddeb4565831570fd2c0feb4989b4bbdf632248c94feb692c990d2dd206ab139b",
+      "english_sha256": "bbf3b812099d04b6800499358e087f5685e5c2317c8f31611091964431e3521a",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "658bd7c90c0e77799c04148cb6a525fbe0471816",
+      "english_git_blob": "1bbf5cfee9728ef84d7ff5adbbe42aed326b7c71",
+      "original_sha256": "29e1cbce80f535b05cb6ae281ee8f4eb4728aa75a33c2cfa6bd9b14b2e85bb73",
+      "english_sha256": "f5d91d2243d476e056bde419d470ea4bfbdc0287f0f13badb02989559586da87",
+      "paths": [
+        "neural_weight_lab/static/index.html"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "3b95a5cf6f4f48270df0abc6ad6b266bbc9a9989",
+      "english_git_blob": "b7a1721e1f25dc8a1fbd71a67385623367d3d03e",
+      "original_sha256": "960c9d6e59d509b7e84e1d7b71c38ecdda86c5a89e8abf4a2523b97f80606779",
+      "english_sha256": "4f577735a7f6432bba56140012281b7bd6ffd1c40ce423ce80064f6b1fcfbfa7",
+      "paths": [
+        "CHANGELOG.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "9563210d63d769f2cc1d34ef82e7a6e851854a47",
+      "english_git_blob": "3a8c87521f2ccc72c9df5e36d4c2ec42d4450617",
+      "original_sha256": "c3541946f26acb75b8beb0b36a855a7f344448c3f6de29c837991d3971d5e170",
+      "english_sha256": "238954f7a5d23f523bac2629b89973aa2990de985cd5a266db180aa90bd27b48",
+      "paths": [
+        "README.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "74212a3b7572c728ce233313c0fd8d0a941c597c",
+      "english_git_blob": "7849f6be270c52d288f72d1273a3f79d46640653",
+      "original_sha256": "75fdbdbed87152c34fcb101fb631b4919d08dcde049b8ec20f4826ab9c42c776",
+      "english_sha256": "507d2fbd0ae8cecec0cf13901ffbf623dbf559d00445538c1ac633e7dbb4ab02",
+      "paths": [
+        "docs/architecture.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "5b6769e8812cd5454a5a27b8567108e62f265fe4",
+      "english_git_blob": "dc7111c4171080243220d252a8f074d7c5568c44",
+      "original_sha256": "27d939e5027b88bc8342d79b152e4d0f744d50c1f33dda69cece6d4dc27b5d1e",
+      "english_sha256": "06f595437af8d2318d09c9e499e0e064bfc92ff9d63e2c85620605346064fbd1",
+      "paths": [
+        "docs/editing.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "a9e53c756968e70dd59a5a755482d817938a4091",
+      "english_git_blob": "d80d8646bf9bf94b1bfdf23c4feff53115786bc5",
+      "original_sha256": "05ca39fbace758c454b221e79818f53a3852f84141005b611b4c7e745d397628",
+      "english_sha256": "2db3e6ddbd128ea5e769af8ad172552ef73a651407f0f7d6f5741448a7740fc1",
+      "paths": [
+        "docs/evaluation.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "326f0413527b4fd45aefbdcae4da5162c0dcd6fa",
+      "english_git_blob": "65703ce4fe2d037622d4b1adefa9bcd9081a3149",
+      "original_sha256": "f72f979b0ed09c33c45be8d44ba7d826364dd78562f1cb1c692291f83c0361c6",
+      "english_sha256": "e86b0e31f08cb1ab256be48c9cc772c3f04aeecb708c57da7c9c16f49f48d4a1",
+      "paths": [
+        "docs/interpretability.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "3b971ceda25520dc8e6b67e3c862696d79a53309",
+      "english_git_blob": "9cf756007c62b86eb25bc4593bc844842e675d9c",
+      "original_sha256": "2fa07d4e2573c2490aba686542ffe4355b03b7c97250ae84a1abb4365e5483d6",
+      "english_sha256": "92ef627181329e5928e5430425d992247ed578bc42645ea281c7173ae32873f4",
+      "paths": [
+        "docs/real-model-validation.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "665e4329f9b3ad3f69f9829b98ef3be496f023df",
+      "english_git_blob": "48f87cfb0e661805cb6b38b25fc52ecc3f901aa2",
+      "original_sha256": "b95f8675bf0a7b55cb21a6d429a3b4afa7c16a009afde460bf400e12b5f9eb93",
+      "english_sha256": "cd4d1bf484f3f6272546ff3fb38d8adf92c5ae7abf838ac4208cab79cf82d305",
+      "paths": [
+        "docs/research-notes.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "78f55245deec527acec6d40cd2299830ac631055",
+      "english_git_blob": "ae3eee4c45ecb620e1b877c130cdb04a02b1982c",
+      "original_sha256": "429e80bb47a855ab2d82276c328f8c45dfffe7823fe4a557125072baf6fdb10a",
+      "english_sha256": "acdd85b0adc4e2b667bbc87c0d6c71e42dca1e19e665ef1fa29ba11b19e6477b",
+      "paths": [
+        "docs/research-roadmap.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "229d5558949c92ad05d25e490206c0268fb50d8d",
+      "english_git_blob": "e0e6cf99bf1a81311b8c70fca770920e03e30184",
+      "original_sha256": "eceed4e1a3b27329ebdead160442aaf5af2da91244e727fc50287f7ba28cf086",
+      "english_sha256": "f9470a050d0084ae7b1defee02d9434e7221dc68d62e7e55f9abc10f362b93f5",
+      "paths": [
+        "examples/holdout-demo.jsonl"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "f5a558518933374d322fd044847fa913dfb0144d",
+      "english_git_blob": "36a8c5be0672a95aa161af108bbc765fd9b7096f",
+      "original_sha256": "19a69791c8542526137ea66e2551ebf28727cce0ca9128ded5b63238a348c624",
+      "english_sha256": "6dffa04b9019da060e4b674cda9cba6960cb0d9dfc184939f457c55451765598",
+      "paths": [
+        "neural_weight_lab/certificates.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "a9472742256c361f6be366c9ded2de305ffa5c88",
+      "english_git_blob": "9dbb713e321f0bb578121995c978e4c52f35ce25",
+      "original_sha256": "87435d2379fb5c19f890ccf0c6d15363527144c20fdd7542d9b08c03735eed73",
+      "english_sha256": "d5014c0b43586e69552577bf33653405015288ba6e15a3a31daa8892fff8e425",
+      "paths": [
+        "neural_weight_lab/runtime.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "1b6557af826f6619b37ae16564c2132869e8438a",
+      "english_git_blob": "da57b5f34e6f4f0491c2f0b960fc168123dfbed4",
+      "original_sha256": "7970c4a889aaf2a291d06a687221f81509bd9b2bcb0b8a0423bd80139ce6fbfd",
+      "english_sha256": "c0d302b8f52108fff195465c8cef132e005954b524536756deeed8feb0350fb1",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "4e0955810e618ddeaa90eb57d6e223bcf692e288",
+      "english_git_blob": "be70b4ca1203a8a4f772799f9074b7231c3a7209",
+      "original_sha256": "e63b3029320234bdc053feaa396639987bf6a30e2d97bb520ad7a4438e228a74",
+      "english_sha256": "05f235ff9ac93030f398e3a68c0416cc44876a3f9f6d2aee3c2640a7e369a5fb",
+      "paths": [
+        "neural_weight_lab/static/index.html"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "a6d65149bb04c50d05d531a254b54418a084bae6",
+      "english_git_blob": "6dfc8ea8ed1d3261f44276f08738cc1f447315ac",
+      "original_sha256": "2986529a757e7699a89fea130f57eac00631554c75644d75bcfbff63df77d639",
+      "english_sha256": "ddf44c38fe9698d7f401c35be33e1d56d2e477ffb661bee86b94e927596abae9",
+      "paths": [
+        "neural_weight_lab/static/research.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "da415d05e9ecc841db5eddee7339f74820f03edb",
+      "english_git_blob": "353b586afc2eeb5dc58a8d6d3eeb6086467972c7",
+      "original_sha256": "c39a1d4148241b0d322978a1d4a5d6a25ad5d99ccd08d320a31037f5b8559166",
+      "english_sha256": "977a2ad0818d555abb79f4e7ccc63b6991056ca7615340081e14c128da4acac6",
+      "paths": [
+        "tests/test_evaluation.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "3feea4da9e5b702450cfce393d8f99bda244ae51",
+      "english_git_blob": "589d5e81e64794eae92a0a0cfa1237b2c9f61c9c",
+      "original_sha256": "b5a2d3c11660304a606f140f795bf9cd0012af65c9704059b12f1541cadf6448",
+      "english_sha256": "af7723666a825f3ba08279c503079ed378ab37ec048a6b292902ff6af16222f0",
+      "paths": [
+        "tests/test_interpretability.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "681413c764226c10bece2c26cfbaf995428d68f8",
+      "english_git_blob": "3523370202847b6fceeeb55ed837d2867669eafa",
+      "original_sha256": "5e224270a062c7ecf6ec4bda205c7993e1efc84d4b57967be39555a60dea007a",
+      "english_sha256": "f165902b2d3247431e53e25b6c738a50c76dc9df8b91b7adbb59b71eb2f5ade8",
+      "paths": [
+        "tests/test_research_api.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "6f4032d2dcd4dd6b46128b8f75f400865010a5fb",
+      "english_git_blob": "9ade086683c915a28e9738fc3778d7538f7c1549",
+      "original_sha256": "4664f23af86d9d3f5080b241d501462b61d3b579a1e4fb02ce0b9ec0e51eab06",
+      "english_sha256": "c1d2af2a08e7650fff72264c6436524bbe078af198774017c1bbf8342aff9168",
+      "paths": [
+        "tests/ui/smoke.mjs"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "3b5b2cfe2aba6b45e2582e50b4b4dac6ced6e1c6",
+      "english_git_blob": "13d58240f36c9a95a04a60d9eb1be73b84399073",
+      "original_sha256": "d1e186e670a3be0714df1398d6bc4d49376a62b26325bdaa0768745adb1c584f",
+      "english_sha256": "72ebbf5326d6fb920391f90842037468e87559e432a5413ddbf67dd04c16c361",
+      "paths": [
+        "tests/ui/smoke.mjs"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "c4d8750b3878b9c5ec0a490080fe94c57069db7d",
+      "english_git_blob": "976adeb07700b73b30bbb6e2c28d182e5f49ff2e",
+      "original_sha256": "6505d80d7d192f29f76cabedc65a19b0e80e678675e6c7b2d803e8210cc08573",
+      "english_sha256": "1603eb02ed2744b5379fe6abe2e1ddb0b51cd57e4c216b36e49a5013d30ff6c5",
+      "paths": [
+        "CHANGELOG.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "b89df153e43b78b7f3f6d3103e51bf51c61e48c4",
+      "english_git_blob": "665882206368cd582f4ac197b9b3251c39ef7d07",
+      "original_sha256": "69719967574fb298c86aa2eb7d8f9ccd808ef9233bb4878973fc6f50c10ce95e",
+      "english_sha256": "925686df9d338f783a9a99d5ccb9a21e0aacbd0c2dfb657450398eeacfec58ba",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "fa7eab6db36d54bf9931d6d2f899aeaed7794732",
+      "english_git_blob": "e2867031fedb7d0d1b8902fbfb19dc7614210df6",
+      "original_sha256": "4845ede04091742be71d13d4dcea978166d0b400a52ab032967f995aac1bf256",
+      "english_sha256": "4cff4f7077f6ecc9c24862b5c37ae27885fa3c2771569a7ffc5af80bae449a00",
+      "paths": [
+        "neural_weight_lab/static/research.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "c388d41162d848445f3933be60adbe92e546122d",
+      "english_git_blob": "6b2c7443decb6b135e5e3f9f341dfe7a253e4b28",
+      "original_sha256": "dba90ba3428a187794caacf2385a437bc16fce21f6e7ca50988123d8825faf39",
+      "english_sha256": "b56b7cb8a63aac42e1e902e12385360b8c2937be02eddc9c670a3a02c9bf0ff9",
+      "paths": [
+        "tests/test_research_api.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "62ef5cb4eead6172e2c4c966cd2f46b713655b83",
+      "english_git_blob": "c8196e2261d6420f3287a67630ee11f796a77349",
+      "original_sha256": "5cd75685c7b73b31c6f86ead96aa2ab22b0b104be305ce9a963202c5eef127b5",
+      "english_sha256": "2a698ed285abd2849522d1d1f2390a64be6f09a5ebd75228564ccca368a55d2e",
+      "paths": [
+        "tests/ui/smoke.mjs"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "4b6f126eaf889baa3576cecdc166402fbdcf260b",
+      "english_git_blob": "6f1f690c43c970a5b4ee8b2b8885d71ae9834666",
+      "original_sha256": "ac5e29551fbad418046ad0dd1672fd38337f5ca943dd4039ffdec5cb77753c0a",
+      "english_sha256": "70d025c7eed2487035eb8b785648fc24ca16d3716e4de317de4938831a0b9c79",
+      "paths": [
+        "docs/releases/v0.2.0.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "34d711e674c086c97ac20fdb7d13f68cbdf6615f",
+      "english_git_blob": "34b0a65368ba70a458facb12878630ff3c8f9bfc",
+      "original_sha256": "7e4e8c75baf938ec736d4a6edc22e5ebdb1e57cc97b08c6f6695ef5b1008d32a",
+      "english_sha256": "1abeefdb94fd6c8d4906ee6d5fdcc5b51abf6a19bec408b7e6f913c22a8436fa",
+      "paths": [
+        "CHANGELOG.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "b486acae9f8ddc257e0d81e3e7550308fac06144",
+      "english_git_blob": "dc133151b07e052897311f2fdd915d8de2cda1a2",
+      "original_sha256": "8cd0920f09d6a794c2d40bf3a724bd49a29f18c5b4e2e3c112a4d9576f4ecfcd",
+      "english_sha256": "b63f4280a16ce172c7fcb5c37c2e76011e0a7086f34187cc6357d4a600430769",
+      "paths": [
+        "docs/evaluation.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "ec5c3bf6aee6d6c895e98f42e6f6ebffa48e95a8",
+      "english_git_blob": "c481d83b2760e3d676f1a444d873925f1fa6a738",
+      "original_sha256": "8216790d24c362b0b5c9d116dc3cc1375ff409f5c18191d7b18bfdb6933fb1d8",
+      "english_sha256": "febf73e208d4d47d669fa992edbf0d950a5913b1d35bc7177a7f68626b29150e",
+      "paths": [
+        "docs/interpretability.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "56a20d750afd3d76333d737cc3b2788e9d79c073",
+      "english_git_blob": "0913ee9fbffd1b47898764f6df77e859c8273eab",
+      "original_sha256": "f65c1fd3608086573339307a2f9bf38cbdbd61b1ef5e54773776b961f38f3802",
+      "english_sha256": "64a0e8e7b3c87ab72247174f8a9148a870d88621785ca4afeaef7ce6409c45a7",
+      "paths": [
+        "docs/releases/v0.2.0.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "23a86c43ed25476034e66f531a8a737d49874d74",
+      "english_git_blob": "7dbb51cc6d1c8acb52b800e66585ca167e286abb",
+      "original_sha256": "c33b52e47949fac1d432ea9bedf9956c989871930fc979d363b2d77ac54601af",
+      "english_sha256": "805b2a10053face79468052737c9235d30e3550ea54484b252bf6b8cb6939abc",
+      "paths": [
+        "neural_weight_lab/runtime.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "b28e59d11b9447255501b21efa4f82860e08735e",
+      "english_git_blob": "6df48b90e1f9f3b9717150c2459d45b3a0bdb6ba",
+      "original_sha256": "035ebed894d36c6167c2ad5e05d136cfd0a8f271b712dab8e57dd355ddca56fa",
+      "english_sha256": "93575d66d81eefd28a40aabda48e97f8e0d14f0b362ea3f4a1503e741ea0f8c0",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "fbbbf8ee1d3c67732b9a1f78b0e0e27fc5e9ba51",
+      "english_git_blob": "9433c3296cb29c10eff8d5d84e2fdd686bbb1548",
+      "original_sha256": "5287b6d53a480a6d68b7d0fc7b703f0a02f0fcc0220e0318958355df1774f8bc",
+      "english_sha256": "42e8dcdfe381f2be9863d036cc8c6498b8daa9cfc5da5f77a36e96f9bf66db37",
+      "paths": [
+        "neural_weight_lab/static/research.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "0ebce810cc9ac372b1456f17c028551bfbbdb511",
+      "english_git_blob": "de6c5657df904080dd44f4768deb2e6d65d1d651",
+      "original_sha256": "ae1894b2e991a7f3cb6dfb3344c502be0368018f556a58070e6aeeecc83bca14",
+      "english_sha256": "1b1a4be43def261e3987732e848f91ce8792c67ddf495166c73d26c9f1303272",
+      "paths": [
+        "tests/test_evaluation.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "269848276f4177948afba4b277bc1361980ec0aa",
+      "english_git_blob": "1dc6a0b1a956a30ed27d6c1fed5cded3678b9982",
+      "original_sha256": "a1c00418271e15dc9915eb8854ce08aeb832d0f5c7d023b9a727ccc03f6b2330",
+      "english_sha256": "9e8e151e9a3b565ba8dbecfe21e91c37cd0fb1d0b6d8392bae8d5617cef26fcf",
+      "paths": [
+        "tests/test_interpretability.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "abb28f0cb36624e02a2b6e74dab8839c22a547fa",
+      "english_git_blob": "20091ab0a5239aef5e925de9af7c2c08ed5f07a0",
+      "original_sha256": "dc52a7c770b13e6a7118c528588d92ca717215e58ad90a0c7bbf650ab2930d8d",
+      "english_sha256": "e2e7086a70609cffcab7c85a533ece41fe29dc6c9b2573d4a815d22f45ab4e44",
+      "paths": [
+        "tests/test_research_api.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "d48110e2c2d36cb8324a326f9ea343fd3ba4eefd",
+      "english_git_blob": "88835758358d95ffbb7cd156b2540dd289187c39",
+      "original_sha256": "a488e0afd8f58b63cd54acda40b19b8575c9e8848889448f7080674e5691762d",
+      "english_sha256": "9d468ada5682f2015bdca529755709200834d53bbbe0a4914cfd6d3e88fe5c18",
+      "paths": [
+        "tests/ui/smoke.mjs"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "6e463c2e2c80a699b7a229b6a7677c3b3214fd34",
+      "english_git_blob": "4ac7300af1f56d2bf58e8dc114cc92c02292a9a2",
+      "original_sha256": "1a468d04cfe20db3f956abecebdcaefa81dce14309945dc8b71e6fdc41a117dc",
+      "english_sha256": "0619469466a8d67d23195fbb282ae2c032506922cf634f836a8caee401889c1f",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "40afa163054c730da3fd0763d41685e34a78f0ed",
+      "english_git_blob": "7c9d82f0a564e7893bd8e1539a11563bd8127b02",
+      "original_sha256": "71f071a038c0e227d76f2d13f26c39fc970fba9f6ce20dfd8c7e51653e2b627a",
+      "english_sha256": "df3e16ebde0c82aa83b1e265c2a6771097f9e0259541cce01330c9255b78f764",
+      "paths": [
+        "neural_weight_lab/static/research.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "0fd69076d3716da956523adead25ef60a8e83c71",
+      "english_git_blob": "b8b3ce288390788db6f5d9e93d2c2f188b0594ee",
+      "original_sha256": "c3684541e79d1c5a3e5193dad8f82a94442380917208379f69701fd0e6fbadc7",
+      "english_sha256": "d192a7479ce11d8aeb1908cb4d76d9fba93c753f0d10a19042423cb432028936",
+      "paths": [
+        "CHANGELOG.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "245e3b505c806179dc631444eed128412f9b49af",
+      "english_git_blob": "86fb2ad43d10caa1f0aeaac13e63e77d04ccd038",
+      "original_sha256": "53dbeb749665ed15afb8c62015ec727b5e5185b10cc513245f44fc042a4db1e9",
+      "english_sha256": "d269c228ab28061403e836cc9039df5ed8e8075f515eafc9d87a32891e0e051a",
+      "paths": [
+        "README.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "0b520560bcaeeed77269b34ad2e0218858b9d297",
+      "english_git_blob": "bb914759f4e5384067ad8470659af587b0ed9e7d",
+      "original_sha256": "b8efff6aec8b25cc70759be9ca9a3360e105d033f2c54c6dd99d0927054acda2",
+      "english_sha256": "a8d4d2dbd5241697c0321808e33247830161e6d7fc65c11435de171a5ba0252c",
+      "paths": [
+        "docs/architecture.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "9701bbdd7e0706ced146950c7f496383b4dc15a1",
+      "english_git_blob": "22d0b71f7905a6a9a8b3c9b5d7de6bfdc63ec560",
+      "original_sha256": "c7fde73a98e9ae2b9110f1ac677538394697cdc3953cb6479608739315212a5e",
+      "english_sha256": "e83063bc187818cf10b99172985ddac0de3ac99966a8cffafad7756364660d3f",
+      "paths": [
+        "docs/interpretability.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "e83f06e5d6a5470cedf9cbe7ebd3675fbe9fd3c4",
+      "english_git_blob": "4af88a055ac8f08361f474088271b8244a10d74b",
+      "original_sha256": "3c6070798f450b1475f3db07363881fcf79f3af7f7c2878c20bd0179fb7e3ca8",
+      "english_sha256": "1fe3ebe319ab4e5fb26c3cf5f8035f94c7cae9dba132cdff032d4f1b79be5d83",
+      "paths": [
+        "docs/releases/v0.3.0.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "36214296209aabb17cf5121ecc238ec4fec990be",
+      "english_git_blob": "6f363cd5c08dfaf528536da1d8edcf0fe50fabdc",
+      "original_sha256": "3653fc14ca2b332a07f75fb7d9c9bb77927dbc8f6e8da5f2e5f0942e3ef2fdb3",
+      "english_sha256": "d20a001637d946a467709aa525b24fc1a2987e7df667638db8f85c85f8ebb3cd",
+      "paths": [
+        "docs/research-notes.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "82410af7d4e7db544ccbb4763e7361159b4dc8d8",
+      "english_git_blob": "0f8e62421f094073c05dda630575902caad71e38",
+      "original_sha256": "87833cf8e2b859afaeca0adee34b930fd725fd859f7b0aecb90825501f52274b",
+      "english_sha256": "6670d3a5aab28c5d8606f547fded6adadefd094cbfe579889664a995e8ccb9e6",
+      "paths": [
+        "docs/research-roadmap.md"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "f6f71a0bf61d1363dbc4b7ac6806cdac3d6af022",
+      "english_git_blob": "d1dbb2a6fe9115d35ad992fd28f94ae0a25f1631",
+      "original_sha256": "2840624f28577872ab6dd795002ac865ad1f60a8833341fce259f442bcf4cdc9",
+      "english_sha256": "04d10e303e293f89b5d7915bfe4ff9c55c05b6f43d7694f8a0ef0ea28e35e425",
+      "paths": [
+        "examples/edit-campaign-demo.json"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "17f38e513086a753a08b5507547dc833cedac5c1",
+      "english_git_blob": "e6e984ec0e1aa11418d6dd05fa6ba91fb32b2cbd",
+      "original_sha256": "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+      "english_sha256": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
+      "paths": [
+        "neural_weight_lab/runtime.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "e5e2429d899d981f8e5ff6e13cfc3b7b7568a45f",
+      "english_git_blob": "e9fe250929a3ddf509a2721563b09af56bfdf1e4",
+      "original_sha256": "b0befce885fd60b044a9d0ba390ac05d62ef86b498d924143b79a5a28a415696",
+      "english_sha256": "38cf9b24603974ccb106558657a3ef85c9672468f6995d8c32cb29a4e82e78fe",
+      "paths": [
+        "neural_weight_lab/static/app.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "6be7708d9565d8edae98235c7d0419a1e764df42",
+      "english_git_blob": "7d08c1d9144ee04de8459111f6f86b6bac7fed98",
+      "original_sha256": "68afedb593384a1747f9f28b7a59bca163d9346e9d990dd284a6f004bbdc212a",
+      "english_sha256": "590441290d04bf33ff8034b8f57b1282125d74fda91407143003f9f50e796533",
+      "paths": [
+        "neural_weight_lab/static/index.html"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "faaa4c45f28a7ee3d0e141532c2fefb9ba40315f",
+      "english_git_blob": "53d56500d9c0e10078c0098612c9a2101fa5b29e",
+      "original_sha256": "6c345f393953c32dcc5b6f2bb5341181594a963a5d3131da0339ce6c11916104",
+      "english_sha256": "aab27e5d3001ff79c5916860ebb9b31aca1c644a186d9670f783c833f1f7a485",
+      "paths": [
+        "neural_weight_lab/static/research-examples.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "52b6e168c008fb56c1481a8233cc42bdb20e49e7",
+      "english_git_blob": "d9980273fce951cd536aa329366f15c74ad78900",
+      "original_sha256": "15225a909aa3a4ec340e7abd7c3c174632eac28d0b859dbed93415a6a49d71f6",
+      "english_sha256": "0873ddda942e0db36bbc53e7dc94826b648fedfde807f1c64d82f7b6b5cca871",
+      "paths": [
+        "neural_weight_lab/static/research.js"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "01592b1f4c95985f3b57629f3445a8cf2c7c6d6a",
+      "english_git_blob": "095eef7bcdd816b81230a7658ecbfd2434dc50ac",
+      "original_sha256": "5380a3e6e66540fc3d25478e5053b5c4d02ba2427ea6fdbbfb3a8513a233fd69",
+      "english_sha256": "83c07258e35753f52d93dcb62e3a10a4b2c0f7a556b8b7fdb25d247bf98a43a5",
+      "paths": [
+        "tests/test_evaluation.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "6b4b6ef719b3bb1c654cfd5840c776fec13e2d29",
+      "english_git_blob": "f90501d42918f592e4982b022fae5e0c2fe8344b",
+      "original_sha256": "0596ea1b3a46bffe2df3b92e36f377397b7bcf91f68a202b604bf2523da8b0fb",
+      "english_sha256": "a5ee83abfbf0fe9588c83f92ced0f886f9a18fed741543d5477b6f56c99435ff",
+      "paths": [
+        "tests/test_v03_commit_outcomes.py"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "d9a3645af5d45cc99534bebd16e0f885cae6545f",
+      "english_git_blob": "775cdefbe65425a4385c418e6ec362e531d2cd75",
+      "original_sha256": "bfe31a96c988ef6ddff778f28da4551715a87275318ed35e65bd21d9f3ac84bc",
+      "english_sha256": "696ea56ba947bad60ef5fd536cea1b283f158931145614b556982103cd592de7",
+      "paths": [
+        "tests/ui/smoke.mjs"
+      ],
+      "reason": "English prose, UI labels, comments and synthetic examples."
+    },
+    {
+      "original_git_blob": "bfa3022c69e68863993eb2b413d01e0d3e016073",
+      "english_git_blob": "250259c2c624f7367e21915b6e0cca651eb52727",
+      "original_sha256": "38bc1c4bedf6659c2436632ea74467fd57d7f7365690acdcba5e09d49a3264d9",
+      "english_sha256": "bfc0d0338f78d4328783660f488dbc590e5c8e7375c0b5db2feac872ad137847",
+      "paths": [
+        "tests/test_sae_adapters.py"
+      ],
+      "reason": "The English synthetic corpus changes fitted values. Compare independent float32 score calculations within one actual score ULP, and require an intervention effect larger than 16 ULPs; preserve all independent-formula and restoration checks."
+    }
+  ],
+  "preserved": [
+    "authors",
+    "committers",
+    "dates",
+    "parent topology",
+    "paths",
+    "modes"
+  ],
+  "signature_policy": "Unchanged objects retain signatures; rewritten objects have invalidated signatures removed.",
+  "historical_evidence_policy": "Historical evidence retains originally observed implementation hashes. The blob mapping identifies corresponding English source; it is not a claim that historical measurements were rerun at their original timestamps.",
+  "synthetic_demo": {
+    "previous_parameters": 12124,
+    "english_parameters": 11669,
+    "english_vocabulary_entries": 37,
+    "distinct_training_prompts": 10,
+    "effect": "Translated corpus changes synthetic demo fitted values. No pretrained-model input, checkpoint or benchmark source was translated."
+  },
+  "current_actual_revalidation": {
+    "arc": {
+      "summary": "v0.3.0-arc-summary.json",
+      "summary_sha256": "fc9b9c81ec202a1a84cb7c90d5e48b4c9a559bd2a7747c25b4a00da54a1fcbca",
+      "scientific_numeric_results_identical_to_previous_run": true,
+      "actual_differences": [
+        [
+          "/timings/campaign_seconds",
+          10.582155687999602,
+          13.458634966000318
+        ],
+        [
+          "/timings/asset_verification_and_download_seconds",
+          0.5746790759999385,
+          0.49811472999954276
+        ],
+        [
+          "/timings/total_seconds",
+          103.96160268199992,
+          103.52809844500007
+        ],
+        [
+          "/timings/model_load_seconds",
+          4.8085191270001815,
+          4.108081561999825
+        ],
+        [
+          "/environment/peak_process_rss_bytes",
+          1682898944,
+          1689567232
+        ],
+        [
+          "/multiple_choice/current/cost/elapsed_seconds",
+          36.948237643000084,
+          40.957664614999885
+        ],
+        [
+          "/multiple_choice/elapsed_seconds",
+          83.12523552699986,
+          81.7553704639995
+        ],
+        [
+          "/multiple_choice/baseline/cost/elapsed_seconds",
+          45.62132969000004,
+          39.85738397100067
+        ],
+        [
+          "/raw_evidence/multiple-choice-raw.json",
+          "cbe050265a46d93b51dc85ddeba8f8c615f08ed947306c02f460bf06ea7d7525",
+          "483eeeca8f7df00856b5670758c928f5dbb3f79a2207cf9e2569d45289e63a7d"
+        ],
+        [
+          "/raw_evidence/frozen-plan.json",
+          "834392910313baa35a8d64d570e30fde58f9a4983da77a0f6dc16f3fe409ce4d",
+          "1301df13b98236379b321e8c960769d9d54dadab75565cca70c5def74b276613"
+        ],
+        [
+          "/experiment_sha256",
+          "194404b8dc8f34709edef5c2027ff007356cdb7a62bf42fa0ba50b82db3e3268",
+          "f5dbc4cd88332d6853956dbdd95ab51bd23f26a4a5c995d6f270afffe265cb22"
+        ],
+        [
+          "/code_sha256/neural_weight_lab/runtime.py",
+          "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+          "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba"
+        ]
+      ]
+    },
+    "external-sae": {
+      "summary": "v0.3.0-external-sae-summary.json",
+      "summary_sha256": "fc4b6a1ecc59ff762f90b70d3f9e60c7881bf540d51334e8dcdefe47f4f3fe65",
+      "scientific_numeric_results_identical_to_previous_run": true,
+      "actual_differences": [
+        [
+          "/executed_at_utc",
+          "2026-12-08T02:06:01.757187+00:00",
+          "2026-12-08T02:53:40.427557+00:00"
+        ],
+        [
+          "/measurement/process_peak_rss_bytes",
+          2367160320,
+          2347507712
+        ],
+        [
+          "/measurement/measurement_wall_seconds",
+          16.835304779000126,
+          17.592635115999656
+        ],
+        [
+          "/implementation_files_sha256/neural_weight_lab/runtime.py",
+          "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+          "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba"
+        ]
+      ]
+    }
+  },
+  "limitations": [
+    "GitHub may retain old commit views and read-only pull-request refs outside branch/tag-reachable history.",
+    "Repeated reference runs reuse the same frozen samples; they add no independent holdout evidence."
+  ]
+}

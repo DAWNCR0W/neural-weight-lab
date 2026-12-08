@@ -268,3 +268,7 @@ The default server command binds only to `127.0.0.1`. User accounts, remote auth
 | `docs/` | Implementation scope, equations, and next research steps |
 
 Public research repository. All rights reserved; dependency licenses remain separate.
+
+## Repository language and history
+
+All repository prose, UI labels, comments, authored examples, pull-request text and release notes are maintained in English. See [repository instructions](AGENTS.md) and the [history and verification record](docs/history-and-language.md) for the rewritten historical commits, actual reference reruns and contributor guidance.

@@ -72,9 +72,11 @@ Only an accepted final proposal is applied to an in-memory workspace for the tes
 
 ## Observed results
 
-The final guarded-code experiment identity is `194404b8dc8f34709edef5c2027ff007356cdb7a62bf42fa0ba50b82db3e3268`. The earlier successful invocation has identity `6bfc49e8104fc427424661ccc112709acf72f2445ed0aaa467ca595d0d21a089`. No settings or selected examples changed after any model result was measured.
+The current English-code experiment identity is `f5dbc4cd88332d6853956dbdd95ab51bd23f26a4a5c995d6f270afffe265cb22`. The preceding guarded-code verification had identity `194404b8dc8f34709edef5c2027ff007356cdb7a62bf42fa0ba50b82db3e3268`. The earlier successful invocation has identity `6bfc49e8104fc427424661ccc112709acf72f2445ed0aaa467ca595d0d21a089`. No settings or selected examples changed after any model result was measured.
 
 After the first successful measurement, a final verification invocation repeated exactly the same frozen plan against the release code. The intervening changes add cache-directory guards and reject invalid executable parameter aliases; they do not alter the source data, selection, scoring protocol or campaign settings. Every baseline/current candidate score, prediction and per-example difference was identical between the two successful invocations, and the campaign decisions also matched. This repeat reused the same four audit inputs and 64 test questions. It verifies the engineering changes on the same sample and is **not additional independent holdout evidence**. Earlier local raw outputs and the pre-inference failure remain intact; results are not pooled into a larger sample. The public aggregate JSON is a byte-for-byte copy of the final invocation's actual summary.
+
+The repository language revision on 2026-12-08 required one further actual run because the runtime file hash changed. The synthetic demo corpus was translated, while the pretrained model, ARC files, selected IDs, frozen plan and scoring algorithms remained unchanged. Every scientific numerical result and campaign decision matched the preceding run. The current JSON and cost table come from this English-code invocation, not from substituted hashes. This is another verification of the same samples, with no additional independent holdout evidence. See the [history and provenance record](history-and-language.md).
 
 ### Candidate selection and final audit
 
@@ -111,16 +113,16 @@ This run supplies evidence that the source-pinned import, scientific candidate h
 
 | Measurement | Observed value |
 |---|---:|
-| Verification of already cached source assets | 0.575 s |
-| Model loading | 4.809 s |
-| Complete campaign and final audit | 10.582 s |
-| Original-checkpoint task scoring | 45.621 s |
-| Edited-checkpoint task scoring | 36.948 s |
-| Entire final verification invocation | 103.962 s |
+| Verification of already cached source assets | 0.498 s |
+| Model loading | 4.108 s |
+| Complete campaign and final audit | 13.459 s |
+| Original-checkpoint task scoring | 39.857 s |
+| Edited-checkpoint task scoring | 40.958 s |
+| Entire final verification invocation | 103.528 s |
 | Task candidate forwards, both checkpoints | 506 |
 | Scored task continuation tokens, both checkpoints | 2,318 |
 | Task input tokens including repeated contexts, both checkpoints | 15,894 |
-| Peak process RSS | 1,682,898,944 bytes, approximately 1.57 GiB |
+| Peak process RSS | 1,689,567,232 bytes, approximately 1.57 GiB |
 
 These are observed costs from the final invocation on one shared CPU environment; they are not throughput benchmarks. The earlier successful invocation took 81.798 s. The task counters exclude the separate campaign forwards. The measured versions were Python 3.12.16, PyTorch 2.15.0+cpu, Transformers 4.57.6, NumPy 2.5.5, tokenizers 0.22.2, PyArrow 26.0.1 and safetensors 0.8.0.
 

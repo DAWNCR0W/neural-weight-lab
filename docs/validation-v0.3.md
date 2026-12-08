@@ -6,7 +6,7 @@ This record separates executable software checks from model-quality evidence. Th
 
 | Check | Observed result |
 |---|---|
-| Offline Python suite with optional harness installed | **291 passed**, one dependency deprecation warning, in 25.19 seconds |
+| Offline Python suite with optional harness installed | **291 passed**, one dependency deprecation warning, in 22.32 seconds |
 | Ruff, JavaScript syntax and whitespace checks | Passed |
 | Real FastAPI/PyTorch UI DOM integration | **18 check groups passed**, no JavaScript page errors |
 | SmolLM2-135M-Instruct and pinned ARC-Easy | Frozen two-step campaign and all 64 test comparisons completed; source/overlay/tensor restoration passed |
@@ -52,11 +52,23 @@ Local execution used Linux and Python 3.12.16, CPU Torch 2.15.0+cpu, Transformer
 
 The required GitHub workflow executes core tests and builds on Ubuntu/Windows Python 3.11, optional harness tests on Ubuntu Python 3.12, and the real-backend DOM suite on Linux. The final main release job depends on all verification jobs. It checks same-run Linux distributions and their SHA-256 checksums before publishing the wheel, source archive and checksum manifest. [Actions](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml) is authoritative for each commit's remote pass/skip totals.
 
-The first PR Windows run exposed a test-fixture newline mismatch: nine distribution-guard cases wrote their checkout with Windows-translated CRLF while their supposedly matching archive contained LF. The actual byte-equality guard correctly rejected those inconsistent fixtures; the other 280 core tests passed and two optional cases skipped. The fixture now writes explicit UTF-8 bytes on every platform, preserving all intended archive mutations. All 21 focused guard tests passed locally after this correction; a fresh complete CI run is required before merge. Runtime/scoring code and published model measurements were unchanged.
+The first PR Windows run exposed a test-fixture newline mismatch: nine distribution-guard cases wrote their checkout with Windows-translated CRLF while their supposedly matching archive contained LF. The actual byte-equality guard correctly rejected those inconsistent fixtures; the other 280 core tests passed and two optional cases skipped. The fixture now writes explicit UTF-8 bytes on every platform, preserving all intended archive mutations. All 21 focused guard tests passed locally after this correction. The corrected PR and original main verification subsequently passed their Ubuntu/Windows core checks, optional harness checks and Linux UI checks before the original publication. Runtime/scoring code and published model measurements were unchanged.
 
 The source archive contains the authored examples, both reproduction scripts, published aggregate evidence, current package source, build metadata and versioned release notes. It excludes model weights. This release does not publish to PyPI.
 
 No CUDA, MPS, RTX 5090, multi-billion-parameter performance, complete ARC/SAEBench run or real-browser rendering measurement was performed. The next experimental gates remain explicit in the [research roadmap](research-roadmap.md).
+
+## English history and release verification
+
+All maintained prose, UI labels, authored examples and historical source snapshots are now English. The 13 inventoried historical commits were rebuilt with their original authors, dates, parent topology, paths and modes. A complete Git bundle backup was verified before rewriting. The language audit scanned 159 distinct historical blobs; the current main branch also contains this verification record and a language policy/CI guard. The [provenance record](history-and-language.md) explains changed hashes and platform-retained PR views.
+
+The translated synthetic corpus has 37 vocabulary entries and 11,669 parameters. Local verification passed **54 Python tests and 9 DOM groups** for the final v0.1 implementation, **157 Python tests and 15 DOM groups** for v0.2.0, and **291 Python tests and 18 DOM groups** for v0.3.0. Optional harness tests were installed for these local totals. The v0.3 suite completed in 22.32 seconds with the same dependency deprecation warning.
+
+The first translated v0.3 run exposed one numerical-test assumption: its fixed absolute tolerance of 1e-6 was smaller than one float32 step at a score near -23.83. Independent linear and matrix-multiply-plus-bias paths differed by exactly one representable step; the intervention effect was over 171,000 such steps. The test now permits exactly one score-dtype ULP, disables relative tolerance, and requires the intervention effect to exceed 16 ULPs. Both parameterizations and the complete suite passed. No scoring or SAE conversion algorithm changed.
+
+Both public-model protocols were actually rerun with the English runtime hash. All scientific numerical outcomes matched; elapsed time, memory observations and execution hashes changed. These repeats reuse the same examples and add no independent evidence. Current aggregate JSON files are exact copies of the new summaries. Historical snapshots retain their originally recorded hashes, with an explicit old-to-English mapping instead of fabricated measurements.
+
+The English reissue uses a dedicated maintenance workflow. It tests v0.2.0 and v0.3.0 on Ubuntu/Windows, runs both actual optional-harness integrations, builds each release, and verifies every shipped package byte against its exact tag checkout. Only after these jobs pass does publication atomically update the inventoried branches/tags with expected-SHA leases, replace release notes and assets, and verify remote SHA-256 digests. A final normal workflow is dispatched on the rewritten main commit. The workflow results are authoritative for remote completion.
 
 ## Reproduce software checks
 

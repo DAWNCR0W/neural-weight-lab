@@ -1,6 +1,6 @@
 {
   "schema": "nwl-external-sae-reference-v1",
-  "executed_at_utc": "2026-12-08T02:06:01.757187+00:00",
+  "executed_at_utc": "2026-12-08T02:53:40.427557+00:00",
   "purpose": "Real pretrained artifact integration and numerical conversion check; not an ability benchmark",
   "source_files": {
     "gpt2": {
@@ -91,7 +91,7 @@
     "planning_memory_budget_mib": 4096
   },
   "implementation_files_sha256": {
-    "neural_weight_lab/runtime.py": "f35558c02aa6c53e5e82d3bcc8a385d28236326354a8bb5b9f4e267c07d3c566",
+    "neural_weight_lab/runtime.py": "840d77bbbe1e382b458ecc4486888f587fb170bd43118f3f7360758d7d493bba",
     "neural_weight_lab/tensors.py": "cf30e6bf0b4027ad0812274dd1884183cd4b7f7a5a7e3423037111ef1247b9b5",
     "neural_weight_lab/interpretability.py": "0db12ef21d55b1fdf1bb8fa893eb7a9d5196e3431245dccd439d840845eb9c29",
     "neural_weight_lab/sae_adapters.py": "618d21bbfea8e4405cceae14d1bafcbd8463ecbe76293b45779702e4e2895578",
@@ -387,8 +387,8 @@
       "source_files_unchanged": true,
       "imported_artifact_files_unchanged": true
     },
-    "measurement_wall_seconds": 16.835304779000126,
-    "process_peak_rss_bytes": 2367160320
+    "measurement_wall_seconds": 17.592635115999656,
+    "process_peak_rss_bytes": 2347507712
   },
   "implementation_files_unchanged": true,
   "status": "completed"

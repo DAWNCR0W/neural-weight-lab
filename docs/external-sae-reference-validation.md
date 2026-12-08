@@ -8,7 +8,7 @@ The reproduction entry point is [`scripts/validate_external_sae_reference.py`](.
 
 The final fixed run completed on CPU float32 with two Torch threads, with unchanged implementation hashes verified before publication. It used Python 3.12.16, Torch 2.15.0+cpu, Transformers 4.57.6, SafeTensors 0.8.0, and NumPy 2.5.5. The full machine-readable values are in the linked evidence; the following values are rounded only for display.
 
-After the release input/output and code-identity guards were finalized, the same four inputs and feature zero were rerun once. The numerical results were identical; the published JSON and costs describe that final verification run. The earlier output remains separate. This repetition adds no independent evaluation samples and did not change inputs, features or settings in response to effects.
+After the release input/output and code-identity guards were finalized, the same four inputs and feature zero were rerun once. The numerical results were identical; the published JSON and costs describe that final verification run. The earlier output remains separate. This repetition adds no independent evaluation samples and did not change inputs, features or settings in response to effects. The English repository revision required a further actual invocation on 2026-12-08 because the runtime file hash changed. All scientific numeric results were again identical; the current JSON and costs come from this invocation. Earlier observed hashes remain identifiable through the [history and provenance record](history-and-language.md).
 
 | Measurement | Observed value |
 |---|---:|
@@ -27,8 +27,8 @@ After the release input/output and code-identity guards were finalized, the same
 | Feature 0 removal score change on each input | 0, 0, 0, 0 |
 | Scale-one exact baseline score and full prompt-logit equality | All four inputs |
 | Independent source-hook versus imported ablation score error | 0 |
-| Measurement time, excluding downloads | 16.84 seconds |
-| Observed process peak RSS | 2,367,160,320 bytes; approximately 2.20 GiB |
+| Measurement time, excluding downloads | 17.59 seconds |
+| Observed process peak RSS | 2,347,507,712 bytes; approximately 2.19 GiB |
 
 Feature 0 was inactive on all four inputs. Removing it therefore produced no observed effect. This run does not provide evidence that removing an **active** feature changes these prompts, and the feature was not replaced with one chosen after inspecting results. The independent nonzero-bias, active-feature fixture tests cover that mathematical intervention case separately; they are not presented as observations from this pretrained model. Likewise, 24,553 features being inactive on four samples does not establish that those features are globally dead.
 
