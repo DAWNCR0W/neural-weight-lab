@@ -1,0 +1,10 @@
+[
+    {"id": "discovery-greeting-1", "prompt": "welcome", "target": " world", "preserve_target": " friend", "label": 1, "split": "discovery"},
+    {"id": "discovery-greeting-2", "prompt": "hi", "target": " world", "preserve_target": " friend", "label": 1, "split": "discovery"},
+    {"id": "discovery-arithmetic-1", "prompt": "3 + 3 =", "target": " 6", "preserve_target": " 2", "label": 0, "split": "discovery"},
+    {"id": "discovery-arithmetic-2", "prompt": "4 + 4 =", "target": " 8", "preserve_target": " 4", "label": 0, "split": "discovery"},
+    {"id": "holdout-greeting-1", "prompt": "hello friend", "target": " world", "preserve_target": " friend", "label": 1, "split": "holdout"},
+    {"id": "holdout-greeting-2", "prompt": "good day", "target": " world", "preserve_target": " friend", "label": 1, "split": "holdout"},
+    {"id": "holdout-arithmetic-1", "prompt": "5 + 5 =", "target": " 10", "preserve_target": " 4", "label": 0, "split": "holdout"},
+    {"id": "holdout-arithmetic-2", "prompt": "6 + 6 =", "target": " 12", "preserve_target": " 2", "label": 0, "split": "holdout"}
+]

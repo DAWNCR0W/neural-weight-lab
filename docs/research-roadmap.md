@@ -1,16 +1,16 @@
-# Nine goals: v0.3.0 implementation status and next validation
+# Nine goals: v0.4.0 implementation status and next validation
 
 As of **2026-12-08**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
 
 ## Current status of the nine original goals
 
-| Goal | Working scope in v0.3.0 | Remaining scope and assessment |
+| Goal | Working scope in v0.4.0 | Remaining scope and assessment |
 |---|---|---|
 | Inspect and edit every weight value | Partial inspection/editing of F16/BF16/F32/F64 in single and sharded SafeTensors, sparse overlays, undo/redo, patches, and separate checkpoint export | **Implemented within supported formats.** Integer/bool tensors are read-only. GGUF, packed 4/8-bit, Float8, and universal model-format support remain unavailable. |
 | Calculate output sensitivity of individual weights | Derivatives of specified input/target scores, per-coordinate measurements, and directional finite-difference/curvature estimates using actual dtype-rounded changes | **Restricted analysis implemented.** No sensitivity map for every input across the full model, general blockwise differentiation of large tensors, or global approximation-error guarantee. |
-| Measure actual performance before and after edits | Greedy exact/normalized answer match, token F1, target log probability on explicit splits, source versus cumulative edits, per-example/group/worst changes, paired bootstrap, an optional lm-evaluation-harness adapter, conditional multiple-choice scores, and a pinned ARC importer | **Evaluation foundation implemented.** Broad official public-benchmark runs, isolated code execution, and validation on large models are next steps. |
+| Measure actual performance before and after edits | Greedy exact/normalized answer match, token F1, target log probability on explicit splits, source versus cumulative edits, per-example/group/worst changes, paired bootstrap, an optional lm-evaluation-harness adapter, conditional multiple-choice scores, a pinned ARC importer, and fixed-cell replication with shared-question uncertainty | **Evaluation foundation implemented.** Broad official public-benchmark runs, isolated code execution, and validation on large models are next steps. |
 | Extract weight candidates related to a particular ability | Gradient ranking/ablation on supplied examples, clean/corrupt activation patching, and contrastive activation profiles with discovery/holdout splits | **Conditional candidate extraction implemented.** An activation effect does not establish an independent ability circuit or a scalar weight's unique meaning. |
-| Automatically classify the semantics of weight groups | Actually train a small ReLU SAE separately from numerical SVD and measure feature activation, reconstruction, and intervention effects | **Some semantic-validation tools implemented.** SAE features are activation directions. Explicit SAELens standard/ReLU conversion has been added. Automatic semantic classification of weight groups and independent semantic-label validation remain unimplemented. |
+| Automatically classify the semantics of weight groups | Train a small ReLU SAE separately from numerical SVD; convert a supported external SAE; test declared feature hypotheses with discovery-only calibration, held-out counterexamples, component removal/addition and controls | **Bounded semantic-hypothesis validation implemented.** SAE features are activation directions. Labels remain unverified hypotheses; automatic invariant semantic classification of weight groups remains unimplemented. |
 | Predict side effects of edits | Local first-order approximations, directional numerical curvature, worst measured preservation-example/group changes, holdout approval of a selected candidate, and previous-target/preservation/final-audit checks for cumulative edits | **Partially implemented within supplied conditions.** Cannot predict every interaction under new distributions, long generations, or cumulative edits. |
 | Assign an exact meaning to every weight | An experimental foundation linking inputs, model revisions, interventions, and measurements for testing semantic hypotheses | **Unsolved.** First define what counts as an exact meaning and which statements should survive representational transformations. There is no algorithm assigning invariant meanings to every scalar. |
 | Perfectly predict arbitrary weight-edit outcomes | Actual forward comparisons on specified inputs. Separately, exact rational certification of top-1 stability over selected coordinate intervals in a small linear output layer with a fixed activation | **Global goal unsolved.** Certification applies only to the restricted real-valued linear expression, not the full model, floating-point inference, other inputs, or generated sentences. |
@@ -18,14 +18,32 @@ As of **2026-12-08**. This document distinguishes working repository features fr
 
 See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](interpretability.md) for execution instructions and schemas. The [research notes](research-notes.md) connect the design to the research.
 
-## Next steps completed in v0.3
+## Next steps completed in v0.4
+
+- **Fixed-condition replication:** Freeze 1–12 campaign conditions before common multiple-choice outcomes. Keep every rejected cell as an unchanged-baseline policy; failed/cancelled studies preserve partial evidence and have no aggregate. The paired interval resamples shared question IDs for the fixed-cell mean. Actual [SmolLM2/ARC replication](replication-reference-validation.md) uses three data-selection seeds, two tensors and fresh test IDs excluding the previous 64; it does not claim six independently trained models.
+- **Independent framework execution:** Run pinned actual TransformerLens beside local CPU float32 HF GPT-2, compare exact BOS/token IDs, raw/centered layer-zero residuals, full log probabilities and a fixed intervention. Preserve source values, gradients, hooks, tokenizer configuration and RNG. The [public measurement](framework-alignment-reference-validation.md) retains a strict failed tolerance, and original external SAE training coordinates remain unknown.
+- **Declared semantic hypotheses:** Fix the feature before held-out capture; fit optional threshold and injection only on discovery examples. Record confusion/counterexamples, exact sham, decoder-component removal/addition, matched random controls, preservation effects and re-encoded drift. The [public authored study](semantic-reference-validation.md) preserves negative results and lexical confounds. It is not automatic semantic labeling or an official SAEBench evaluation.
+- **Failure and reuse evidence:** Retain bounded failed/cancelled replication reports in jobs and attempt journal persistence; never average surviving cells. Include returned replication audits in later reuse annotations. Compare new semantic discovery/holdout prompts with previously evaluated semantic holdouts under explicit text/token identity rules. Cancelled queued closures are removed immediately from a bounded physical queue.
+- **User-facing integration:** Add all three protocols to API, CLI and English UI, including visible partial failures. Add a separate actual optional-framework CI gate alongside core and harness verification. Package reproduction scripts and aggregate evidence without source weights or raw ARC question text.
+
+## Prior steps completed in v0.3
 
 - **Multiple-choice evaluation:** Distinguish summed, character-normalized, and token-normalized conditional candidate loglikelihood; report accuracy, gold margin, wins/losses, and paired bootstrap. Preserve scientifically meaningful capitalization and reject actual token aliases. [ARC validation](arc-reference-validation.md) uses 64 test questions selected from an official revision with file hashes and a fixed seed. It does not claim preprocessing equivalent to the full official ARC score.
 - **Cumulative editing:** Freeze plans of at most 8 steps before measurement; measure previous-target score matrices, loss since acquisition, and cumulative preservation. Only the final candidate that passed step conditions is submitted to final-audit approval, without search retries after rejection. Proposal measurement restores the workspace; application is a separate atomic change. See the [campaign contract](campaigns.md).
 - **External SAEs:** Provide a standard/ReLU converter validating original configuration and weight hashes, explicit formulas, and model/module/revision binding. Unknown training overlap is reported as `null`. The [public GPT-2 SAE measurement](external-sae-reference-validation.md) checks formula parity and results on the captured HF activations, not equivalence to the original TransformerLens execution.
 - **Real checkpoint compatibility:** Resolve base-model prefixes unambiguously and check that official GPT-2 legacy causal masks exactly match the architecture. Do not pretend that edited derived masks affect execution. Do not convert or overwrite source files.
 
-Next priorities are (1) replicate campaign accuracy/preservation measurements across multiple seeds and tensors, (2) validate external SAEs with hooks, BOS, and centering matched to the original framework, and (3) measure memory, time, cancellation, and OOM behavior for larger models on actual GPUs. Do not invent numbers or completed statuses without the required inputs and environment.
+Next priorities after the v0.4 evidence are:
+
+| Priority | Concrete next experiment or implementation | Acceptance criterion |
+|---|---|---|
+| 1. Broader editing evidence | Predeclare another model or task, a licensed untouched holdout and explicit edit/control conditions | Report every condition, actual accuracy and worst preservation outcomes, resource cost and uncertainty appropriate to the sampling design; do not select a winner on the final test |
+| 2. Identifiable SAE training space | Obtain an artifact with explicit original training BOS/hook/folding/centering metadata or train a small matched artifact | Execute that exact pipeline, compare activations and interventions independently, and bind the artifact only if the predefined contract passes |
+| 3. Semantic replication | Use independently authored/curated labels, paraphrases and negative controls across layers and dictionary sizes | Freeze candidate selection before holdout; reproduce detection and target/preservation effects across disjoint inputs; retain absorption and counterexamples; measure metric repeatability |
+| 4. Numerical alignment diagnosis | Isolate attention/softmax rounding causes of the raw GPT-2 maximum-error miss | Keep existing failed evidence immutable. A new protocol may declare different kernels/metrics before new inference, but must not retroactively widen the old tolerance |
+| 5. Actual GPU scale | Measure larger-model load/analysis memory, cancellation latency and OOM recovery | Record device, driver, kernels, dtype, context, peak allocated/reserved memory and restored state from real hardware. This environment exposed no CUDA device |
+
+These are unfinished acceptance gates, not claims about results that have already occurred. Algorithm names or larger configured limits do not satisfy them.
 
 ## Progress and next acceptance criteria by priority
 
@@ -53,7 +71,7 @@ Coding accuracy evaluation requires a separately reviewed execution sandbox. Thi
 - Measure directional finite differences on selected coordinates without constructing a gradient for the entire selected tensor. Account for different effective positive/negative steps after dtype rounding.
 - Provide preflight checks with `NWL_MEMORY_BUDGET_MB`, memory estimates for known buffers, and CUDA memory status when available. On model-loading OOM, clean up the partially loaded execution model while preserving workspace edits.
 - Run research jobs with one worker and a bounded queue. Bind them to model sessions/revisions, prevent conflicts with model changes, and check cancellation during long loops. Cancellation completes only after intervention contexts and hooks are restored.
-- Retain limits on dataset size, coordinate count, activation size, SAE dictionary size, and generation length. Job states exist within the server session and are separate from completed experiment journals.
+- Retain limits on dataset size, coordinate count, activation size, SAE dictionary size, and generation length. Job states exist within the server session. Complete experiments and incomplete replication evidence are persisted separately when journal writes succeed; an unconfirmed write remains explicit.
 
 **Next acceptance criteria**
 
@@ -73,7 +91,7 @@ Contrastive profiles accept user-supplied binary labels. Candidate features are 
 
 **Next acceptance criteria**
 
-Compare multiple corruption methods and score definitions, semantically equivalent inputs, and feature-addition interventions. Test necessity, sufficiency, and independent replication separately, and obtain fresh data to validate semantic labels after selecting features. Current associations and removal effects do not establish complete circuits or universal meanings.
+The v0.4 semantic protocol adds residual-preserving component removal/addition, exact sham, matched random controls, counterexamples and preservation scores after discovery-only calibration. Next compare semantically equivalent inputs, corruption methods and independent labeling. Local component effects do not establish complete necessity/sufficiency, complete circuits or universal meanings.
 
 ### 4. SAE / functional decomposition — small trainer and explicit external ReLU conversion implemented
 
@@ -85,9 +103,9 @@ Save SAEs as SafeTensors plus a manifest. Loading checks the model and edit stat
 
 **Next acceptance criteria**
 
-Explicit SAELens standard/ReLU F32 conversion is implemented, and formula parity, reconstruction, and interventions were measured on a public GPT-2 SAE. Equivalence between the user-selected HF module and the original hook, BOS/centering/folding preprocessing, and external training overlap are not automatically established. Other distribution formats and full equivalence to original frameworks still need validation. TopK/JumpReLU, cross-layer transcoders, functional decomposition of parameters themselves, attribution graphs, and circuit tracing are not implemented.
+Explicit SAELens standard/ReLU F32 conversion is implemented, and formula parity, reconstruction, and interventions were measured on a public GPT-2 SAE. v0.4 adds actual independent GPT-2/TransformerLens comparisons for explicit raw and centered profiles. Original external SAE training metadata still omits the preprocessing choice, so successful finite numerical comparisons do not establish the correct original training-space binding or training overlap. Other distribution formats and full equivalence to original frameworks still need validation. TopK/JumpReLU, cross-layer transcoders, functional decomposition of parameters themselves, attribution graphs, and circuit tracing are not implemented.
 
-Next acceptance criteria include formal SAEBench evaluation, stability across dictionary sizes/seeds/models, counterexamples to semantic labels, and intervention generalization on data not used for discovery. Training an SAE alone does not validate every feature's meaning.
+Next acceptance criteria include carefully versioned SAEBench evaluation with metric-reliability checks, stability across dictionary sizes/seeds/models, and independent intervention generalization. Counterexamples to declared labels are now reported explicitly; the bounded authored study does not substitute for those broader benchmarks. Training an SAE alone does not validate every feature's meaning.
 
 ### 5. Improve constrained editing — frozen cumulative campaigns and final audits implemented
 
@@ -99,7 +117,7 @@ Send **only the one selected candidate to the holdout**. Reject it if the holdou
 
 **Next acceptance criteria**
 
-Evaluate the relationship between the approval log-probability surrogate and actual accuracy. Campaigns that recheck previous goals after every edit are implemented. Next, measure group regressions, long generations, and cumulative interference on larger independent datasets, longer edit sequences, and multiple seeds/tensors/models. The one-candidate rule does not remove selection bias from reusing holdouts across calls. Saved records in the same workspace distinguish overlap with evaluated audits from declared-only overlap, but cannot establish usage outside those records, in deleted records, or in failed runs.
+Evaluate the relationship between the approval log-probability surrogate and actual accuracy. Campaigns that recheck previous goals after every edit are implemented. v0.4 adds fixed multiple-seed/tensor replication on a new common ARC subset. Next measure group regressions, long generations and cumulative interference on larger independently selected datasets, longer edit sequences and additional models. The one-candidate rule does not remove selection bias from reusing holdouts across calls. Saved records in the same workspace distinguish overlap with evaluated audits from declared-only overlap, but cannot establish usage outside those records, in deleted records, or in unreported portions of failed runs.
 
 Current projection imposes local constraints on example-score gradients. It does not reproduce ROME/MEMIT editing formulas, AlphaEdit's preserved-knowledge null space, or CrispEdit's curvature operator. Comparisons require separate implementations of each formula, dataset, and evaluation contract.
 
@@ -115,7 +133,9 @@ This does not prove robustness to floating-point rounding, upstream weight edits
 
 ## Completion and reporting principles
 
-v0.3 results are linked to the [validation record](validation-v0.3.md), [multiple-choice tests](../tests/test_multiple_choice.py), [campaign tests](../tests/test_campaigns.py), and [external SAE tests](../tests/test_sae_adapters.py). Existing implementation validation is linked to [evaluation tests](../tests/test_evaluation.py), [editing tests](../tests/test_runtime_v02.py), [interpretability tests](../tests/test_interpretability.py), [queue tests](../tests/test_jobs.py), and [certification tests](../tests/test_certificates.py). These tests check the specified computations, restoration, and boundaries; they do not establish improved general intelligence or replace large-scale research results.
+v0.4 results are linked to the [current validation record](validation-v0.4.md), [replication tests](../tests/test_replication.py), [semantic tests](../tests/test_semantic_validation.py), [actual framework tests](../tests/test_framework_alignment.py), and [API/CLI integration](../tests/test_v04_api_cli.py).
+
+Historical v0.3 results are linked to the [validation record](validation-v0.3.md), [multiple-choice tests](../tests/test_multiple_choice.py), [campaign tests](../tests/test_campaigns.py), and [external SAE tests](../tests/test_sae_adapters.py). Existing implementation validation is linked to [evaluation tests](../tests/test_evaluation.py), [editing tests](../tests/test_runtime_v02.py), [interpretability tests](../tests/test_interpretability.py), [queue tests](../tests/test_jobs.py), and [certification tests](../tests/test_certificates.py). These tests check the specified computations, restoration, and boundaries; they do not establish improved general intelligence or replace large-scale research results.
 
 - Bind numerical results and visualizations to actual checkpoints, revisions, datasets, and computation settings.
 - Distinguish sample measurements, numerical approximations, certificates under finite assumptions, and unverified semantic hypotheses.

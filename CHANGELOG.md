@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.0 — 2026-12-08
+
+Added fixed-condition replication, controlled semantic hypotheses and actual independent framework comparisons, with API/CLI/UI integration and reproducible public-model evidence.
+
+### Added
+
+- Frozen replication plans with up to 12 campaign cells, a common initial-current baseline, all proposals before shared test scores, rejected-baseline weighting, equal-cell aggregation and paired question bootstrap. Failed/cancelled studies retain partial reports with no aggregate; no winner is selected or applied.
+- Fixed SAE feature hypotheses with discovery-only threshold/injection calibration, balanced held-out confusion/counterexamples, label-permutation diagnostics, residual-preserving removal/addition, exact sham, matched random controls, target/preservation effects and re-encoded drift.
+- Actual independent TransformerLens 2.16.1 execution beside bounded CPU float32 HF GPT-2: explicit BOS/token identity, raw/centered residuals, complete log probabilities, fixed interventions, no-op checks, cloned source storage and source/tokenizer/config/RNG preservation.
+- Optional pinned `alignment` dependency extra and a separate full-suite CI gate, alongside Ubuntu/Windows core and actual harness checks.
+- Replication, semantic-hypothesis and framework screens, plus `validate-replication`, `replicate`, `validate-semantics` and `verify-framework` commands.
+- Three public reference drivers, exact implementation/input identities, authored examples and packaged aggregate evidence. Historical v0.3 measurements remain versioned historical records.
+
+### Fixed
+
+- A bounded physical pending queue releases cancelled queued closures immediately, including retention/worker races.
+- Incomplete replication is journaled when possible and remains visible in failed/cancelled jobs with `aggregate=null`.
+- Completed measurement evidence survives journal/report persistence failure with an explicit unconfirmed status. A late cancellation does not erase a completed observation.
+- Audit-reuse history includes returned campaign cells inside replication records. Semantic history reports current discovery/holdout reuse of previously evaluated semantic holdouts; token comparisons require compatible recorded metadata and schemes.
+- Source-weight conversion clones actual upstream views before in-place reference processing. Optional-import RNG effects are included in the preservation boundary.
+
+### Measured scope
+
+Six fixed SmolLM2 editing conditions on 64 newly selected ARC-Easy questions produced a mean summed-accuracy change of **+0.520833 percentage points**, from a shared 34/64 baseline. Only one unique question supports the gain: two cells reach 35/64; four remain unchanged. The shared-question 95% percentile interval **[0, +1.5625] percentage points** includes zero. Other normalizations remain unchanged and small preservation/target regressions are retained.
+
+The public GPT-2 raw framework comparison narrowly exceeds its frozen full-vocabulary error tolerance and remains failed; the centered profile passes. Actual SAE coordinate comparisons demonstrate why near-equal model outputs and matching tensor shapes do not identify original training preprocessing. The authored semantic study selected feature 65 only on discovery data; it was inactive on all 16 held-out examples, giving balanced accuracy 0.5, eight false negatives and zero intervention effects. The negative result is retained without retuning or promoting the label to a validated meaning.
+
+See [v0.4 validation](docs/validation-v0.4.md), [release notes](docs/releases/v0.4.0.md), and the [updated roadmap](docs/research-roadmap.md). These bounded results do not establish general capability improvement, every weight's exact meaning, or preservation of all other abilities.
+
 ## 0.3.0 — 2026-12-08
 
 Connected pinned public evaluation data, cumulative-edit interference measurements, and explicit external SAE conversion. Reproducible neutral and negative results on real models are published as well.

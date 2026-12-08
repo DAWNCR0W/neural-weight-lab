@@ -50,6 +50,38 @@ class CampaignInput(Input):
     plan: str | dict[str, Any]
 
 
+class SemanticExample(Input):
+    id: str = Field(min_length=1, max_length=80)
+    prompt: str = Field(max_length=8192)
+    target: str = Field(min_length=1, max_length=2048)
+    preserve_target: str = Field(min_length=1, max_length=2048)
+    label: Annotated[int, Field(ge=0, le=1, strict=True)]
+    split: Literal["discovery", "holdout"]
+
+
+class SemanticInput(Input):
+    artifact_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    examples: list[SemanticExample] = Field(min_length=8, max_length=64)
+    feature_index: Index
+    hypothesis: str = Field(min_length=1, max_length=240)
+    threshold: FiniteFloat | None = None
+    injection: FiniteFloat | None = None
+    max_delta_l2: FiniteFloat = Field(default=4.0, gt=0, le=100)
+    permutation_samples: int = Field(default=1000, ge=100, le=5000)
+    seed: int = Field(default=1729, ge=0, le=2**32 - 1)
+
+
+class AlignmentExample(Input):
+    prompt: str = Field(max_length=8192)
+    target: str = Field(min_length=1, max_length=2048)
+
+
+class FrameworkAlignmentInput(Input):
+    examples: list[AlignmentExample] = Field(min_length=1, max_length=8)
+    profiles: list[Literal["raw", "legacy_centered"]] = Field(default_factory=lambda: ["raw", "legacy_centered"], min_length=1, max_length=2)
+    prepend_bos: Annotated[bool, Field(strict=True)] = True
+
+
 class SAEImportInput(Input):
     source_path: str = Field(min_length=1, max_length=4096)
     module: str = Field(min_length=1, max_length=2048)
@@ -133,11 +165,13 @@ MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
-          "campaign": CampaignInput, "sae_import": SAEImportInput}
+          "campaign": CampaignInput, "sae_import": SAEImportInput,
+          "replication": CampaignInput, "semantic_validate": SemanticInput,
+          "framework_alignment": FrameworkAlignmentInput}
 
 
 class JobInput(Input):
-    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import"]
+    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -204,8 +238,18 @@ def _saved_audit_reuse(result, records):
     """Classify declared overlap separately from previously evaluated audits."""
     identity = _audit_tokenizer_identity(result)
     tokens, texts = _audit_token_hashes(result), _audit_normalized_prompts(result)
-    campaigns = [record for record in records if isinstance(record, dict) and record.get("kind") == "campaign"
-                 and isinstance(record.get("result"), dict) and isinstance(record.get("id"), str)]
+    campaigns = []
+    for record in records:
+        if not isinstance(record, dict) or not isinstance(record.get("id"), str) or not isinstance(record.get("result"), dict):
+            continue
+        if record.get("kind") == "campaign":
+            campaigns.append(record)
+        elif record.get("kind") == "replication":
+            cells = record["result"].get("cells")
+            if isinstance(cells, list) and len(cells) <= 12:
+                campaigns.extend({"id": record["id"], "result": cell["campaign_result"]}
+                                 for cell in cells if isinstance(cell, dict)
+                                 and isinstance(cell.get("campaign_result"), dict))
     reused, token_reused, text_reused, declared, unknown = [], [], [], [], []
     evaluated, comparable = 0, 0
     for record in campaigns:
@@ -225,17 +269,81 @@ def _saved_audit_reuse(result, records):
                 reused.append(record["id"])
         elif token_overlap or text_overlap:
             (declared if observed is False else unknown).append(record["id"])
-    return {"overlapping_experiment_ids": reused,
-            "evaluated_token_overlap_experiment_ids": token_reused,
-            "evaluated_normalized_text_overlap_experiment_ids": text_reused,
-            "declared_only_overlap_experiment_ids": declared,
-            "unknown_evaluation_overlap_experiment_ids": unknown,
-            "records_checked": len(campaigns), "evaluated_records_checked": evaluated,
+    def unique(values):
+        return list(dict.fromkeys(values))
+    return {"overlapping_experiment_ids": unique(reused),
+            "evaluated_token_overlap_experiment_ids": unique(token_reused),
+            "evaluated_normalized_text_overlap_experiment_ids": unique(text_reused),
+            "declared_only_overlap_experiment_ids": unique(declared),
+            "unknown_evaluation_overlap_experiment_ids": unique(unknown),
+            "records_checked": len({record["id"] for record in campaigns}), "evaluated_records_checked": evaluated,
+            "campaign_observations_checked": len(campaigns),
             "token_compatible_evaluated_records_checked": comparable,
             "current_audit_evaluated": result.get("audit_evaluated") is True,
             "tokenizer_identity_sha256": identity,
             "audit_normalized_prompt_sha256": sorted(texts),
-            "scope": "Saved campaigns in this workspace's bounded journal only. Evaluated overlaps require audit_evaluated=true; declared-only overlaps do not establish observation. Token matches require identical backend, recorded model/tokenizer metadata and fingerprint scheme. Text matches compare exact NFKC/casefold/whitespace-normalized prompts across models, irrespective of targets. Failed, cancelled, missing and external uses are unknown; zero matches is not proof of an untouched audit."}
+            "scope": "Saved campaigns and returned campaign cells in replication records in this workspace's bounded journal only. Evaluated counts concern campaign observations, which may share a record. Evaluated overlaps require audit_evaluated=true; declared-only overlaps do not establish observation. Token matches require identical backend, recorded model/tokenizer metadata and fingerprint scheme. Text matches compare exact NFKC/casefold/whitespace-normalized prompts across models, irrespective of targets. Unreturned failed/cancelled, missing and external uses are unknown; zero matches is not proof of an untouched audit."}
+
+
+def _saved_semantic_reuse(result, records):
+    """Expose prior held-out observations without certifying independence."""
+    from .evaluation import normalized_text
+    from .semantic_validation import NORMALIZED_PROMPT_FINGERPRINT_SCHEME
+
+    def digests(values):
+        if (not isinstance(values, list) or not 1 <= len(values) <= 64
+                or any(not isinstance(value, str) or re.fullmatch(r"[a-f0-9]{64}", value) is None for value in values)):
+            return set()
+        return set(values)
+
+    def identity(value):
+        holdout = value.get("holdout")
+        return _audit_tokenizer_identity({"runtime": value.get("runtime_provenance"),
+            "leakage_checks": holdout if isinstance(holdout, dict) else {}})
+
+    plan = result.get("frozen_plan", {})
+    rows = plan.get("request", {}).get("examples", [])
+    all_tokens = plan.get("prompt_token_sha256", [])
+    comparable_rows = isinstance(rows, list) and isinstance(all_tokens, list) and len(rows) == len(all_tokens) <= 64
+    current = {}
+    for split in ("discovery", "holdout"):
+        selected = [(row, token) for row, token in zip(rows, all_tokens)
+                    if isinstance(row, dict) and row.get("split") == split] if comparable_rows else []
+        current[split] = {
+            "tokens": digests([token for _, token in selected]),
+            "texts": {hashlib.sha256(normalized_text(row["prompt"]).encode()).hexdigest()
+                      for row, _ in selected if isinstance(row.get("prompt"), str) and len(row["prompt"]) <= 8192}}
+    current_identity = identity(result)
+    checked, evaluated, comparable = 0, 0, 0
+    overlaps, unknown = [], []
+    for record in records:
+        if (not isinstance(record, dict) or record.get("kind") != "semantic_validate"
+                or not isinstance(record.get("id"), str) or not isinstance(record.get("result"), dict)):
+            continue
+        previous = record["result"]
+        heldout = previous.get("holdout")
+        if not isinstance(heldout, dict):
+            continue
+        checked += 1
+        token_compatible = current_identity is not None and current_identity == identity(previous)
+        previous_tokens = digests(heldout.get("prompt_token_sha256")) if token_compatible else set()
+        previous_texts = (digests(heldout.get("normalized_prompt_sha256"))
+                          if heldout.get("normalized_prompt_fingerprint_scheme") == NORMALIZED_PROMPT_FINGERPRINT_SCHEME else set())
+        shared = {split: {"normalized_prompt_sha256": sorted(value["texts"] & previous_texts),
+                          "prompt_token_sha256": sorted(value["tokens"] & previous_tokens)}
+                  for split, value in current.items()}
+        if heldout.get("evaluated") is True:
+            evaluated += 1
+            comparable += int(token_compatible)
+            if any(values["normalized_prompt_sha256"] or values["prompt_token_sha256"] for values in shared.values()):
+                overlaps.append({"experiment_id": record["id"], "current_splits": shared})
+        elif any(values["normalized_prompt_sha256"] or values["prompt_token_sha256"] for values in shared.values()):
+            unknown.append(record["id"])
+    return {"overlapping_experiment_ids": list(dict.fromkeys(row["experiment_id"] for row in overlaps)),
+            "evaluated_holdout_overlaps": overlaps, "unknown_evaluation_overlap_experiment_ids": unknown,
+            "records_checked": checked, "evaluated_records_checked": evaluated,
+            "token_compatible_evaluated_records_checked": comparable, "tokenizer_identity_sha256": current_identity,
+            "scope": "Saved semantic-hypothesis records in this workspace's bounded journal only. Compare current discovery and holdout prompts with explicitly evaluated prior holdouts, irrespective of labels, feature or target. Token matches require identical recorded backend/model/tokenizer metadata and fingerprint scheme. Normalized text matches require the recorded NFKC/casefold/whitespace scheme. Other protocols, missing/failed records, paraphrases and external uses remain unknown; zero matches does not certify untouched data."}
 
 
 def register_research_routes(app, lab):
@@ -265,6 +373,22 @@ def register_research_routes(app, lab):
                 observation = "This run evaluated its audit." if result["audit_evaluated"] else "This run did not evaluate its declared audit."
                 result.setdefault("warnings", []).append("Final audit inputs overlap an evaluated audit in a previous saved campaign. " + observation + " Reusing observed audit results for tuning compromises independence.")
             return result
+        if kind == "replication":
+            from .replication import run_replication
+            result = run_replication(runtime, values["plan"], cancel_check=check_cancel)
+            annotate_replication(result)
+            return result
+        if kind == "semantic_validate":
+            from .semantic_validation import validate_semantic_hypothesis
+            identifier = values.pop("artifact_id")
+            result = validate_semantic_hypothesis(runtime, artifact_path(identifier), cancel=check_cancel, **values)
+            result["saved_holdout_reuse"] = _saved_semantic_reuse(result, lab.experiments())
+            if result["saved_holdout_reuse"]["overlapping_experiment_ids"]:
+                result.setdefault("warnings", []).append("Current discovery or holdout inputs overlap a previously evaluated semantic holdout in the saved journal. Further tuning against observed outcomes compromises independence.")
+            return {**result, "artifact_id": identifier}
+        if kind == "framework_alignment":
+            from .framework_alignment import verify_framework_alignment
+            return verify_framework_alignment(runtime, cancel=check_cancel, **values)
         if kind == "sae_import":
             from .app import _inside
             from .sae_adapters import import_saelens
@@ -292,6 +416,16 @@ def register_research_routes(app, lab):
         result = interpretability.evaluate_sae(runtime, artifact_path(identifier), cancel=check_cancel, **values)
         return {**result, "artifact_id": identifier}
 
+    def annotate_replication(result):
+        records = lab.experiments()
+        for cell in result.get("cells", []):
+            campaign = cell.get("campaign_result")
+            if isinstance(campaign, dict):
+                campaign["saved_audit_reuse"] = _saved_audit_reuse(campaign, records)
+                if campaign["saved_audit_reuse"]["overlapping_experiment_ids"]:
+                    result.setdefault("warnings", []).append(
+                        f"Cell {cell.get('id', 'unknown')} reuses audit inputs observed in a prior saved experiment. The fixed plan does not establish a fresh independent audit.")
+
     @app.post("/api/datasets/validate")
     def validate_dataset(data: DatasetInput):
         from .evaluation import parse_dataset
@@ -306,6 +440,11 @@ def register_research_routes(app, lab):
     def validate_campaign_plan(data: CampaignInput):
         from .campaigns import validate_campaign
         return validate_campaign(data.plan)
+
+    @app.post("/api/replications/validate")
+    def validate_replication_plan(data: CampaignInput):
+        from .replication import validate_replication
+        return validate_replication(data.plan)
 
     @app.get("/api/resources")
     def resources(tensor: str | None = None, analysis: str = "inference",
@@ -337,23 +476,44 @@ def register_research_routes(app, lab):
                 check_cancel()
                 if lab.session_id != data.session_id or lab.require_workspace().revision != data.revision:
                     raise ValueError("Queued experiment is stale: model session or revision changed.")
-                result = run(data.kind, payload, check_cancel)
+                try:
+                    result = run(data.kind, payload, check_cancel)
+                except Exception as exc:
+                    from .jobs import partial_evidence
+                    partial = partial_evidence(exc)
+                    if partial is not None and data.kind == "replication":
+                        try:
+                            annotate_replication(partial)
+                            record = lab.record(data.kind, payload.model_dump(), partial)
+                            partial.update(experiment_id=record["id"], journal_status="recorded")
+                        except Exception:
+                            logging.getLogger(__name__).exception("Could not confirm incomplete replication journal")
+                            partial.update(experiment_id=None, journal_status="unconfirmed",
+                                           journal_warning="Incomplete evidence remains in this job, but its journal record could not be confirmed. The study has no complete aggregate.")
+                        exc.partial_result = partial
+                    raise
                 # SAE save is itself a complete result. A late cancellation
                 # after its atomic rename still records that finished artifact.
                 artifact_committed = data.kind in {"sae_train", "sae_import"}
-                if not artifact_committed:
-                    check_cancel()
-                else:
+                if artifact_committed:
                     result = {**result, "committed": True}
+                elif data.kind not in {"replication", "semantic_validate", "framework_alignment"}:
+                    check_cancel()
                 try:
                     record = lab.record(data.kind, payload.model_dump(), result)
                 except Exception:
+                    if data.kind in {"replication", "semantic_validate", "framework_alignment"}:
+                        logging.getLogger(__name__).exception("Completed %s measurement; journal persistence failed", data.kind)
+                        return {**result, "experiment_id": None, "journal_status": "unconfirmed",
+                                "journal_warning": "Measurement completed and its evidence remains in this job, but journal persistence could not be confirmed. Save this result before closing the server; repeating the run observes the same data again and does not create fresh evidence."}
                     if not artifact_committed:
                         raise
                     logging.getLogger(__name__).exception("Saved SAE artifact %s; journal persistence failed", result["artifact_id"])
                     return {**result, "experiment_id": None, "journal_status": "unconfirmed",
                             "journal_warning": "The SAE artifact was saved, but its experiment record could not be confirmed. Use the existing artifact_id or artifact_directory to inspect or evaluate it; repeating this operation creates another artifact."}
                 if artifact_committed:
+                    return {**result, "experiment_id": record["id"], "journal_status": "recorded", "journal_warning": None}
+                if data.kind in {"replication", "semantic_validate", "framework_alignment"}:
                     return {**result, "experiment_id": record["id"], "journal_status": "recorded", "journal_warning": None}
                 return {**result, "experiment_id": record["id"]}
 

@@ -369,6 +369,41 @@ try {
   assert.equal($('[data-action=research-apply]').disabled, true);
   checks.push('sequential campaign matrix, final audit, restored simulation and single proposal transaction');
 
+  click('[data-action=research-kind][data-kind=replication]');
+  click('[data-action=research-validate]');
+  await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Replication validation complete'), 'replication validation');
+  const replication = await researchRun('replication');
+  assert.equal(replication.status, 'completed');
+  assert.equal(replication.aggregate.cells, 2);
+  assert.equal(replication.aggregate.unique_evaluation_examples, 2);
+  assert.equal(replication.aggregate.winner_selected, false);
+  assert.ok($('#research-result').textContent.includes('no winning cell is selected'));
+  assert.ok($('#research-result').textContent.includes('confidence_lower'));
+  assert.equal($('#research-result [data-action=research-apply]'), null);
+  assert.equal((await api('/state')).model.revision, 6);
+  checks.push('fixed-cell replication, common-question interval, all-cell evidence and unchanged current overlay');
+
+  const incompletePlan = JSON.parse($('[data-research-field=replicationPlan]').value);
+  incompletePlan.cells[1].campaign.steps[0].tensor = 'missing.weight';
+  input('[data-research-field=replicationPlan]', JSON.stringify(incompletePlan));
+  await submit('[data-research-form=run]');
+  let incompleteJob;
+  await waitUntil(async () => {
+    const jobs = (await api('/jobs')).jobs.filter(job => job.kind === 'replication');
+    if (jobs.length < 2 || jobs[0].status !== 'failed') return false;
+    incompleteJob = await api('/jobs/' + jobs[0].id);
+    return true;
+  }, 'incomplete replication job');
+  assert.equal(incompleteJob.result.aggregate, null);
+  assert.equal(incompleteJob.result.journal_status, 'recorded');
+  await waitUntil(() => $('#research-result .json-details')?.textContent.includes(incompleteJob.result.experiment_id), 'retained incomplete replication evidence');
+  assert.ok($('#research-result').textContent.includes('This incomplete study has no aggregate'));
+  click('[data-action=research-download]');
+  assert.deepEqual(JSON.parse(await downloads.at(-1).blob.text()), incompleteJob);
+  assert.equal(downloads.at(-1).filename, `nwl-replication-${incompleteJob.id}.json`);
+  assert.equal((await api('/state')).model.revision, 6);
+  checks.push('failed real replication retains and downloads exact partial evidence with visible missing aggregate');
+
   const externalPath = path.join(modelsRoot, 'authored-ui-sae');
   const prepare = spawn(python, [path.join(repoRoot, 'tests/ui/make_external_sae.py'), externalPath],
     { cwd: repoRoot, stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
@@ -397,6 +432,36 @@ try {
   assert.equal((await api('/state')).model.revision, 6);
   assert.deepEqual(await sourceHashes(externalPath), externalBefore);
   checks.push('external SAE import and intervention, visible unknown training overlap, unchanged source weights');
+
+  click('[data-action=research-kind][data-kind=semantic_validate]');
+  input('[data-research-field=artifact]', imported.artifact_id);
+  input('[data-research-field=feature]', 0);
+  input('[data-research-field=permutations]', 100);
+  const semantic = await researchRun('semantic_validate');
+  assert.equal(semantic.semantic_status, 'unverified_hypothesis');
+  assert.equal(semantic.holdout.samples, 4);
+  assert.equal(semantic.is_sae_holdout, null);
+  assert.equal(semantic.interventions.sham.mean_target_score_change, 0);
+  assert.ok($('#research-result').textContent.includes('Unverified semantic hypothesis'));
+  assert.ok($('#research-result').textContent.includes('External SAE training overlap unknown'));
+  assert.ok($('#research-result').textContent.includes('random_inject'));
+  assert.equal((await api('/state')).model.revision, 6);
+  checks.push('semantic hypothesis, discovery calibration, held-out counterexamples and actual controlled feature interventions');
+
+  click('[data-action=research-kind][data-kind=framework_alignment]');
+  assert.ok($('.research-layout').textContent.includes('local GPT-2 checkpoint'));
+  await submit('[data-research-form=run]');
+  let alignmentJob;
+  await waitUntil(async () => {
+    const jobs = (await api('/jobs')).jobs.filter(job => job.kind === 'framework_alignment');
+    if (!jobs.length || jobs[0].status !== 'failed') return false;
+    alignmentJob = jobs[0];
+    return true;
+  }, 'unsupported demo framework rejection');
+  assert.match(alignmentJob.error, /alignment|GPT2LMHeadModel/);
+  await waitUntil(() => $('#research-result').textContent.includes(alignmentJob.error), 'explicit optional framework requirement');
+  assert.equal((await api('/state')).model.revision, 6);
+  checks.push('optional framework requirements and honest rejection of an unsupported demo runtime');
 
   const finalSources = await sourceHashes(modelsRoot);
   for (const [filename, digest] of Object.entries(originals)) assert.equal(finalSources[filename], digest, 'Original checkpoint bytes changed');

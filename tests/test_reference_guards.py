@@ -137,9 +137,17 @@ def _release_checkout(root):
         "docs/releases/v0.3.0.md", "docs/real-model-validation.md", "docs/validation-v0.3.md",
         "docs/arc-reference-validation.md", "docs/external-sae-reference-validation.md",
         "docs/evidence/v0.3.0-arc-summary.json", "docs/evidence/v0.3.0-external-sae-summary.json",
+        "docs/validation-v0.4.md", "docs/replication.md", "docs/replication-reference-validation.md",
+        "docs/semantic-validation.md", "docs/semantic-reference-validation.md",
+        "docs/framework-alignment.md", "docs/framework-alignment-reference-validation.md",
+        "docs/evidence/v0.4.0-replication-summary.json", "docs/evidence/v0.4.0-semantic-summary.json",
+        "docs/evidence/v0.4.0-framework-alignment-summary.json",
         "examples/holdout-demo.jsonl", "examples/multiple-choice-demo.json", "examples/edit-campaign-demo.json",
+        "examples/replication-demo.json", "examples/semantic-validation-demo.json",
         "tests/ui/smoke.mjs", "tests/ui/make_external_sae.py",
         "scripts/validate_arc_reference.py", "scripts/validate_external_sae_reference.py", "scripts/prepare_release.py",
+        "scripts/validate_replication_reference.py", "scripts/validate_semantic_reference.py",
+        "scripts/validate_framework_alignment_reference.py", "scripts/check_repository_language.py", "AGENTS.md",
     ):
         contents[name] = "Authored offline release boundary fixture.\n" * 4
     for name, value in contents.items():
