@@ -346,7 +346,7 @@ def download_artifact(entry, repository, destination):
 def verify_distributions(directory, version):
     directory = _directory(directory)
     marker = read_regular(directory / "release-version.txt", 128)
-    if marker != (version + "\n").encode():
+    if marker not in ((version + "\n").encode(), (version + "\r\n").encode()):
         raise ValueError("Prepared distribution version differs from the requested archive version")
     checksums = read_regular(directory / "SHA256SUMS.txt", 4096)
     expected = {f"neural_weight_lab-{version}-py3-none-any.whl", f"neural_weight_lab-{version}.tar.gz"}

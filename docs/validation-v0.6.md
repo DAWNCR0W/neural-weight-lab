@@ -6,7 +6,7 @@ records retain their original source identities.
 
 ## Software verification
 
-The corrected complete local optional environment passed **766 Python tests with no
+The corrected complete local optional environment passed **773 Python tests with no
 skips**, including actual TransformerLens and evaluation-harness execution:
 
 ```bash
@@ -15,11 +15,19 @@ WANDB_MODE=disabled python -m pytest -o addopts='' -q
 python -m ruff check .
 ```
 
-The measured Python run took 56.36 seconds. Its one warning concerns the
+The measured Python run took 54.49 seconds. Its one warning concerns the
 upstream Starlette/httpx test-client transition; it is not a skipped test. The
 environment uses Python 3.12, Transformers 4.57.6 and TransformerLens 2.16.1.
 Reference execution uses a separately recorded PyArrow/NumPy environment;
 each scientific record lists the exact package versions actually used.
+
+Cross-platform CI exposed a CRLF mismatch in the new raw-archive helper: the
+prepared Windows version marker was rejected by an LF-only byte comparison.
+The helper now accepts only the exact version followed by LF or CRLF. Actual
+CRLF-byte regressions preserve the original checksum prefix and all source and
+embedded ZIP bytes; malformed markers still fail. All 79 focused archive tests
+pass locally. This packaging correction leaves all 17 scientific source
+identities and measured reference records unchanged.
 
 Coverage added for v0.6 includes:
 

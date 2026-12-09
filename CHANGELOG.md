@@ -31,6 +31,8 @@ effects, with structured tasks and collapsed format settings.
 
 ### Fixed
 
+- Raw-evidence packaging accepts exact LF or Windows CRLF version markers
+  while preserving original checksum bytes and rejecting other marker forms.
 - Generated-answer evaluation honors native generation-config EOS lists and
   records the effective IDs; suite checks reject changed decoding/tokenizer
   state before recorded inputs can diverge from execution.
@@ -51,7 +53,7 @@ effects, with structured tasks and collapsed format settings.
 
 ### Verification
 
-766 local Python tests passed with no skips, plus 46 real-backend DOM groups
+773 local Python tests passed with no skips, plus 46 real-backend DOM groups
 with zero JavaScript errors. Hosted run `48209898104` completes current-source
 GPT-2, SmolLM2 and Qwen2.5 integration: all eight recorded checks pass for each
 model, including actual generation, sensitivity, edit/undo and restoration.

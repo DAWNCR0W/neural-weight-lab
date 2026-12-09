@@ -138,6 +138,34 @@ def test_original_archives_are_preserved_deterministically_and_checksums_extende
         archival.archive_artifacts(path, version, output, local)
 
 
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0"])
+def test_windows_crlf_markers_preserve_original_checksum_prefix_and_artifact_bytes(archival, monkeypatch, tmp_path, version):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
+    marker = (version + "\r\n").encode("ascii")
+    (output.parent / "release-version.txt").write_bytes(marker)
+    checksums_path = output.parent / "SHA256SUMS.txt"
+    original_checksums = b"\r\n".join(checksums_path.read_bytes().splitlines()) + b"\r\n"
+    checksums_path.write_bytes(original_checksums)
+    originals = {entry["name"]: (local / (entry["name"] + ".zip")).read_bytes() for entry in manifest["artifacts"]}
+    monkeypatch.setattr(archival, "download_artifact", lambda *_args: pytest.fail("CRLF verification must remain offline"))
+    result = archival.archive_artifacts(path, version, output, local)
+    assert (output.parent / "release-version.txt").read_bytes() == marker
+    assert checksums_path.read_bytes() == original_checksums + f"{result['sha256']}  {output.name}\n".encode()
+    with zipfile.ZipFile(output) as archive:
+        for name, content in originals.items():
+            assert archive.read("artifacts/" + name + ".zip") == content
+            assert (local / (name + ".zip")).read_bytes() == content
+    assert result["original_archives_unchanged"] is True and result["inference_executed"] is False
+
+
+@pytest.mark.parametrize("marker", [b"0.6.0", b"0.6.0\r", b"0.6.0 \r\n", b"0.6.0\r\n\r\n", b"0.6.0\nignored\n"])
+def test_version_marker_rejects_every_form_except_exact_lf_or_crlf(archival, monkeypatch, tmp_path, marker):
+    _, _, output, _ = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    (output.parent / "release-version.txt").write_bytes(marker)
+    with pytest.raises(ValueError, match="Prepared distribution version"):
+        archival.verify_distributions(output.parent, "0.6.0")
+
+
 @pytest.mark.parametrize("change", ["version", "repository", "run", "commit", "complete", "verified", "missing", "duplicate_id",
                                     "duplicate_name", "wrong_name", "oversize", "bool_id", "wrong_hash"])
 def test_manifest_requires_exact_account_version_run_and_complete_artifact_set(archival, monkeypatch, tmp_path, change):
