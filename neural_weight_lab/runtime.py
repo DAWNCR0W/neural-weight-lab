@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .tensors import _named_chat_template_assets, _read_named_chat_template
+
 SCORE_NAME = "mean_target_token_log_probability"
 DEMO_FORMAT = "nwl-char-mlp-v1"
 MAX_EXAMPLES = 64
@@ -173,7 +175,9 @@ class ResearchRuntime:
         self._source_name = source.name
         self._source_is_file = source.is_file()
         self.directory = source if source.is_dir() else source.parent
+        self._chat_template_assets_error = None
         self._metadata = self._metadata_signature()
+        self._initial_chat_template_assets_error = self._chat_template_assets_error
         self._metadata_hashes = None
         self._execution_dtype_name = "float64" if any(x["dtype"] in {"F64", "float64"} for x in self._tensor_meta.values()) else "float32"
 
@@ -207,10 +211,21 @@ class ResearchRuntime:
                 continue
             stat = path.stat()
             result[path.name] = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        self._chat_template_assets_error = None
+        try:
+            result.update(_named_chat_template_assets(self.directory))
+        except (ValueError, OSError) as exc:
+            # Keep byte inspection available for unsupported metadata layouts.
+            # Loading, provenance and directory export surface the blocker.
+            self._chat_template_assets_error = str(exc)
         return result
 
     def _check_provenance(self):
-        if self._metadata_signature() != self._metadata:
+        signature = self._metadata_signature()
+        assets_error = self._chat_template_assets_error or self._initial_chat_template_assets_error
+        if assets_error is not None:
+            raise ValueError(f"Invalid local named chat template assets: {assets_error}; reopen after correcting them")
+        if signature != self._metadata:
             raise ValueError("Model architecture or tokenizer files changed on disk. Reopen the checkpoint before running or applying experiments.")
 
     def provenance(self):
@@ -220,9 +235,12 @@ class ResearchRuntime:
             entries = []
             for name, signature in self._metadata.items():
                 digest = hashlib.sha256()
-                with (self.directory / name).open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1_048_576), b""):
-                        digest.update(chunk)
+                if name.startswith("additional_chat_templates/"):
+                    digest.update(_read_named_chat_template(self.directory, name, signature))
+                else:
+                    with (self.directory / name).open("rb") as stream:
+                        for chunk in iter(lambda: stream.read(1_048_576), b""):
+                            digest.update(chunk)
                 entries.append({"name": name, "bytes": signature[2], "sha256": digest.hexdigest()})
             self._check_provenance()
             self._metadata_hashes = entries

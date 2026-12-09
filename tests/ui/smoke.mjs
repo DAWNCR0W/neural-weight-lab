@@ -42,6 +42,9 @@ const expectedHttpFailures=[];
 const observedExpectedFailures=[];
 const uiRequests = [];
 const jobSnapshots=[];
+const pollingMetadataConflicts=[];
+const directMetadataConflicts=[];
+let pollingStateRefreshes=0;
 let deferModelCheck=false,releaseModelCheckResponse;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -57,9 +60,34 @@ async function waitUntil(predicate, label, timeout = 90000) {
   throw new Error(`Timed out: ${label}\n${logs}\n${window?.document.querySelector('#toast-region')?.textContent || ''}`);
 }
 async function api(route) {
-  const response = await fetch(origin + '/api' + route);
-  assert.equal(response.ok, true, `HTTP ${response.status}: ${route}`);
-  return response.json();
+  // Direct test observations can race the product's real metadata refresh.
+  // Retry only this documented read lock, never an arbitrary 409 or a write.
+  const retryableRead=route==='/state'||route==='/sae',deadline=Date.now()+5000;
+  let conflict=null;
+  for(let attempt=1;attempt<=101;attempt++) {
+    const response=await fetch(origin+'/api'+route);
+    if(response.ok) {
+      const result=await response.json();
+      if(conflict) {
+        const session=route==='/state'?result.session_id:(await api('/session')).session_id;
+        assert.equal(session,conflict.session_id,'A retried read must resolve in the same model session');
+        conflict.resolvedAtAttempt=attempt;
+        if(route==='/state')conflict.resolvedRevision=result.model?.revision??null;
+      }
+      return result;
+    }
+    const body=await response.text();
+    let detail;try{detail=JSON.parse(body).detail;}catch{}
+    const locked=retryableRead&&response.status===409&&detail==='An experiment is using the model. Job status and cancellation remain available.';
+    assert.ok(locked&&Date.now()<deadline&&attempt<101,`HTTP ${response.status}: ${route}; ${locked?'read lock did not resolve within the 5-second retry budget':body}`);
+    if(!conflict) {
+      conflict={route,session_id:(await api('/session')).session_id,attempts:0,resolvedAtAttempt:null};
+      directMetadataConflicts.push(conflict);
+    }
+    conflict.attempts++;
+    await delay(50);
+  }
+  assert.fail('Read-only metadata retry budget exhausted');
 }
 async function sourceHashes(directory) {
   const result = {};
@@ -121,7 +149,14 @@ try {
     uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname });
     const response = await fetch(endpoint, options);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
-    if (!response.ok){const key=`${options.method||'GET'} ${endpoint.pathname} ${response.status}`,index=expectedHttpFailures.indexOf(key);if(index>=0){expectedHttpFailures.splice(index,1);observedExpectedFailures.push(key);}else uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${await response.clone().text()}`);}
+    if(response.ok&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0)for(const conflict of pollingMetadataConflicts)if(conflict.resolvedAtRequest===null)conflict.resolvedAtRequest=uiRequests.length;
+    if (!response.ok){
+      const key=`${options.method||'GET'} ${endpoint.pathname} ${response.status}`,index=expectedHttpFailures.indexOf(key);
+      const body=await response.clone().text();
+      if(index>=0){expectedHttpFailures.splice(index,1);observedExpectedFailures.push(key);}
+      else if(response.status===409&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0&&body.includes('An experiment is using the model.'))pollingMetadataConflicts.push({request:uiRequests.length,path:endpoint.pathname,status:409,resolvedAtRequest:null});
+      else uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${body}`);
+    }
     if(deferModelCheck&&endpoint.pathname==='/api/models/check'){deferModelCheck=false;await new Promise(resolve=>{releaseModelCheckResponse=resolve;});}
     return response;
   };
@@ -143,7 +178,14 @@ try {
   assert.equal(eligibility.chooseGradientTensor(metadata,'token_embedding',10),null);
   checks.push('metadata-only tensor selection excludes oversized and read-only tensors without model allocation');
   window.eval(await fs.readFile(path.join(staticRoot, 'research-examples.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'evaluation-ui.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'research.js'), 'utf8'));
+  // Trace the actual polling refresh callback without changing request or response content.
+  const researchFactory=window.NWLResearch;
+  window.NWLResearch=options=>researchFactory({...options,refreshState:async()=>{
+    pollingStateRefreshes++;
+    try{return await options.refreshState();}finally{pollingStateRefreshes--;}
+  }});
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
   assert.ok($('.readiness-card'));
@@ -298,6 +340,26 @@ try {
   input('[data-dataset-index="2"][data-dataset-field=prompt]','the sky is');
   assert.equal(JSON.parse($('[data-research-field=dataset]').value)[2].prompt,'the sky is');
   checks.push('structured comparison data editor synchronizes the actual submitted dataset');
+  const originalDatasetText=$('[data-research-field=dataset]').value;
+  const wrappedDataset={name:'Authored comparison metadata',description:'Keep  leading spaces and line breaks.\nNo automatic rewriting.',examples:JSON.parse(originalDatasetText)};
+  wrappedDataset.examples[2].answers=[' blue',' azure\n'];
+  input('[data-research-field=dataset]',JSON.stringify(wrappedDataset));
+  $('[data-research-field=dataset]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  input('[data-dataset-index="2"][data-dataset-field=answer][data-dataset-answer-index="0"]',' blue\n');
+  input('[data-dataset-index="2"][data-dataset-field=answer][data-dataset-answer-index="1"]',' azure\n  ');
+  const editedDataset=JSON.parse($('[data-research-field=dataset]').value);
+  assert.equal(editedDataset.name,wrappedDataset.name);
+  assert.equal(editedDataset.description,wrappedDataset.description);
+  assert.equal(editedDataset.examples[2].target,' blue\n');
+  assert.deepEqual(editedDataset.examples[2].answers,[' blue\n',' azure\n  ']);
+  const focusedAlias=$('[data-dataset-index="2"][data-dataset-field=answer][data-dataset-answer-index="1"]');
+  focusedAlias.focus();focusedAlias.setSelectionRange(2,4);
+  $('[data-research-field=dataset]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal(window.document.activeElement.dataset.datasetAnswerIndex,'1');
+  assert.equal(window.document.activeElement.selectionStart,2);
+  checks.push('accepted-answer edits preserve wrappers, whitespace, the scored target and focused alias');
+  assert.equal($('[data-disclosure=prompt-format-single]').open,false);
+  assert.equal($('[data-research-field=promptMode]').value,'raw');
   click('[data-action=research-validate]');
   await waitUntil(() => $('.research-layout .callout')?.textContent.includes('Validation complete'), 'split validation');
   const benchmark = await researchRun('benchmark');
@@ -307,6 +369,146 @@ try {
   assert.ok(benchmark.known_demo_training_overlap.length > 0);
   assert.ok($('#research-result').textContent.includes('overlap with training prompts'));
   checks.push('queued paired holdout metrics, split validation, visible training contamination');
+  assert.equal(benchmark.dataset_name,wrappedDataset.name);
+  assert.equal(benchmark.current.examples.find(row=>row.id==='holdout-1').target,' blue\n');
+  assert.equal(benchmark.prompt_manifest.prompt_format.mode,'raw');
+  assert.equal(benchmark.prompt_manifest.template_sha256,null);
+  assert.equal(benchmark.prompt_manifest.source_dataset_sha256,benchmark.source_dataset_sha256);
+  assert.equal(benchmark.prompt_manifest.examples.find(row=>row.id==='holdout-1').rendered_prompt,'the sky is');
+  assert.ok($('#research-result .prompt-evidence').textContent.includes('Measured prompt format · raw'));
+  checks.push('single-dataset raw formatting is explicit and bound to measured input identities');
+  input('[data-research-field=dataset]',originalDatasetText);
+  $('[data-research-field=dataset]').dispatchEvent(new window.Event('change',{bubbles:true}));
+
+  click('[data-action=research-kind][data-kind=evaluation_suite]');await idle();
+  const originalSuiteText=$('[data-research-field=suite]').value;
+  assert.equal($('[data-disclosure=json-suite]').open,false);
+  assert.equal(window.document.querySelectorAll('[data-suite-card]').length,2);
+  const importedSuite=JSON.parse(originalSuiteText);
+  importedSuite.name='Imported fixed tasks';
+  importedSuite.tasks[0].dataset.name='Exact authored greeting data';
+  importedSuite.tasks[0].dataset.description='Preserve this dataset wrapper.\nAnd its line breaks.';
+  importedSuite.tasks[0].dataset.examples[0].answers=[' world',' Earth\n'];
+  importedSuite.tasks[0].dataset.examples[0].group='authored group';
+  importedSuite.tasks[1].dataset=JSON.stringify(importedSuite.tasks[1].dataset);
+  const suiteFile=new window.File([JSON.stringify(importedSuite)],'fixed-tasks.json',{type:'application/json'});
+  const transferredFile=new window.DataTransfer();transferredFile.items.add(suiteFile);
+  $('#research-suite-file').files=transferredFile.files;
+  $('#research-suite-file').dispatchEvent(new window.Event('change',{bubbles:true}));
+  await waitUntil(()=>$('[data-suite-field=name]:not([data-suite-task])')?.value==='Imported fixed tasks','suite file imported into structured tasks');
+  input('[data-suite-task="0"][data-suite-row="0"][data-suite-example=answer][data-suite-answer="0"]',' world\n');
+  input('[data-suite-task="0"][data-suite-row="0"][data-suite-example=answer][data-suite-answer="1"]',' Earth\n  ');
+  let editedSuite=JSON.parse($('[data-research-field=suite]').value);
+  assert.equal(editedSuite.tasks[0].dataset.description,importedSuite.tasks[0].dataset.description);
+  assert.equal(editedSuite.tasks[0].dataset.name,importedSuite.tasks[0].dataset.name);
+  assert.equal(editedSuite.tasks[0].dataset.examples[0].target,' world\n');
+  assert.deepEqual(editedSuite.tasks[0].dataset.examples[0].answers,[' world\n',' Earth\n  ']);
+  assert.equal(editedSuite.tasks[0].dataset.examples[0].group,'authored group');
+  click('[data-action=research-suite-add-example][data-suite-task="1"]');
+  input('[data-suite-task="1"][data-suite-row="2"][data-suite-example=prompt]','3 + 3 =');
+  input('[data-suite-task="1"][data-suite-row="2"][data-suite-example=answer]',' 6');
+  editedSuite=JSON.parse($('[data-research-field=suite]').value);
+  assert.equal(typeof editedSuite.tasks[1].dataset,'string');
+  assert.equal(JSON.parse(editedSuite.tasks[1].dataset).examples[2].target,' 6');
+  assert.equal(JSON.parse(editedSuite.tasks[1].dataset).name,'Arithmetic examples');
+  click('[data-action=research-suite-add-task]');
+  assert.equal(window.document.querySelectorAll('[data-suite-card]').length,3);
+  click('[data-action=research-suite-remove-task][data-suite-task="2"]');
+  assert.equal(window.document.querySelectorAll('[data-suite-card]').length,2);
+  const suiteAlias=$('[data-suite-task="0"][data-suite-row="0"][data-suite-example=answer][data-suite-answer="1"]');
+  suiteAlias.focus();suiteAlias.setSelectionRange(2,5);
+  $('[data-research-field=suite]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal(window.document.activeElement.dataset.suiteAnswer,'1');
+  assert.equal(window.document.activeElement.dataset.suiteTask,'0');
+  assert.equal(window.document.activeElement.selectionStart,2);
+  checks.push('task suite file import and structured edits preserve metadata, string datasets, answer aliases and focus');
+  click('[data-action=research-validate]');
+  await waitUntil(()=>$('[data-validation-status]')?.textContent.includes('Suite validation complete'),'actual suite validation');
+  assert.ok($('[data-validation-status]').textContent.includes('5 selected examples'));
+  input('[data-suite-field=name]:not([data-suite-task])','Frozen five-example comparison');
+  assert.equal($('[data-validation-status]'),null);
+  input('[data-research-field=bootstrap]',100);
+  const completedSuite=await researchRun('evaluation_suite');
+  assert.equal(completedSuite.status,'completed');
+  assert.equal(completedSuite.aggregate.tasks,2);
+  assert.equal(completedSuite.aggregate.examples,5);
+  assert.deepEqual(completedSuite.aggregate.task_results.map(task=>task.examples),[2,3]);
+  assert.deepEqual(completedSuite.aggregate.task_results.map(task=>task.weight),[0.5,0.5]);
+  assert.equal(completedSuite.aggregate.current,(completedSuite.tasks[0].comparison.current.aggregate.normalized_exact_match+completedSuite.tasks[1].comparison.current.aggregate.normalized_exact_match)/2);
+  assert.equal(completedSuite.aggregate.applied,false);
+  assert.equal(completedSuite.aggregate.winner_selected,false);
+  assert.equal(completedSuite.restoration.restored,true);
+  assert.equal(completedSuite.tasks[0].prompt_manifest.prompt_format.mode,'raw');
+  assert.ok($('#research-result').textContent.includes('Equal-task mean · normalized exact match'));
+  assert.equal(window.document.querySelectorAll('.suite-task-results tbody tr').length,2);
+  assert.equal(window.document.querySelectorAll('.task-result-details').length,2);
+  assert.equal($('#research-result [data-action=research-apply]'),null);
+  assert.equal((await api('/state')).model.revision,4);
+  const completedSuiteJob=(await api('/jobs')).jobs.find(job=>job.kind==='evaluation_suite');
+  click('[data-action=research-download]');
+  assert.deepEqual(JSON.parse(await downloads.at(-1).blob.text()),await api('/jobs/'+completedSuiteJob.id));
+  click('[data-tab=start]');await idle();click('[data-tab=compare]');await idle();
+  assert.equal($('[data-kind=evaluation_suite]').getAttribute('aria-pressed'),'true');
+  assert.equal($('[data-suite-field=name]:not([data-suite-task])').value,'Frozen five-example comparison');
+  checks.push('actual equal-task comparison retains per-task outcomes, immutable revision, exact downloads and selected workflow');
+
+  const failedSuite=JSON.parse(originalSuiteText);
+  failedSuite.tasks[1].prompt_format={mode:'chat',system:'Answer briefly',template_name:null,enable_thinking:null};
+  input('[data-research-field=suite]',JSON.stringify(failedSuite));
+  $('[data-research-field=suite]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal($('[data-suite-task="1"][data-suite-format=mode]').value,'chat');
+  assert.equal($('[data-disclosure=prompt-format-task-1]').open,false);
+  assert.ok($('.research-layout').textContent.includes('These settings apply to this evaluation only'));
+  await submit('[data-research-form=run]');
+  let failedSuiteJob;
+  await waitUntil(async()=>{const jobs=(await api('/jobs')).jobs.filter(job=>job.kind==='evaluation_suite');if(jobs.length<2||jobs[0].status!=='failed')return false;failedSuiteJob=await api('/jobs/'+jobs[0].id);return true;},'unsupported demo chat template fails preflight');
+  assert.equal(failedSuiteJob.result.aggregate,null);
+  assert.equal(failedSuiteJob.result.status,'failed');
+  assert.equal(failedSuiteJob.result.tasks.some(task=>task.comparison?.baseline),false);
+  assert.equal(failedSuiteJob.result.restoration.restored,true);
+  await waitUntil(()=>$('#research-result .json-details')?.textContent.includes(failedSuiteJob.result.experiment_id),'failed suite evidence rendered');
+  assert.ok($('#research-result').textContent.includes('Overall result unavailable'));
+  assert.equal($('.suite-aggregate'),null);
+  assert.equal($('#research-result [data-action=research-apply]'),null);
+  click('[data-action=research-download]');
+  assert.deepEqual(JSON.parse(await downloads.at(-1).blob.text()),failedSuiteJob);
+  checks.push('unsupported chat formatting fails before scientific scoring and exposes exact failed-suite evidence');
+
+  const cancellationSuite=JSON.parse(originalSuiteText);
+  cancellationSuite.tasks[0].dataset={examples:[{id:'quick',prompt:'good',target:' morning',split:'holdout'}]};
+  cancellationSuite.tasks[0].max_new_tokens=1;
+  const letters=['a','e','i','o','u','h','l','w'];
+  cancellationSuite.tasks[1].dataset={examples:Array.from({length:96},(_,index)=>({id:'long-'+index,prompt:'hello '+letters[Math.floor(index/64)]+letters[Math.floor(index/8)%8]+letters[index%8],target:' world',split:'holdout'}))};
+  cancellationSuite.tasks[1].max_new_tokens=128;
+  input('[data-research-field=suite]',JSON.stringify(cancellationSuite));
+  $('[data-research-field=suite]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  const patchBeforeCancellation=await api('/patch');
+  await submit('[data-research-form=run]');
+  let cancellingSuiteJob;
+  await waitUntil(async()=>{const jobs=(await api('/jobs')).jobs.filter(job=>job.kind==='evaluation_suite');if(jobs.length<3)return false;cancellingSuiteJob=jobs[0];if(['failed','succeeded','cancelled'].includes(cancellingSuiteJob.status))throw new Error('Suite ended before its completed-task cancellation boundary: '+JSON.stringify(cancellingSuiteJob));return cancellingSuiteJob.progress?.completed_tasks===1&&Boolean($(`[data-action=research-cancel][data-id="${cancellingSuiteJob.id}"]`));},'actual first task completed before suite cancellation');
+  click(`[data-action=research-cancel][data-id="${cancellingSuiteJob.id}"]`);
+  let cancelledSuiteJob;
+  await waitUntil(async()=>{cancelledSuiteJob=await api('/jobs/'+cancellingSuiteJob.id);return cancelledSuiteJob.status==='cancelled';},'suite cancellation unwinds and retains completed task');
+  assert.equal(cancelledSuiteJob.result.aggregate,null);
+  assert.equal(cancelledSuiteJob.result.status,'cancelled');
+  assert.equal(cancelledSuiteJob.result.tasks[0].status,'completed');
+  assert.ok(cancelledSuiteJob.result.tasks[0].comparison.current.examples.length);
+  assert.equal(cancelledSuiteJob.result.tasks[1].status,'cancelled');
+  assert.equal(cancelledSuiteJob.result.restoration.restored,true);
+  await waitUntil(()=>$('#research-result .json-details')?.textContent.includes(cancelledSuiteJob.result.experiment_id),'cancelled partial suite rendered');
+  assert.ok($('#research-result').textContent.includes('Completed measurements are retained'));
+  assert.equal($('.suite-aggregate'),null);
+  assert.equal(window.document.querySelectorAll('.suite-task-results tbody tr').length,2);
+  assert.equal($('#research-result [data-action=research-apply]'),null);
+  click('[data-action=research-download]');
+  assert.deepEqual(JSON.parse(await downloads.at(-1).blob.text()),cancelledSuiteJob);
+  assert.equal(downloads.at(-1).filename,`nwl-evaluation_suite-${cancelledSuiteJob.id}.json`);
+  const patchAfterCancellation=await api('/patch');
+  assert.deepEqual(patchAfterCancellation.edits,patchBeforeCancellation.edits);
+  assert.equal((await api('/state')).model.revision,4);
+  checks.push('real suite cancellation retains the completed task and exact partial download without an aggregate or mutation');
+  input('[data-research-field=suite]',originalSuiteText);
+  $('[data-research-field=suite]').dispatchEvent(new window.Event('change',{bubbles:true}));
 
   click('[data-tab=research]');await idle();
   assert.equal($('.tool-picker').open,false);
@@ -582,8 +784,9 @@ try {
   chooseModel('weights-only.safetensors');
   click('[data-action=check-model]');await idle();
   assert.ok($('.model-switcher .readiness-card').textContent.includes('Weight inspection available'));
-  assert.equal((await api('/state')).session_id,beforeCheck.session_id);
-  assert.equal((await api('/state')).model.revision,6);
+  const afterPreview=await api('/state');
+  assert.equal(afterPreview.session_id,beforeCheck.session_id);
+  assert.equal(afterPreview.model.revision,6);
   checks.push('metadata-only checkpoint preview keeps the active model and edited revision');
   deferModelCheck=true;releaseModelCheckResponse=undefined;
   click('[data-action=check-model]');
@@ -632,13 +835,90 @@ try {
   assert.ok($('.matrix'));
   checks.push('inspection-only models keep weight browsing while execution is gated and demo defaults are cleared');
 
+  const chatModelPath=path.join(modelsRoot,'authored-chat');
+  const prepareChat=spawn(python,[path.join(repoRoot,'tests/ui/make_chat_model.py'),chatModelPath],{cwd:repoRoot,stdio:['ignore','pipe','pipe'],env:process.env});
+  let chatFixtureLog='';prepareChat.stdout.on('data',bytes=>{chatFixtureLog+=bytes;});prepareChat.stderr.on('data',bytes=>{chatFixtureLog+=bytes;});
+  const [chatFixtureExit]=await once(prepareChat,'exit');
+  assert.equal(chatFixtureExit,0,chatFixtureLog);
+  const originalChatHashes=await sourceHashes(chatModelPath);
+  click('[data-tab=start]');await idle();
+  input('[data-field=relativePath]','authored-chat');
+  await submit('[data-form=open-path]');
+  click('[data-tab=compare]');await idle();
+  assert.equal($('[data-research-field=promptMode]').value,'raw');
+  input('[data-dataset-index="0"][data-dataset-field=prompt]','hello');
+  input('[data-dataset-index="0"][data-dataset-field=answer]',' world');
+  $('[data-disclosure=prompt-format-single]').open=true;
+  input('[data-research-field=promptMode]','chat');
+  $('[data-research-field=promptMode]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  input('[data-research-field=promptSystem]','Answer briefly');
+  input('[data-research-field=promptTemplate]','thinking');
+  input('[data-research-field=promptThinking]','false');
+  input('[data-research-field=maxTokens]',2);
+  input('[data-research-field=bootstrap]',100);
+  input('[data-research-field=stopMode]','eos');
+  const beforeChatBenchmarks=(await api('/jobs')).jobs.filter(job=>job.kind==='benchmark').length;
+  const chatBenchmark=await researchRun('benchmark',beforeChatBenchmarks);
+  assert.deepEqual(chatBenchmark.prompt_manifest.prompt_format,{mode:'chat',system:'Answer briefly',template_name:'thinking',enable_thinking:false});
+  assert.equal(chatBenchmark.prompt_manifest.resolved_template_name,'thinking');
+  assert.equal(chatBenchmark.prompt_manifest.template_sha256.length,64);
+  assert.equal(chatBenchmark.prompt_manifest.examples[0].rendered_prompt,'system Answer briefly user hello off assistant ');
+  assert.notEqual(chatBenchmark.source_dataset_sha256,chatBenchmark.dataset_sha256);
+  assert.ok(Number.isFinite(chatBenchmark.current.aggregate.mean_target_logprob));
+  assert.ok($('#research-result .prompt-evidence').textContent.includes('Measured prompt format · chat'));
+  assert.equal($('#research-result [data-action=research-apply]'),null);
+  input('[data-research-field=promptMode]','raw');
+  $('[data-research-field=promptMode]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal($('[data-research-field=promptSystem]'),null);
+  input('[data-research-field=promptMode]','chat');
+  $('[data-research-field=promptMode]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.equal($('[data-research-field=promptSystem]').value,'');
+  assert.equal($('[data-research-field=promptTemplate]').value,'');
+  assert.equal($('[data-research-field=promptThinking]').value,'');
+  checks.push('native local chat evaluation binds the system message, named template and explicit thinking option to real measured prompts');
+
+  click('[data-action=research-kind][data-kind=evaluation_suite]');await idle();
+  assert.equal($('[data-suite-task="0"][data-suite-row="0"][data-suite-example=prompt]').value,'');
+  input('[data-suite-task="0"][data-suite-field=name]','Native chat task');
+  input('[data-suite-task="0"][data-suite-row="0"][data-suite-example=prompt]','hello');
+  input('[data-suite-task="0"][data-suite-row="0"][data-suite-example=answer]',' world');
+  input('[data-suite-task="0"][data-suite-field=max_new_tokens]',2);
+  input('[data-suite-task="0"][data-suite-format=mode]','chat');
+  $('[data-suite-task="0"][data-suite-format=mode]').dispatchEvent(new window.Event('change',{bubbles:true}));
+  input('[data-suite-task="0"][data-suite-format=system]','Answer briefly');
+  input('[data-suite-task="0"][data-suite-format=template_name]','thinking');
+  input('[data-suite-task="0"][data-suite-format=enable_thinking]','false');
+  click('[data-action=research-suite-add-task]');
+  input('[data-suite-task="1"][data-suite-field=name]','Raw task');
+  input('[data-suite-task="1"][data-suite-row="0"][data-suite-example=prompt]','good');
+  input('[data-suite-task="1"][data-suite-row="0"][data-suite-example=answer]',' morning');
+  input('[data-suite-task="1"][data-suite-field=max_new_tokens]',2);
+  assert.equal($('[data-suite-task="1"][data-suite-format=mode]').value,'raw');
+  assert.equal($('[data-suite-task="1"][data-suite-format=system]'),null);
+  const beforeMixedSuite=(await api('/jobs')).jobs.filter(job=>job.kind==='evaluation_suite').length;
+  const mixedSuite=await researchRun('evaluation_suite',beforeMixedSuite);
+  assert.equal(mixedSuite.tasks[0].prompt_manifest.examples[0].rendered_prompt,'system Answer briefly user hello off assistant ');
+  assert.equal(mixedSuite.tasks[1].prompt_manifest.examples[0].rendered_prompt,'good');
+  assert.deepEqual(mixedSuite.tasks[1].prompt_manifest.prompt_format,{mode:'raw',system:'',template_name:null,enable_thinking:null});
+  assert.equal(mixedSuite.aggregate.primary_confidence_interval.interval,null);
+  assert.ok($('#research-result').textContent.includes('Not estimated'));
+  assert.ok($('#research-result').textContent.includes('only one example'));
+  assert.equal(mixedSuite.restoration.restored,true);
+  assert.equal((await api('/state')).model.revision,0);
+  assert.deepEqual(await sourceHashes(chatModelPath),originalChatHashes);
+  click('[data-tab=edit]');await idle();
+  assert.equal($('.prompt-format-settings'),null);
+  checks.push('mixed raw and native-chat task protocols stay independent, expose insufficient uncertainty and preserve local checkpoint bytes');
+
+  await waitUntil(()=>pollingMetadataConflicts.every(conflict=>conflict.resolvedAtRequest!==null),'documented polling lock conflicts resolve through a successful refresh');
   const finalSources = await sourceHashes(modelsRoot);
   for (const [filename, digest] of Object.entries(originals)) assert.equal(finalSources[filename], digest, 'Original checkpoint bytes changed');
   assert.equal(expectedHttpFailures.length,0,'An expected failure did not occur');
+  assert.ok(directMetadataConflicts.every(conflict=>conflict.resolvedAtAttempt!==null),'Every direct read lock conflict must resolve successfully in the same session');
   assert.equal(pageErrors.length, 0, pageErrors.join('\n'));
   assert.equal(window.document.querySelectorAll('.toast.error').length, 0);
   checks.push('immutable original checkpoint bytes and no JavaScript errors');
-  console.log(JSON.stringify({ status: 'PASS', checks, pageErrors,
+  console.log(JSON.stringify({ status: 'PASS', checks, pageErrors,pollingMetadataConflicts,directMetadataConflicts,
     scope: 'DOM + actual Python/PyTorch backend; no visual-browser verification' }, null, 2));
 } catch (error) {
   console.error(error.stack || error);

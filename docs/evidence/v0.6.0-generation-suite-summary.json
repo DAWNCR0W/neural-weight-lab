@@ -1,0 +1,320 @@
+{
+  "schema": "nwl-reference-evidence-bundle-v1",
+  "status": "completed",
+  "part_size_limit": 96000,
+  "payload": {
+    "schema": "nwl-generation-suite-recovery-summary-v1",
+    "canonical_json_sha256": "b54caa897255fcb55bf542844e5832da8f572b98ef42d628bee03aec661302cb",
+    "canonical_json_bytes": 851006
+  },
+  "declaration": {
+    "path": "v0.6.0-recovery-attempt03-declaration.json",
+    "sha256": "c723f177a8984ad95fe129dffdb6e7551a6eb698a83fd3ac25f8f55c741078f9",
+    "bytes": 8551
+  },
+  "overview": {
+    "attempt_id": "recovery-attempt03",
+    "protocol_sha256": "c7f854cc45484af91aa14a882ed3da690792d2aeefc19f276c393828f20e3e8d",
+    "scope": "Source-bound recovery reproduction of two fixed generated-answer tasks and three fixed conditions per model. The intended cohort was already observed; the original full manifest is unavailable. No fresh holdout, pooling across attempts, winner selection or general ability guarantee.",
+    "models": {
+      "smollm2": {
+        "model": {
+          "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+          "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+          "license": "Apache-2.0"
+        },
+        "cost": {
+          "elapsed_seconds": 547.668843624,
+          "process_peak_rss_bytes": 1473478656
+        },
+        "conditions": {
+          "accepted_policy_or_baseline": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.0,
+            "mean_delta": -0.03125,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": -0.03125,
+              "interval": [
+                -0.125,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable."
+              ]
+            },
+            "regressed_examples": 1,
+            "improved_examples": 0,
+            "worst_task_delta": -0.0625,
+            "worst_example_delta": -1.0
+          },
+          "norm_matched_sign_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.03125,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          },
+          "half_displacement_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.03125,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          }
+        }
+      },
+      "qwen2.5": {
+        "model": {
+          "repository": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+          "license": "Apache-2.0"
+        },
+        "cost": {
+          "elapsed_seconds": 861.6346245560001,
+          "process_peak_rss_bytes": 4004466688
+        },
+        "conditions": {
+          "accepted_policy_or_baseline": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.34375,
+            "current": 0.34375,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          },
+          "norm_matched_sign_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.34375,
+            "current": 0.34375,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          },
+          "half_displacement_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.34375,
+            "current": 0.34375,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          }
+        }
+      }
+    }
+  },
+  "parts": [
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0001.json",
+      "bytes": 58849,
+      "sha256": "ba841aaf036636e7478241d0cb6581742d7c0d4bbca530892df02de14c603e38",
+      "records": 41
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0002.json",
+      "bytes": 54547,
+      "sha256": "8a2c1fc8154532b6c80bee9d728f90d3580b377bc2d5d8b74b2c7d1029051f0e",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0003.json",
+      "bytes": 68635,
+      "sha256": "fb10c0e575227628eb6c9b3441a35c5fa64b0013790fc9df22a3b162d1ec9653",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0004.json",
+      "bytes": 54537,
+      "sha256": "cf679c77866dde4861288094798ef1fa148cff8ce824ef35784a3559d9659e5b",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0005.json",
+      "bytes": 68617,
+      "sha256": "898cd2cf7dcd22f7bdd91ec2dcb7b010f4e6bb556eb214e6442991c193b74f70",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0006.json",
+      "bytes": 54539,
+      "sha256": "7af156e8bfc5a5bdf526ef7af243b0211ae4a787def1c9c14d8e1db04d08447f",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0007.json",
+      "bytes": 74572,
+      "sha256": "dd2e538acb90c14f4cb5e439fdbe40f4ac490d9a3b930f287db6bb4adb97eb0d",
+      "records": 33
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0008.json",
+      "bytes": 42651,
+      "sha256": "f8074722f8de0f8b2749e7b35feed82b578853dd16d3d6baf187f51714c684c7",
+      "records": 20
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0009.json",
+      "bytes": 54731,
+      "sha256": "9fc0fade44f1d01343f70fe4b60c28e76317b6b54a9cbf7367457e16ccc96a62",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0010.json",
+      "bytes": 68742,
+      "sha256": "4b233f1ea623456f4542a8ce2c62c82abc09766951e63ca06425988be7c5f1b3",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0011.json",
+      "bytes": 54731,
+      "sha256": "e7a813b97585a9014c391a57a90171fd74ed79cec840574f6f8f5be19eb41127",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0012.json",
+      "bytes": 69093,
+      "sha256": "f9a1f81477cee5226b3c09ac3566324a14e1b66c91764b02d49b290282493332",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0013.json",
+      "bytes": 54747,
+      "sha256": "4d68bb0336859f333a52b560ad14c373babfdfbeeb385dcbe61e2ca73ab06593",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-suite-summary.parts/part-0014.json",
+      "bytes": 93480,
+      "sha256": "4884bfcf360cc7f30f4e18e27b1733c32f95b5f3fef4a4716b798266600c1043",
+      "records": 25
+    }
+  ],
+  "encoding": "UTF-8 JSON; sorted keys, compact separators, finite numbers; JSON-path records reconstruct every redacted value."
+}

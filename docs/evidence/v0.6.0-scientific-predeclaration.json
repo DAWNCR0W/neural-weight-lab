@@ -1,0 +1,73 @@
+{
+  "schema": "nwl-v06-scientific-predeclaration-v1",
+  "declared_before_new_public_model_measurement": true,
+  "models": ["HuggingFaceTB/SmolLM2-135M-Instruct", "Qwen/Qwen2.5-0.5B-Instruct"],
+  "model_revisions": ["12fd25f77366fa6b3b4b768ec3050bf629380bac", "7ae557604adf67be50417f59c2c2f167def9a775"],
+  "datasets": {
+    "arc": {"repository": "allenai/ai2_arc", "revision": "210d026faf9955653af8916fad021475a3f00453", "configuration": "ARC-Easy", "license": "CC-BY-SA-4.0"},
+    "boolq": {"repository": "google/boolq", "revision": "35b264d03638db9f4ce671b711558bf7ff0f80d5", "license": "CC-BY-SA-3.0"}
+  },
+  "selection": {
+    "seed": 6059,
+    "rule": "Exclude all ARC IDs recorded in v0.3, v0.4 and v0.5. Before selection, retain only inputs whose native chat formatting is exactly token-reproducible for both pinned tokenizers, whose rendered prompt is at most 8192 characters, and whose rendered input plus eight output tokens fits 512 tokens for both models. Sort by ascending SHA-256(seed:task:split:source_id), then source_id. Select the declared counts. Do not score the model, inspect answer balance, replace selected rows or tune settings during selection.",
+    "arc_counts": {"train": 12, "validation": 4, "test": 16},
+    "boolq_counts": {"train": 8, "validation": 16},
+    "boolq_identity": "Pinned source split and zero-based source row index, because this Parquet release has no original example ID.",
+    "overlap_checks": "Reject duplicate selected normalized question/passage inputs and rendered token contexts across all campaign and final-test roles. Compare ARC selected IDs and normalized original question stems with all known historical ARC inputs. Report counts and hashes. Semantic equivalence and external pretraining overlap remain unknown.",
+    "scope": "Shared tokenizer-length-eligible source populations; neither full official benchmark population nor a representative task/model sample."
+  },
+  "format": {
+    "mode": "chat",
+    "system": "",
+    "template_name": null,
+    "enable_thinking": null,
+    "arc": "Answer the question by choosing one option. Reply with only the option label.\n\nQuestion: {original_question}\n{original_label}: {original_choice_text}\n...\nAnswer:",
+    "boolq": "Read the passage and answer the question with only yes or no.\n\nPassage: {original_passage}\n\nQuestion: {original_question}\n\nAnswer:",
+    "arc_answers": "The original correct label, that label followed by a period, or that label in parentheses. No free-text answer extraction.",
+    "boolq_answers": "yes and yes. for true, no and no. for false. No free-text answer extraction.",
+    "target_score": "Mean target-token log probability of the bare correct label or bare yes/no continuation; separate from generated-answer accuracy.",
+    "input_freeze": "Freeze exact rendered strings and token IDs for every model and role before any new public model forward pass. Revalidate exact identity against the product prompt formatter before scientific scores."
+  },
+  "campaign": {
+    "steps": 2,
+    "tensor": "model.norm.weight",
+    "arc_train_roles": "First two rows: step 1 targets; next two: step 1 gate; next two: step 2 targets; next two: step 2 gate; final four: preservation.",
+    "boolq_train_roles": "First four rows: preservation; final four: final audit.",
+    "audit": "Four selected ARC validation rows and four selected BoolQ training audit rows. Final-test rows never enter candidate selection or gates.",
+    "step_size": 0.05,
+    "max_parameters": 64,
+    "max_backtracks": 4,
+    "min_target_gain": 0.0,
+    "max_preserve_drop": 0.01,
+    "max_holdout_drop": 0.01,
+    "max_cumulative_preserve_drop": 0.01,
+    "max_previous_target_drop": 0.01,
+    "max_audit_drop": 0.01,
+    "protect_previous_targets": true
+  },
+  "conditions": ["accepted_policy_or_baseline", "norm_matched_sign_control", "half_displacement_control"],
+  "controls": {
+    "sign_seed": 6421,
+    "sign": "Reuse the existing representable sign randomization algorithm. Share learned support and effective coordinate magnitudes; force the first reversible sign flip only when the seeded draw reproduces the policy. Explicitly report identical or empty controls. This is not an independent isotropic control.",
+    "half": "For every accepted coordinate, quantize old + 0.5 * (new - old) to source storage dtype and drop exactly zero displacements. Report actual norm, support and identity/zero degeneracy. This is a fixed dose control and is not norm matched.",
+    "construction": "Freeze policy and both controls before any final-test scores. If the campaign rejects, all three conditions use the unchanged baseline. Never select a winner on final-test results."
+  },
+  "evaluation": {
+    "tasks": ["arc_generated_label", "boolq_generated_yes_no"],
+    "examples_per_task": 16,
+    "decoding": "greedy",
+    "max_new_tokens": 8,
+    "stop": [],
+    "eos": "Native generation-config EOS list with the runtime's documented fallback.",
+    "primary_metric": "normalized_exact_match",
+    "primary_estimand": "Within each pinned model separately, equal-weight mean of the two fixed tasks: accepted policy minus source checkpoint.",
+    "bootstrap": "1000 paired resamples of questions independently within each fixed task; keep task weights and membership fixed; 95 percent percentile interval; seed 1729.",
+    "secondary": "Per-task accuracy, exact match, token F1, target log probability, improvement/regression counts, worst example and task changes, two fixed control comparisons, generation stop reasons and measured cost.",
+    "multiplicity": "Two model-specific primary estimates are reported separately, without an across-model summary, familywise-error claim or winner selection. Control and secondary comparisons are descriptive.",
+    "repeat_baseline": "The suite compares the source checkpoint with each condition. Repeated source passes must match exactly in outcomes; they are repeated measurements of the same inputs, not additional independent samples."
+  },
+  "environment": {"device": "cpu", "compute_dtype": "float32", "intra_op_threads": 2, "inter_op_threads": 2, "runtime_parameter_limit": 600000000, "known_buffer_budget_mib": 4096, "torch_seed": 1729, "deterministic_algorithms": true},
+  "integrity": "Archive exact executed source bytes before inference. Retain every failed or completed attempt. Any implementation correction requires a new source-bound attempt with the same frozen scientific choices, never outcome-based retuning. Repeated observations are not fresh holdouts.",
+  "integration_recheck": "Also repeat the immutable v0.5 authored GPT-2, SmolLM2 and Qwen2.5 integration protocol under v0.6 implementation hashes; keep historical records unchanged.",
+  "limits": "No semantic paraphrase or same-entity portability study, task/model population inference, automatic semantic labeling, global preservation guarantee, GPU-scale claim or proof of higher general intelligence."
+}

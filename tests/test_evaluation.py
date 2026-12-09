@@ -137,6 +137,7 @@ def test_report_records_hf_distribution_versions_only_for_hf(backend, installed,
     monkeypatch.setattr(evaluation, "_torch", lambda: SimpleNamespace(__version__="test-torch"))
     fake_runtime = SimpleNamespace(
         _backend=backend, _config={}, revision=0, _ensure_model=lambda: None,
+        _eos_ids=lambda: {3},
         _encode=lambda text: [0] if text else [], _context_limit=lambda: 512,
         model=SimpleNamespace(state_dict=lambda: {}),
         workspace=SimpleNamespace(patch=lambda: {"base": {}, "edits": []}),

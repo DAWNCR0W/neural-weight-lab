@@ -11,6 +11,7 @@ import math
 import mmap
 import os
 import shutil
+import stat
 import struct
 import tempfile
 from dataclasses import dataclass
@@ -28,6 +29,10 @@ MAX_HISTORY_CELLS = 250_000
 MAX_HISTORY_TRANSACTIONS = 1_000
 MAX_READ_ELEMENTS = 100_000_000
 MAX_TENSOR_CHUNK_ELEMENTS = 1_048_576
+MAX_NAMED_CHAT_TEMPLATES = 64
+MAX_CHAT_TEMPLATE_BYTES = 1_048_576
+MAX_NAMED_CHAT_TEMPLATE_BYTES = 8 * 1_048_576
+NAMED_CHAT_TEMPLATE_DIRECTORY = "additional_chat_templates"
 PATCH_SCHEMA = "neural-weight-lab.patch.v1"
 # Windows historically reports creation time as st_ctime, unlike POSIX's
 # metadata change time. Cached fingerprints need content verification there.
@@ -97,6 +102,81 @@ def _decode_scalar(value: Any) -> float:
 def _signature(path: Path) -> tuple[int, int, int, int, int]:
     stat = path.stat()
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _stat_signature(value) -> tuple[int, int, int, int, int]:
+    return value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns
+
+
+def _named_chat_template_assets(directory: Path) -> dict[str, tuple]:
+    """Inspect only the bounded native Transformers named-template directory.
+
+    No contents are read here. Reject unexpected entries rather than silently
+    exporting a tokenizer whose available templates differ from its source.
+    """
+    folder = directory / NAMED_CHAT_TEMPLATE_DIRECTORY
+    try:
+        before = folder.lstat()
+    except FileNotFoundError:
+        return {}
+    if not stat.S_ISDIR(before.st_mode):
+        raise ValueError("additional_chat_templates must be a regular directory, not a file or symlink")
+    result, total = {}, 0
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            if len(result) >= MAX_NAMED_CHAT_TEMPLATES:
+                raise ValueError("additional_chat_templates exceeds the 64-file limit")
+            # DirEntry.stat omits inode/device on Windows and can be cached.
+            # Fresh no-follow metadata must match the open file's later fstat.
+            item = os.stat(entry.path, follow_symlinks=False)
+            if not stat.S_ISREG(item.st_mode) or Path(entry.name).suffix != ".jinja":
+                raise ValueError("additional_chat_templates accepts only direct regular .jinja files; symlinks and nested directories are unsupported")
+            if item.st_size > MAX_CHAT_TEMPLATE_BYTES:
+                raise ValueError("A named chat template exceeds the 1 MiB limit")
+            total += item.st_size
+            if total > MAX_NAMED_CHAT_TEMPLATE_BYTES:
+                raise ValueError("Named chat templates exceed the 8 MiB combined limit")
+            result[f"{NAMED_CHAT_TEMPLATE_DIRECTORY}/{entry.name}"] = _stat_signature(item)
+    if _stat_signature(folder.lstat()) != _stat_signature(before):
+        raise ValueError("Named chat template directory changed while inspecting it; reopen the checkpoint")
+    return dict(sorted(result.items()))
+
+
+def _read_named_chat_template(directory: Path, name: str, expected: tuple) -> bytes:
+    """Read an already inventoried asset with a byte bound and no symlink follow."""
+    relative = Path(name)
+    if relative.parent.as_posix() != NAMED_CHAT_TEMPLATE_DIRECTORY or relative.suffix != ".jinja":
+        raise ValueError("Invalid native named chat template path")
+    folder, path = directory / relative.parent, directory / relative
+    descriptor = folder_descriptor = None
+    try:
+        if hasattr(os, "O_NOFOLLOW") and os.open in os.supports_dir_fd:
+            folder_descriptor = os.open(folder, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_DIRECTORY", 0))
+            descriptor = os.open(relative.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder_descriptor)
+            stream = os.fdopen(descriptor, "rb")
+            descriptor = None
+        else:
+            if not stat.S_ISDIR(folder.lstat().st_mode) or not stat.S_ISREG(path.lstat().st_mode):
+                raise ValueError("Named chat templates cannot traverse symlinks")
+            stream = path.open("rb")
+        with stream:
+            if _stat_signature(os.fstat(stream.fileno())) != expected:
+                raise ValueError("A named chat template changed before reading; reopen the checkpoint")
+            payload = stream.read(MAX_CHAT_TEMPLATE_BYTES + 1)
+            if len(payload) > MAX_CHAT_TEMPLATE_BYTES:
+                raise ValueError("A named chat template exceeds the 1 MiB limit")
+            if _stat_signature(os.fstat(stream.fileno())) != expected:
+                raise ValueError("A named chat template changed while reading; reopen the checkpoint")
+        if not stat.S_ISDIR(folder.lstat().st_mode) or not stat.S_ISREG(path.lstat().st_mode) or _signature(path) != expected:
+            raise ValueError("Named chat template files changed while reading; reopen the checkpoint")
+        return payload
+    except OSError as exc:
+        raise ValueError("Could not read a regular local named chat template without following symlinks") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        if folder_descriptor is not None:
+            os.close(folder_descriptor)
 
 
 def _file_sha256(path: Path) -> str:
@@ -689,6 +769,8 @@ class TensorWorkspace:
                 stage.unlink()
                 stage = None
             else:
+                base = self.source if self.source.is_dir() else self.source.parent
+                template_assets = _named_chat_template_assets(base)
                 stage = Path(tempfile.mkdtemp(prefix=".nwl-export-", dir=destination.parent))
                 paths = {}
                 for key, shard in self._shards.items():
@@ -698,7 +780,6 @@ class TensorWorkspace:
                     paths[key] = output
                 # Copy inert config/tokenizer assets only. Never copy executable model
                 # code, pickle checkpoints, environment files, or escaping symlinks.
-                base = self.source if self.source.is_dir() else self.source.parent
                 known_assets = {"config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
                                 "special_tokens_map.json", "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt",
                                 "tokenizer.model", "spiece.model", "sentencepiece.bpe.model", "vocab.bpe",
@@ -712,9 +793,21 @@ class TensorWorkspace:
                         if item.name.endswith(".safetensors.index.json") and item != self._index:
                             continue
                         shutil.copyfile(item, stage / item.name)
+                template_hashes = {}
+                for name, signature in template_assets.items():
+                    payload = _read_named_chat_template(base, name, signature)
+                    output = stage / name
+                    output.parent.mkdir(exist_ok=True)
+                    output.write_bytes(payload)
+                    template_hashes[name] = hashlib.sha256(payload).digest()
                 self._write_overlay(paths)
                 self._ensure_unchanged()
                 self._verify_cached_bytes()
+                if _named_chat_template_assets(base) != template_assets:
+                    raise ValueError("Named chat template files changed during export; reopen the checkpoint")
+                for name, signature in template_assets.items():
+                    if hashlib.sha256(_read_named_chat_template(base, name, signature)).digest() != template_hashes[name]:
+                        raise ValueError("Named chat template contents changed during export; reopen the checkpoint")
                 if destination.exists():
                     raise FileExistsError("Export destination appeared while exporting.")
                 os.rename(stage, destination)

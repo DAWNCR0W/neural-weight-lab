@@ -1,0 +1,219 @@
+{
+  "schema": "nwl-reference-partial-evidence-bundle-v1",
+  "status": "incomplete",
+  "part_size_limit": 96000,
+  "payload": {
+    "schema": "nwl-generation-suite-recovery-partial-v1",
+    "canonical_json_sha256": "a8462965511d3e4712efd547a8f8f508dc3202c1fa569ee69b70075569010d59",
+    "canonical_json_bytes": 418184
+  },
+  "declaration": {
+    "path": "v0.6.0-recovery-declaration.json",
+    "sha256": "f9f5e26be643969d5c86a79173c0ea28b28ae0551896a10a68efabff61644a76",
+    "bytes": 4068
+  },
+  "overview": {
+    "attempt_id": "recovery-attempt02",
+    "protocol_sha256": "c7f854cc45484af91aa14a882ed3da690792d2aeefc19f276c393828f20e3e8d",
+    "scope": "Preserved incomplete recovery attempt02. SmolLM2 completed all three fixed conditions. Qwen2.5 exited with observed code 137; the cause and forward count are unknown, no condition result completed, and restoration could not be verified. This record is not a completed two-model study, a fresh holdout, or an independent pooled observation.",
+    "models": {
+      "smollm2": {
+        "model": {
+          "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+          "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+          "license": "Apache-2.0"
+        },
+        "cost": {
+          "elapsed_seconds": 633.921677011,
+          "process_peak_rss_bytes": 1519017984
+        },
+        "conditions": {
+          "accepted_policy_or_baseline": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.0,
+            "mean_delta": -0.03125,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": -0.03125,
+              "interval": [
+                -0.125,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable."
+              ]
+            },
+            "regressed_examples": 1,
+            "improved_examples": 0,
+            "worst_task_delta": -0.0625,
+            "worst_example_delta": -1.0
+          },
+          "norm_matched_sign_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.03125,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          },
+          "half_displacement_control": {
+            "primary_metric": "normalized_exact_match",
+            "examples": 32,
+            "baseline": 0.03125,
+            "current": 0.03125,
+            "mean_delta": 0.0,
+            "primary_confidence_interval": {
+              "method": "Stratified paired-example percentile bootstrap of the equal-weight fixed-task mean",
+              "confidence": 0.95,
+              "samples": 1000,
+              "seed": 1729,
+              "task_count": 2,
+              "example_count": 32,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "task_resampling": false,
+              "assumption": "Examples are representative independent sampling units within each task, and task samples are independent. Task weights and task membership remain fixed; no task/model/ability-population uncertainty is estimated.",
+              "status": "estimated",
+              "warnings": [
+                "At least one task has fewer than 20 examples; small-sample percentile intervals can be unstable.",
+                "The observed stratified bootstrap is degenerate; it does not establish zero population uncertainty."
+              ]
+            },
+            "regressed_examples": 0,
+            "improved_examples": 0,
+            "worst_task_delta": 0.0,
+            "worst_example_delta": 0.0
+          }
+        }
+      },
+      "qwen2.5": {
+        "status": "incomplete",
+        "model": {
+          "repository": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+          "license": "Apache-2.0"
+        },
+        "aggregate": null,
+        "completed_conditions": [],
+        "model_forward_passes_before_termination": null,
+        "external_observation_sha256": "8495d17658d763c74efce626b61eee8927449fb8087a33434c7480bbdc5c5e29",
+        "external_observation": {
+          "schema": "nwl-external-process-observation-v1",
+          "attempt": "recovery-attempt02",
+          "model": "qwen2.5",
+          "observed_on": "2026-12-09",
+          "observer": "Parent execution tool after the process exited",
+          "command_session_id": 56462,
+          "tool_chunk_id": "ae0960",
+          "exit_code": 137,
+          "termination": "External SIGKILL; Python did not produce a failure or completion summary",
+          "confirmed_cause": null,
+          "memory_pressure_suspected": true,
+          "context": "Observed available host memory was approximately 3.8 to 4.1 GB before this run; an earlier Qwen reference reported roughly 4.0 GB peak RSS. This suggests but does not establish an out-of-memory kill. No kernel diagnostic was captured.",
+          "model_forward_passes_before_termination": null,
+          "completed_condition_artifacts": [],
+          "parent_tool_output": "/bin/bash: line 1:     5 Killed                  OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 /tmp/nwl-v06-env/bin/python -u scripts/validate_generation_suite_reference.py --cache /workspace/scratch/95c0b9161acc/nwl-v06-assets --output /workspace/scratch/95c0b9161acc/nwl-v06-generation-recovery-attempt02 --execute-model qwen2.5 > /workspace/scratch/95c0b9161acc/nwl-v06-generation-recovery-attempt02/qwen2.5.log 2>&1",
+          "remaining_files": {
+            "prompt-manifest.json": {
+              "bytes": 197405,
+              "sha256": "7c19dc824602e8339bb5c29201b35ea7bf3b4b601d5b6dcb13928bcab5bdf119"
+            },
+            "execution-started.json": {
+              "bytes": 92,
+              "sha256": "d43f390528106dd4eae6c1d06f421a7c6d1ab338c3139349da0cdea1cac4a40e"
+            }
+          },
+          "log": {
+            "bytes": 50,
+            "sha256": "aaa09aab886de1f83917ae74ece127a8014d80045ef3ee7b773ad46683d03832"
+          },
+          "source_code_unchanged": true,
+          "full_loaded_state_restoration_verified": false,
+          "aggregate": null,
+          "retry_basis": "Infrastructure termination with no completed Qwen condition result, not outcome-based candidate or data selection."
+        }
+      }
+    }
+  },
+  "parts": [
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0001.json",
+      "bytes": 54026,
+      "sha256": "6c303b7eb01173ddb7ec28e3ecf7b62005dce6bbcf3ab355e38b6b576972bcfe",
+      "records": 41
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0002.json",
+      "bytes": 54734,
+      "sha256": "a8fb9ff03265ed59dc978fe520f295b85c699acf67db59c8efdbef4623fea61a",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0003.json",
+      "bytes": 68748,
+      "sha256": "1c1ba5a9ab847fae8e839184b1645c1657d57d6d994126442a9bb3e9e92121c4",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0004.json",
+      "bytes": 54744,
+      "sha256": "9269fff28c45a7d9ab6e09fff1a7be1e88f8c9b8f54c35358e2c75488b81e817",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0005.json",
+      "bytes": 69103,
+      "sha256": "5e145ddc70de5b0094fec6fe667ed0d8a6bbd298025f65f92880cc78037b5c4f",
+      "records": 21
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0006.json",
+      "bytes": 54753,
+      "sha256": "d61fcd69370d6034b8a3813e09e309527b9b8dcb68ec5c68ecfd5e8f24c5a254",
+      "records": 1
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0007.json",
+      "bytes": 73077,
+      "sha256": "c1b8dab44834340b1d4929c3e5a79e45428dd8b534f75385574678f5a799490a",
+      "records": 24
+    }
+  ],
+  "encoding": "UTF-8 JSON; sorted keys, compact separators, finite numbers; JSON-path records reconstruct every redacted value."
+}

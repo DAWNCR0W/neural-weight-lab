@@ -1,4 +1,4 @@
-# Analysis design and reproducibility · v0.5
+# Analysis design and reproducibility · v0.6
 
 ## Data flow
 

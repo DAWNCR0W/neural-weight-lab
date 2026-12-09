@@ -7,11 +7,18 @@ from __future__ import annotations
 import ast
 from email.parser import BytesParser
 import hashlib
+import importlib.util
 from pathlib import Path
 import re
 import tarfile
 import tomllib
 import zipfile
+
+
+_BUNDLE_SPEC = importlib.util.spec_from_file_location(
+    "nwl_release_evidence", Path(__file__).with_name("publish_reference_evidence.py"))
+_BUNDLE_MODULE = importlib.util.module_from_spec(_BUNDLE_SPEC)
+_BUNDLE_SPEC.loader.exec_module(_BUNDLE_MODULE)
 
 
 def main():
@@ -75,22 +82,55 @@ def main():
                 prefix + "docs/evidence/v0.5.0-multimodel-attempt01-summary.json",
                 prefix + "docs/evidence/v0.5.0-multimodel-summary.json",
                 prefix + "docs/evidence/v0.5.0-qwen-arc-summary.json",
+                prefix + "docs/validation-v0.6.md",
+                prefix + "docs/evaluation-suites.md",
+                prefix + "docs/prompt-formats.md",
+                prefix + "docs/generation-suite-reference-validation.md",
+                prefix + "docs/v0.6-research-sources.md",
+                prefix + "docs/v0.6-recovery.md",
+                prefix + "docs/evidence/v0.6.0-scientific-predeclaration.json",
+                prefix + "docs/evidence/v0.6.0-recovery-declaration.json",
+                prefix + "docs/evidence/v0.6.0-recovery-attempt03-declaration.json",
+                prefix + "docs/evidence/v0.6.0-generation-recovery-attempt02-partial.json",
+                prefix + "docs/evidence/v0.6.0-multimodel-attempt01-summary.json",
+                prefix + "docs/evidence/v0.6.0-multimodel-summary.json",
+                prefix + "docs/evidence/v0.6.0-generation-suite-summary.json",
                 prefix + "examples/holdout-demo.jsonl",
                 prefix + "examples/multiple-choice-demo.json",
                 prefix + "examples/edit-campaign-demo.json",
                 prefix + "examples/replication-demo.json",
                 prefix + "examples/semantic-validation-demo.json",
+                prefix + "examples/evaluation-suite-demo.json",
                 prefix + "tests/ui/smoke.mjs",
                 prefix + "tests/ui/make_external_sae.py",
+                prefix + "tests/ui/make_chat_model.py",
                 prefix + "scripts/validate_arc_reference.py",
                 prefix + "scripts/validate_external_sae_reference.py",
                 prefix + "scripts/validate_replication_reference.py",
                 prefix + "scripts/validate_semantic_reference.py",
                 prefix + "scripts/validate_framework_alignment_reference.py",
                 prefix + "scripts/validate_multimodel_reference.py",
+                prefix + "scripts/validate_generation_suite_reference.py",
+                prefix + "scripts/publish_reference_evidence.py",
+                prefix + "scripts/run_reference_recovery.py",
+                prefix + ".github/workflows/reference-recovery.yml",
+                prefix + "scripts/archive_reference_artifacts.py",
+                prefix + f"docs/evidence/v{version}-workflow-artifacts.json",
                 prefix + "scripts/check_repository_language.py",
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}
+    evidence_root = root / "docs" / "evidence"
+    try:
+        payload, evidence_files = _BUNDLE_MODULE.verify_bundle(evidence_root / "v0.6.0-generation-suite-summary.json")
+        declaration_bytes = _BUNDLE_MODULE.read_regular(root / _BUNDLE_MODULE.HOSTED_DECLARATION)
+        if (_BUNDLE_MODULE.digest(declaration_bytes) != _BUNDLE_MODULE.HOSTED_DECLARATION_SHA256
+                or payload.get("schema") != _BUNDLE_MODULE.PAYLOAD_SCHEMA or payload.get("status") != "completed"
+                or payload.get("attempt_id") != "recovery-attempt03"
+                or payload.get("recovery_declaration") != _BUNDLE_MODULE._json(declaration_bytes)):
+            raise ValueError("The release requires completed attempt03 and its immutable declaration")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"Source evidence bundle is incomplete or invalid: {exc}") from exc
+    required.update(prefix + "docs/evidence/" + name for name in evidence_files)
     with tarfile.open(source) as archive:
         listed = archive.getmembers()
         members = {member.name: member for member in listed}

@@ -1,14 +1,14 @@
-# Nine goals: v0.5.0 implementation status and next validation
+# Nine goals: v0.6.0 implementation status and next validation
 
-As of **2026-12-08**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
+As of **2026-12-09**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
 
 ## Current status of the nine original goals
 
-| Goal | Working scope in v0.5.0 | Remaining scope and assessment |
+| Goal | Working scope in v0.6.0 | Remaining scope and assessment |
 |---|---|---|
 | Inspect and edit every weight value | Partial inspection/editing of F16/BF16/F32/F64 in single and sharded SafeTensors, sparse overlays, undo/redo, patches, and separate checkpoint export | **Implemented within supported formats.** Integer/bool tensors are read-only. GGUF, packed 4/8-bit, Float8, and universal model-format support remain unavailable. |
 | Calculate output sensitivity of individual weights | Derivatives of specified input/target scores, per-coordinate measurements, and directional finite-difference/curvature estimates using actual dtype-rounded changes | **Restricted analysis implemented.** No sensitivity map for every input across the full model, general blockwise differentiation of large tensors, or global approximation-error guarantee. |
-| Measure actual performance before and after edits | Greedy exact/normalized answer match, token F1, target log probability on explicit splits, source versus cumulative edits, per-example/group/worst changes, paired bootstrap, an optional lm-evaluation-harness adapter, conditional multiple-choice scores, a pinned ARC importer, and fixed-cell replication with shared-question uncertainty | **Evaluation foundation implemented.** Broad official public-benchmark runs, isolated code execution, and validation on large models are next steps. |
+| Measure actual performance before and after edits | Greedy exact/normalized answer match, token F1, separate target log probability, fixed multi-task suites with native raw/chat input identities and within-task uncertainty, source versus cumulative edits, partial evidence, an optional lm-evaluation-harness adapter, conditional multiple-choice scores, a pinned ARC importer, and fixed-cell replication | **Bounded multi-task evaluation implemented.** Broad official public-benchmark runs, semantic paraphrases, isolated code execution, and validation on large models remain next steps. |
 | Extract weight candidates related to a particular ability | Gradient ranking/ablation on supplied examples, clean/corrupt activation patching, and contrastive activation profiles with discovery/holdout splits | **Conditional candidate extraction implemented.** An activation effect does not establish an independent ability circuit or a scalar weight's unique meaning. |
 | Automatically classify the semantics of weight groups | Train a small ReLU SAE separately from numerical SVD; convert a supported external SAE; test declared feature hypotheses with discovery-only calibration, held-out counterexamples, component removal/addition and controls | **Bounded semantic-hypothesis validation implemented.** SAE features are activation directions. Labels remain unverified hypotheses; automatic invariant semantic classification of weight groups remains unimplemented. |
 | Predict side effects of edits | Local first-order approximations, directional numerical curvature, worst measured preservation-example/group changes, holdout approval of a selected candidate, and previous-target/preservation/final-audit checks for cumulative edits | **Partially implemented within supplied conditions.** Cannot predict every interaction under new distributions, long generations, or cumulative edits. |
@@ -17,6 +17,24 @@ As of **2026-12-08**. This document distinguishes working repository features fr
 | Improve one intelligence without losing other abilities | Projection onto per-example preservation-score tangent constraints, trust radius/backtracking, worst-change criteria, holdout approval or rejection of one candidate, and cumulative constraints/retention matrices for frozen sequential campaigns | **Empirically constrained editing implemented; the general goal remains research.** No guarantee of preserving abilities outside the sample, creating new intelligence, or avoiding harm to every ability. |
 
 See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](interpretability.md) for execution instructions and schemas. The [research notes](research-notes.md) connect the design to the research.
+
+## Generated-answer suites and input integrity in v0.6
+
+- **Several fixed tasks, one explicit comparison:** Declare up to eight tasks and 256 selected examples, with at most 1,024 declared rows. Prepare every task before scientific scores; compare original weights with the same initial current overlay. Keep task-level accuracy and regressions visible. The primary interval resamples paired questions within each fixed task; it does not estimate uncertainty over all abilities or model architectures.
+- **Explicit native chat:** Raw stays the default. Generated-answer evaluation can use a local native chat template, optional system message, named template and supported thinking option. Freeze exact rendered inputs and token IDs. Preserve named-template source files on export. Reject known stochastic tokenization and do not duplicate special tokens or silently truncate inputs.
+- **Consistent decoding:** Actual evaluation honors the native generation-config EOS list. Source and current receive the same frozen input and decoding settings. Changed format, correct-label likelihood and generated-answer correctness remain distinct quantities.
+- **Retained observations:** Failures and cancellation preserve completed tasks and available current-task baseline evidence with no suite aggregate. Completed observations remain available if journal/output persistence fails. The UI keeps task setup under Compare effects, with collapsed format settings, progress and downloadable incomplete evidence.
+- **Source-bound public study:** The [generated-answer reference protocol](generation-suite-reference-validation.md) freezes two public tasks, two pinned models, a campaign and two controls before final outcomes. Historical ARC IDs are excluded, and exact executed sources are archived before inference. Completed hosted recovery-attempt03 retains the SmolLM2 policy regression (1/32 to 0/32), unchanged Qwen2.5 answers (11/32), controls and complete restoration checks. The immutable [v0.6 predeclaration](evidence/v0.6.0-scientific-predeclaration.json) explicitly excludes universal preservation and task/model-population claims.
+- **Auditable recovery and distribution:** The unavailable original generation record, preserved original integration summary and incomplete local attempt02 remain distinct from completed hosted attempt03. The corrected source passes all eight recorded integration checks for each of GPT-2, SmolLM2 and Qwen2.5. A shared 17-file pre-inference archive covers the exact 11-file integration subset. The [recovery record](v0.6-recovery.md) binds the 14-part numerical bundle and six original artifact ZIPs, retained with attribution in a separate release asset beyond Actions' 30-day expiration.
+
+The [v0.6 source review](v0.6-research-sources.md) links native input protocols,
+autoregressive evaluation, locality metrics and portability to concrete
+implementation decisions. A completed software path or a higher continuation
+score does not by itself establish improved generated-answer ability. The
+current recovery preserves that distinction: SmolLM2's likelihood improves
+while a complete-answer formatting regression lowers its measured accuracy.
+The intended cohort was already observed; recovery attempts are not new
+independent holdouts and are never pooled to increase the sample size.
 
 ## Practical execution and workflow work in v0.5
 
@@ -45,11 +63,11 @@ The [v0.5 primary-source review](v0.5-research-sources.md) connects real decodin
 - **External SAEs:** Provide a standard/ReLU converter validating original configuration and weight hashes, explicit formulas, and model/module/revision binding. Unknown training overlap is reported as `null`. The [public GPT-2 SAE measurement](external-sae-reference-validation.md) checks formula parity and results on the captured HF activations, not equivalence to the original TransformerLens execution.
 - **Real checkpoint compatibility:** Resolve base-model prefixes unambiguously and check that official GPT-2 legacy causal masks exactly match the architecture. Do not pretend that edited derived masks affect execution. Do not convert or overwrite source files.
 
-Next priorities after the v0.5 implementation and evidence are:
+Next priorities after the v0.6 implementation and evidence are:
 
 | Priority | Concrete next experiment or implementation | Acceptance criterion |
 |---|---|---|
-| 1. Multiple-task editing evidence | Predeclare another licensed task and untouched inputs, actual decoded-answer scoring, multiple fixed controls and same-entity/paraphrase probes | Report every condition, actual accuracy and worst preservation outcomes, resource cost and uncertainty appropriate to the sampling design; do not select a winner on the final test |
+| 1. Portability and broader editing evidence | The fixed ARC/BoolQ generation suite and two controls are implemented and measured; next add explicitly grouped related-input probes, longer outputs and additional data cohorts | Preserve authored case/example identities, resample shared cases together, and report correctness, worst preservation outcomes, cost and uncertainty. Treat authored instruction variants separately from independently validated semantic paraphrases; do not retune policies or select a winner on the final test |
 | 2. Identifiable SAE training space | Obtain an artifact with explicit original training BOS/hook/folding/centering metadata or train a small matched artifact | Execute that exact pipeline, compare activations and interventions independently, and bind the artifact only if the predefined contract passes |
 | 3. Semantic replication | Use independently authored/curated labels, paraphrases and negative controls across layers and dictionary sizes | Freeze candidate selection before holdout; reproduce detection and target/preservation effects across disjoint inputs; retain absorption and counterexamples; measure metric repeatability |
 | 4. Numerical alignment diagnosis | Isolate attention/softmax rounding causes of the raw GPT-2 maximum-error miss | Keep existing failed evidence immutable. A new protocol may declare different kernels/metrics before new inference, but must not retroactively widen the old tolerance |
@@ -145,7 +163,15 @@ This does not prove robustness to floating-point rounding, upstream weight edits
 
 ## Completion and reporting principles
 
-v0.5 results are linked to the [current validation record](validation-v0.5.md), [model compatibility contract](model-compatibility.md), [native-family tests](../tests/test_model_compatibility.py), [readiness API/CLI tests](../tests/test_model_readiness_api_cli.py), and [public-model protocol](multimodel-reference-validation.md).
+Current v0.6 results are linked to the [validation record](validation-v0.6.md),
+[generated-answer study](generation-suite-reference-validation.md),
+[recovery provenance](v0.6-recovery.md), [suite contract](evaluation-suites.md)
+and [native input contract](prompt-formats.md). Completed software execution,
+current-source integration and measured ability outcomes remain separate
+acceptance gates. The 46 real-backend DOM groups establish the exercised UI
+behavior, not CSS/mobile rendering or accessibility compliance.
+
+Historical v0.5 results are linked to the [v0.5 validation record](validation-v0.5.md), [model compatibility contract](model-compatibility.md), [native-family tests](../tests/test_model_compatibility.py), [readiness API/CLI tests](../tests/test_model_readiness_api_cli.py), and [public-model protocol](multimodel-reference-validation.md).
 
 Historical v0.4 results are linked to the [v0.4 validation record](validation-v0.4.md), [replication tests](../tests/test_replication.py), [semantic tests](../tests/test_semantic_validation.py), [actual framework tests](../tests/test_framework_alignment.py), and [API/CLI integration](../tests/test_v04_api_cli.py).
 

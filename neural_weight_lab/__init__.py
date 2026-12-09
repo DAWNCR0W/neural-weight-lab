@@ -1,3 +1,3 @@
 """Neural Weight Lab: local, evidence-backed weight experiments."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

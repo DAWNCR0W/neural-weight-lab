@@ -34,6 +34,7 @@ from .tensors import TensorWorkspace
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
 MAX_EXPERIMENTS = 1000
+MAX_EXPERIMENT_BYTES = 16 * 1024 * 1024
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")
 
 
@@ -178,11 +179,14 @@ def _inside(root: Path, value: str) -> Path:
     return path
 
 
-def _atomic_json(path: Path, value: Any) -> None:
+def _atomic_json(path: Path, value: Any, *, serialized: str | None = None) -> None:
     temp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
         with temp.open("x", encoding="utf-8") as stream:
-            json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
+            if serialized is None:
+                json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
+            else:
+                stream.write(serialized)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temp, path)
@@ -297,8 +301,6 @@ class Lab:
         payload = json.dumps(patch, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
         snapshot_id = hashlib.sha256(payload).hexdigest()
         snapshot_path = self.snapshots_dir / f"{snapshot_id}.json"
-        if not snapshot_path.exists():
-            _atomic_json(snapshot_path, patch)
         record = {
             "id": uuid.uuid4().hex,
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -314,14 +316,24 @@ class Lab:
             "runtime_provenance": self.require_runtime().provenance(),
             "evidence_scope": "Supplied examples on this checkpoint revision; no universal guarantees.",
         }
-        _atomic_json(self.journal_dir / f"{record['created_at'].replace(':', '-')}_{record['id']}.json", record)
+        # Token manifests contain many small integers. Indented serialization
+        # can exceed the reader's budget even when the complete report fits its
+        # own limit. Check the exact compact record, including inputs/metadata,
+        # before publishing either file; keep snapshot identity/format intact.
+        serialized = json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        if len(serialized.encode("utf-8")) > MAX_EXPERIMENT_BYTES:
+            raise ValueError("Complete experiment journal record exceeds the 16 MiB storage and retrieval budget")
+        if not snapshot_path.exists():
+            _atomic_json(snapshot_path, patch)
+        _atomic_json(self.journal_dir / f"{record['created_at'].replace(':', '-')}_{record['id']}.json", record,
+                     serialized=serialized)
         return record
 
     def experiments(self) -> list:
         records = []
         for path in sorted(self.journal_dir.glob("*.json"), reverse=True)[:MAX_EXPERIMENTS]:
             try:
-                if path.is_symlink() or path.stat().st_size > 16 * 1024 * 1024:
+                if path.is_symlink() or path.stat().st_size > MAX_EXPERIMENT_BYTES:
                     continue
                 records.append(json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError):

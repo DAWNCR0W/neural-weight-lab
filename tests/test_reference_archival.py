@@ -1,0 +1,471 @@
+"""Offline archive integrity fixtures, with no model execution or real downloads."""
+import copy
+import hashlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import shutil
+import stat
+import struct
+import warnings
+import zipfile
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def archival(monkeypatch):
+    spec = importlib.util.spec_from_file_location("nwl_archive_fixture", ROOT / "scripts/archive_reference_artifacts.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    return module
+
+
+def _write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(json.dumps(value, sort_keys=True, indent=2).encode() + b"\n")
+
+
+def _zip(path, entries, compression=zipfile.ZIP_DEFLATED):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        with zipfile.ZipFile(path, "w", compression=compression) as archive:
+            for name, value in entries:
+                archive.writestr(name, value)
+
+
+def _fixture(module, monkeypatch, root, version="0.6.0"):
+    root.mkdir()
+    monkeypatch.setattr(module, "ROOT", root)
+    (root / "pyproject.toml").write_text(f'[project]\nname = "neural-weight-lab"\nversion = "{version}"\n', encoding="utf-8")
+    local = root / "original-artifacts"
+    local.mkdir()
+    run_id = "123456"
+    commit = hashlib.sha1(b"Authored offline source identity; no workflow was executed.").hexdigest()
+    manifest = {"schema": module.SCHEMA, "version": version, "repository": module.REPOSITORY, "run_id": run_id,
+                "source_commit": commit, "artifact_set_complete": True, "current_run_verified": True, "artifacts": []}
+    job = {"schema": "nwl-hosted-job-observation-v1" if version == "0.6.0" else "nwl-linked-hosted-job-observation-v1",
+           "attempt": "recovery-attempt03" if version == "0.6.0" else "linked-reference-attempt01",
+           "repository": module.REPOSITORY, "run_id": run_id, "source_commit": commit, "run_attempt": "1",
+           "ref": "refs/heads/research/v06-recovery-attempt03" if version == "0.6.0"
+                  else "refs/heads/research/v07-linked-reference-attempt01",
+           "job_status": "success", "fixture_scope": "Authored offline archive verification only."}
+    for index, name in enumerate(sorted(module.expected_artifacts(version, run_id)), 1):
+        artifact = local / (name + ".zip")
+        job_name = "shared-freeze" if "-shared-freeze-" in name else "generation" if "-generation-" in name else "integration"
+        model = next((key for key in ("gpt2", "smollm2", "qwen2.5") if f"-{key}-" in name), None)
+        observation = {**job, "job": job_name}
+        record_path = (f"attempt/{model}/fixed-candidates.json" if job_name == "generation" else
+                       f"integration/{model}/raw-result.json" if job_name == "integration" else "attempt/frozen-plan.json")
+        entries = [("NOTICE.md", "Authored fixture notice; no third-party benchmark data.\n"),
+                   ("workflow-job-observation.json", module.canonical(observation)),
+                   (record_path, module.canonical({"changes": [{"tensor": "authored", "indices": [0],
+                                                                "old_value": 1.0, "new_value": 1.125}]}))]
+        if job_name == "integration":
+            entries.append((f"integration/{model}/recovery-freeze-observation.json", module.canonical({
+                **observation, "schema": "nwl-integration-recovery-freeze-observation-v1", "model": model})))
+        _zip(artifact, entries)
+        content = artifact.read_bytes()
+        manifest["artifacts"].append({"id": index, "name": name, "bytes": len(content), "sha256": module.digest(content)})
+    path = root / f"docs/evidence/v{version}-workflow-artifacts.json"
+    _write_json(path, manifest)
+    dist = root / "dist"
+    dist.mkdir()
+    checksums = []
+    # This helper assumes prepare_release has validated actual distributions.
+    # These files exercise only its independent checksum-preservation boundary.
+    for name in (f"neural_weight_lab-{version}-py3-none-any.whl", f"neural_weight_lab-{version}.tar.gz"):
+        content = ("Authored preverified distribution checksum fixture: " + name).encode()
+        (dist / name).write_bytes(content)
+        checksums.append(f"{module.digest(content)}  {name}\n")
+    (dist / "SHA256SUMS.txt").write_text("".join(checksums), encoding="ascii")
+    (dist / "release-version.txt").write_text(version + "\n", encoding="ascii")
+    output = dist / f"neural_weight_lab-{version}-reference-evidence.zip"
+    return path, local, output, manifest
+
+
+def _rewrite_artifact(module, manifest_path, local, manifest, entries, compression=zipfile.ZIP_DEFLATED):
+    entry = manifest["artifacts"][0]
+    path = local / (entry["name"] + ".zip")
+    _zip(path, entries, compression)
+    content = path.read_bytes()
+    entry.update(bytes=len(content), sha256=module.digest(content))
+    _write_json(manifest_path, manifest)
+    return path
+
+
+@pytest.mark.parametrize("version,count", [("0.6.0", 6), ("0.7.0", 3)])
+def test_original_archives_are_preserved_deterministically_and_checksums_extended(archival, monkeypatch, tmp_path, version, count):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "first", version)
+    initial_checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    originals = {entry["name"]: (local / (entry["name"] + ".zip")).read_bytes() for entry in manifest["artifacts"]}
+    monkeypatch.setattr(archival, "download_artifact", lambda *_args: pytest.fail("Offline archival must not download"))
+    monkeypatch.setattr(zipfile.ZipFile, "extract", lambda *_args, **_kwargs: pytest.fail("Archives must never be extracted"))
+    monkeypatch.setattr(zipfile.ZipFile, "extractall", lambda *_args, **_kwargs: pytest.fail("Archives must never be extracted"))
+    result = archival.archive_artifacts(path, version, output, local)
+    assert result["artifacts"] == count and result["original_archives_unchanged"] is True
+    assert result["inference_executed"] is False
+    with zipfile.ZipFile(output) as outer:
+        assert len(outer.namelist()) == count + 4
+        assert outer.read("workflow-artifacts.json") == path.read_bytes()
+        verification = json.loads(outer.read("archive-verification.json"))
+        assert verification["archives_extracted"] is False
+        assert verification["original_manifest_sha256"] == archival.digest(path.read_bytes())
+        assert len(verification["artifacts"]) == count
+        assert b"historical" in outer.read("README.md") and b"30-day" in outer.read("README.md")
+        assert b"Attribution-ShareAlike 3.0" in outer.read("ATTRIBUTION.md")
+        for name, content in originals.items():
+            assert outer.read("artifacts/" + name + ".zip") == content
+            assert (local / (name + ".zip")).read_bytes() == content
+        assert all(info.date_time == (1980, 1, 1, 0, 0, 0) for info in outer.infolist())
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == initial_checksums + f"{result['sha256']}  {output.name}\n".encode()
+    assert archival.digest(output.read_bytes()) == result["sha256"]
+    second = tmp_path / "second-dist"
+    second.mkdir()
+    for name in (f"neural_weight_lab-{version}-py3-none-any.whl", f"neural_weight_lab-{version}.tar.gz", "release-version.txt"):
+        shutil.copyfile(output.parent / name, second / name)
+    (second / "SHA256SUMS.txt").write_bytes(initial_checksums)
+    repeated = archival.archive_artifacts(path, version, second / output.name, local)
+    assert repeated["sha256"] == result["sha256"]
+    with pytest.raises(FileExistsError, match="overwritten"):
+        archival.archive_artifacts(path, version, output, local)
+
+
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0"])
+def test_windows_crlf_markers_preserve_original_checksum_prefix_and_artifact_bytes(archival, monkeypatch, tmp_path, version):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
+    marker = (version + "\r\n").encode("ascii")
+    (output.parent / "release-version.txt").write_bytes(marker)
+    checksums_path = output.parent / "SHA256SUMS.txt"
+    original_checksums = b"\r\n".join(checksums_path.read_bytes().splitlines()) + b"\r\n"
+    checksums_path.write_bytes(original_checksums)
+    originals = {entry["name"]: (local / (entry["name"] + ".zip")).read_bytes() for entry in manifest["artifacts"]}
+    monkeypatch.setattr(archival, "download_artifact", lambda *_args: pytest.fail("CRLF verification must remain offline"))
+    result = archival.archive_artifacts(path, version, output, local)
+    assert (output.parent / "release-version.txt").read_bytes() == marker
+    assert checksums_path.read_bytes() == original_checksums + f"{result['sha256']}  {output.name}\n".encode()
+    with zipfile.ZipFile(output) as archive:
+        for name, content in originals.items():
+            assert archive.read("artifacts/" + name + ".zip") == content
+            assert (local / (name + ".zip")).read_bytes() == content
+    assert result["original_archives_unchanged"] is True and result["inference_executed"] is False
+
+
+@pytest.mark.parametrize("marker", [b"0.6.0", b"0.6.0\r", b"0.6.0 \r\n", b"0.6.0\r\n\r\n", b"0.6.0\nignored\n"])
+def test_version_marker_rejects_every_form_except_exact_lf_or_crlf(archival, monkeypatch, tmp_path, marker):
+    _, _, output, _ = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    (output.parent / "release-version.txt").write_bytes(marker)
+    with pytest.raises(ValueError, match="Prepared distribution version"):
+        archival.verify_distributions(output.parent, "0.6.0")
+
+
+@pytest.mark.parametrize("change", ["version", "repository", "run", "commit", "complete", "verified", "missing", "duplicate_id",
+                                    "duplicate_name", "wrong_name", "oversize", "bool_id", "wrong_hash"])
+def test_manifest_requires_exact_account_version_run_and_complete_artifact_set(archival, monkeypatch, tmp_path, change):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    if change in {"version", "repository", "run", "commit"}:
+        name, value = {"version": ("version", "0.7.0"), "repository": ("repository", "another-owner/neural-weight-lab"),
+                       "run": ("run_id", "../123"), "commit": ("source_commit", "invalid")}[change]
+        manifest[name] = value
+    elif change in {"complete", "verified"}:
+        manifest["artifact_set_complete" if change == "complete" else "current_run_verified"] = 1
+    elif change == "missing":
+        manifest["artifacts"].pop()
+    elif change == "duplicate_id":
+        manifest["artifacts"][1]["id"] = manifest["artifacts"][0]["id"]
+    elif change == "duplicate_name":
+        manifest["artifacts"][1]["name"] = manifest["artifacts"][0]["name"]
+    elif change == "wrong_name":
+        manifest["artifacts"][0]["name"] = "../../unexpected"
+    elif change == "oversize":
+        manifest["artifacts"][0]["bytes"] = archival.MAX_ARTIFACT_BYTES + 1
+    elif change == "bool_id":
+        manifest["artifacts"][0]["id"] = True
+    else:
+        manifest["artifacts"][0]["sha256"] = "0" * 64
+    _write_json(path, manifest)
+    original_checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    with pytest.raises(ValueError):
+        archival.archive_artifacts(path, "0.6.0", output, local)
+    assert not output.exists() and (output.parent / "SHA256SUMS.txt").read_bytes() == original_checksums
+
+
+@pytest.mark.parametrize("change", ["wrong_account_environment", "project_version", "marker_version", "checksum", "extra_checksum",
+                                    "duplicate_checksum", "missing_source", "output_version"])
+def test_prepared_distributions_and_release_account_must_match_before_archival(archival, monkeypatch, tmp_path, change):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    if change == "wrong_account_environment":
+        monkeypatch.setenv("GITHUB_REPOSITORY", "another-owner/neural-weight-lab")
+    elif change == "project_version":
+        (archival.ROOT / "pyproject.toml").write_text('[project]\nname="neural-weight-lab"\nversion="0.7.0"\n', encoding="utf-8")
+    elif change == "marker_version":
+        (output.parent / "release-version.txt").write_bytes(b"0.7.0\n")
+    elif change == "checksum":
+        (output.parent / "neural_weight_lab-0.6.0-py3-none-any.whl").write_bytes(b"Changed distribution")
+    elif change in {"extra_checksum", "duplicate_checksum"}:
+        checksums = output.parent / "SHA256SUMS.txt"
+        first = checksums.read_bytes().splitlines(keepends=True)[0]
+        with checksums.open("ab") as stream:
+            stream.write(first if change == "duplicate_checksum" else b"0" * 64 + b"  unexpected.zip\n")
+    elif change == "missing_source":
+        (output.parent / "neural_weight_lab-0.6.0.tar.gz").unlink()
+    else:
+        output = output.with_name("neural_weight_lab-0.7.0-reference-evidence.zip")
+    monkeypatch.setattr(archival, "download_artifact", lambda *_args: pytest.fail("Identity checks must precede downloads"))
+    with pytest.raises((ValueError, OSError)):
+        archival.archive_artifacts(path, "0.6.0", output, local)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("change", ["traversal", "absolute", "backslash", "drive", "windows_device", "duplicate", "case_collision", "symlink",
+                                    "parent_collision", "weights", "weights_case", "cache", "tokenizer", "nested_zip", "binary",
+                                    "member_size", "total_size", "member_count", "compression_ratio", "encrypted", "crc",
+                                    "missing_notice", "different_run", "different_commit", "different_repository"])
+def test_original_zip_safety_and_identity_are_validated_without_extraction(archival, monkeypatch, tmp_path, change):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    entry = manifest["artifacts"][0]
+    original_path = local / (entry["name"] + ".zip")
+    with zipfile.ZipFile(original_path) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    names = {"traversal": "../escape.json", "absolute": "/escape.json", "backslash": "..\\escape.json",
+             "drive": "C:/escape.json", "windows_device": "NUL.json", "weights": "model.safetensors", "weights_case": "model.SAFETENSORS",
+             "cache": "hub/models--fixture/snapshots/config.json", "tokenizer": "tokenizer.json", "nested_zip": "other.zip"}
+    if change in names:
+        entries.append((names[change], b"authored fixture"))
+    elif change == "duplicate":
+        entries.append(entries[-1])
+    elif change == "case_collision":
+        entries.extend([("Extra.json", b"{}"), ("extra.json", b"{}")])
+    elif change == "symlink":
+        info = zipfile.ZipInfo("outside.json")
+        info.create_system = 3
+        info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        entries.append((info, b"../outside.json"))
+    elif change == "parent_collision":
+        entries.extend([("collision.json", b"{}"), ("collision.json/child.json", b"{}")])
+    elif change == "binary":
+        entries.append(("binary.json", b"\x00\xff\x00"))
+    elif change == "member_size":
+        monkeypatch.setattr(archival, "MAX_MEMBER_BYTES", 10)
+    elif change == "total_size":
+        monkeypatch.setattr(archival, "MAX_UNCOMPRESSED_BYTES", 10)
+    elif change == "member_count":
+        monkeypatch.setattr(archival, "MAX_MEMBERS", 2)
+    elif change == "compression_ratio":
+        entries.append(("oversized-compression.json", b"a" * (2 * 1024 * 1024)))
+    elif change == "missing_notice":
+        entries = [item for item in entries if item[0] != "NOTICE.md"]
+    elif change.startswith("different_"):
+        job = json.loads(dict(entries)["workflow-job-observation.json"])
+        field, value = {"different_run": ("run_id", "654321"), "different_commit": ("source_commit", "b" * 40),
+                        "different_repository": ("repository", "another-owner/neural-weight-lab")}[change]
+        job[field] = value
+        entries = [(name, archival.canonical(job) if name == "workflow-job-observation.json" else value) for name, value in entries]
+    original_path = _rewrite_artifact(archival, path, local, manifest, entries,
+                                     zipfile.ZIP_STORED if change == "crc" else zipfile.ZIP_DEFLATED)
+    if change in {"encrypted", "crc"}:
+        content = bytearray(original_path.read_bytes())
+        if change == "encrypted":
+            local_offset, central_offset = content.index(b"PK\x03\x04"), content.index(b"PK\x01\x02")
+            for offset in (local_offset + 6, central_offset + 8):
+                struct.pack_into("<H", content, offset, struct.unpack_from("<H", content, offset)[0] | 1)
+        else:
+            offset = content.index(b"Authored fixture notice")
+            content[offset] = ord("X")
+        original_path.write_bytes(content)
+        manifest["artifacts"][0].update(bytes=len(content), sha256=archival.digest(content))
+        _write_json(path, manifest)
+    with pytest.raises((ValueError, zipfile.BadZipFile)):
+        archival.archive_artifacts(path, "0.6.0", output, local)
+    assert not output.exists()
+    assert len((output.parent / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()) == 2
+
+
+@pytest.mark.parametrize("target", ["manifest", "artifact", "local_directory", "checksum", "wheel", "output"])
+def test_archival_rejects_symbolic_link_inputs_and_outputs(archival, monkeypatch, tmp_path, target):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    original = {"manifest": path, "artifact": local / (manifest["artifacts"][0]["name"] + ".zip"),
+                "local_directory": local, "checksum": output.parent / "SHA256SUMS.txt",
+                "wheel": output.parent / "neural_weight_lab-0.6.0-py3-none-any.whl", "output": output}[target]
+    moved = tmp_path / ("moved-" + original.name)
+    if original.exists():
+        original.rename(moved)
+    else:
+        moved.write_bytes(b"Existing unrelated bytes must not change")
+    try:
+        original.symlink_to(moved, target_is_directory=target == "local_directory")
+    except OSError:
+        pytest.skip("Symbolic links are unavailable for this operating-system account")
+    with pytest.raises((ValueError, OSError)):
+        archival.archive_artifacts(path, "0.6.0", output, local)
+    if target == "output":
+        assert moved.read_bytes() == b"Existing unrelated bytes must not change"
+
+
+def test_online_download_uses_fixed_github_read_endpoint_and_never_prints_credentials(archival, monkeypatch, tmp_path, capsys):
+    data = b"Authored original archive byte stream"
+    entry = {"id": 123, "bytes": len(data)}
+    monkeypatch.setenv("GH_TOKEN", "secret-authored-token-never-print")
+    captured = {}
+
+    class Process:
+        def __init__(self, command, **kwargs):
+            captured.update(command=command, **kwargs)
+            self.stdout = io.BytesIO(data)
+            self.returncode = 0
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -1
+
+    monkeypatch.setattr(archival.subprocess, "Popen", Process)
+    destination = tmp_path / "original.zip"
+    archival.download_artifact(entry, archival.REPOSITORY, destination)
+    assert destination.read_bytes() == data
+    assert captured["command"] == ["gh", "api", "--hostname", "github.com", "repos/DAWNCR0W/neural-weight-lab/actions/artifacts/123/zip"]
+    assert captured["stderr"] is archival.subprocess.DEVNULL
+    assert captured["env"]["GH_TOKEN"] == "secret-authored-token-never-print"
+    assert "secret-authored-token" not in " ".join(captured["command"])
+    assert "secret-authored-token" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("mode", ["oversized", "truncated", "failed", "missing_token"])
+def test_online_download_failure_is_bounded_and_never_reported_as_complete(archival, monkeypatch, tmp_path, mode):
+    monkeypatch.setenv("GH_TOKEN", "authored-token")
+    data = b"too many bytes" if mode == "oversized" else b"no" if mode == "truncated" else b"four"
+    if mode == "missing_token":
+        monkeypatch.delenv("GH_TOKEN")
+    created = []
+
+    class Process:
+        def __init__(self, *_args, **_kwargs):
+            created.append(self)
+            self.stdout = io.BytesIO(data)
+            self.returncode = 1 if mode == "failed" else 0
+
+        def poll(self):
+            return self.returncode
+
+        def wait(self):
+            return self.returncode
+
+        def kill(self):
+            self.returncode = -1
+
+    monkeypatch.setattr(archival.subprocess, "Popen", Process)
+    with pytest.raises((ValueError, PermissionError)):
+        archival.download_artifact({"id": 123, "bytes": 4}, archival.REPOSITORY, tmp_path / "download.zip")
+    if mode == "missing_token":
+        assert created == []
+
+
+def test_distribution_changes_during_preparation_block_archive_and_checksum_publication(archival, monkeypatch, tmp_path):
+    path, local, output, _ = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    original_checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    validate = archival.validate_zip
+
+    def change_distribution_after_zip_verification(*args):
+        result = validate(*args)
+        (output.parent / "neural_weight_lab-0.6.0-py3-none-any.whl").write_bytes(b"Changed during archival")
+        return result
+
+    monkeypatch.setattr(archival, "validate_zip", change_distribution_after_zip_verification)
+    with pytest.raises(ValueError, match="checksum"):
+        archival.archive_artifacts(path, "0.6.0", output, local)
+    assert not output.exists()
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == original_checksums
+
+
+@pytest.mark.parametrize("version,source_role,target_role", [
+    ("0.6.0", "shared-freeze", "generation-qwen2.5"),
+    ("0.6.0", "generation-qwen2.5", "generation-smollm2"),
+    ("0.6.0", "integration-gpt2", "integration-smollm2"),
+    ("0.7.0", "shared-freeze", "generation-qwen2.5"),
+    ("0.7.0", "generation-qwen2.5", "generation-smollm2"),
+])
+def test_original_zip_cannot_be_relabeled_as_another_job_or_model_role(archival, monkeypatch, tmp_path, version, source_role, target_role):
+    _, local, _, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
+    source = next(item for item in manifest["artifacts"] if f"-{source_role}-" in item["name"])
+    target = next(item for item in manifest["artifacts"] if f"-{target_role}-" in item["name"])
+    relabeled = {**source, "name": target["name"]}
+    with pytest.raises(ValueError, match="role"):
+        archival.validate_zip(local / (source["name"] + ".zip"), relabeled, manifest)
+
+
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0"])
+def test_inner_job_ref_must_match_the_named_reference_workflow(archival, monkeypatch, tmp_path, version):
+    path, local, _, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
+    entry = manifest["artifacts"][0]
+    with zipfile.ZipFile(local / (entry["name"] + ".zip")) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    observation = json.loads(dict(entries)["workflow-job-observation.json"])
+    observation["ref"] = "refs/heads/main"
+    entries = [(name, archival.canonical(observation) if name == "workflow-job-observation.json" else value) for name, value in entries]
+    archive_path = _rewrite_artifact(archival, path, local, manifest, entries)
+    with pytest.raises(ValueError, match="ref"):
+        archival.validate_zip(archive_path, entry, manifest)
+
+
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0"])
+def test_failed_model_attempt_without_completed_records_remains_preservable(archival, monkeypatch, tmp_path, version):
+    path, local, _, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
+    entry = manifest["artifacts"][0]
+    with zipfile.ZipFile(local / (entry["name"] + ".zip")) as archive:
+        observation = json.loads(archive.read("workflow-job-observation.json"))
+        notice = archive.read("NOTICE.md")
+    observation["job_status"] = "failure"
+    archive_path = _rewrite_artifact(archival, path, local, manifest, [
+        ("workflow-job-observation.json", archival.canonical(observation)), ("NOTICE.md", notice),
+        ("operational/failure.json", b'{"status":"failed","aggregate":null}')])
+    result = archival.validate_zip(archive_path, entry, manifest)
+    assert any(item["path"] == "operational/failure.json" for item in result["files"])
+
+
+def test_integration_freeze_model_must_match_its_artifact_role(archival, monkeypatch, tmp_path):
+    _, local, _, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    entry = next(item for item in manifest["artifacts"] if "-integration-gpt2-" in item["name"])
+    path = local / (entry["name"] + ".zip")
+    with zipfile.ZipFile(path) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    freeze_path = "integration/gpt2/recovery-freeze-observation.json"
+    freeze = json.loads(dict(entries)[freeze_path])
+    freeze["model"] = "smollm2"
+    _zip(path, [(name, archival.canonical(freeze) if name == freeze_path else value) for name, value in entries])
+    content = path.read_bytes()
+    entry.update(bytes=len(content), sha256=archival.digest(content))
+    with pytest.raises(ValueError, match="role"):
+        archival.validate_zip(path, entry, manifest)
+
+
+def test_manifest_rejects_duplicate_keys_and_unverified_flags(archival, monkeypatch, tmp_path):
+    path, _, _, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture")
+    content = path.read_bytes()
+    path.write_bytes(content.replace(b'"artifact_set_complete": true', b'"artifact_set_complete": true, "artifact_set_complete": false'))
+    with pytest.raises(ValueError, match="Duplicate"):
+        archival.validate_manifest(path, "0.6.0")
+    manifest = copy.deepcopy(manifest)
+    manifest["current_run_verified"] = False
+    _write_json(path, manifest)
+    with pytest.raises(ValueError):
+        archival.validate_manifest(path, "0.6.0")
+
+
+def test_release_checks_existing_complete_four_asset_release_before_raw_download():
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    release = workflow.split("  release:\n", 1)[1]
+    assert "actions: read" in release
+    assert '([$wheel, $source, $evidence, "SHA256SUMS.txt"] | sort)' in release
+    assert release.index('gh release view "$tag"') < release.index("python scripts/archive_reference_artifacts.py") < release.index('gh release create "$tag"')
+    assert "archive_reference_artifacts.py" not in workflow.split("  release:\n", 1)[0]

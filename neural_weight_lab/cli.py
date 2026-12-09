@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import uuid
 from pathlib import Path
 
 from . import __version__
@@ -65,8 +64,15 @@ def main() -> None:
     evaluate.add_argument("--bootstrap-samples", type=int, default=1000)
     evaluate.add_argument("--seed", type=int, default=1729)
     evaluate.add_argument("--output", type=Path, help="New JSON report; existing files are never overwritten")
+    evaluate.add_argument("--prompt-format", choices=["raw", "chat"], default="raw",
+                          help="Raw completion or explicit native chat formatting for this evaluation")
+    evaluate.add_argument("--system-prompt", default="", help="Explicit chat system message; requires --prompt-format chat")
+    evaluate.add_argument("--chat-template", help="Name of a locally stored native chat template")
+    evaluate.add_argument("--enable-thinking", action=argparse.BooleanOptionalAction, default=None,
+                          help="Explicit native template option, only when the selected template supports it")
+    _runtime_options(evaluate)
     from .cli_research import add_research_commands, run_research_command
-    add_research_commands(commands)
+    add_research_commands(commands, _runtime_options)
     args = parser.parse_args()
     _apply_runtime_options(args)
     if args.command == "check-model":
@@ -77,10 +83,9 @@ def main() -> None:
         return
     if args.command in {"evaluate", "validate-dataset"}:
         from .evaluation import MAX_DATASET_BYTES, compare_evaluation, parse_dataset
+        from .cli_research import _new_output, _text
         try:
-            if args.dataset.stat().st_size > MAX_DATASET_BYTES:
-                raise ValueError(f"dataset must be at most {MAX_DATASET_BYTES} bytes")
-            dataset = parse_dataset(args.dataset.read_text(encoding="utf-8"))
+            dataset = parse_dataset(_text(args.dataset, MAX_DATASET_BYTES))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
         if args.command == "validate-dataset":
@@ -89,22 +94,34 @@ def main() -> None:
             return
         from .runtime import ResearchRuntime
         from .tensors import TensorWorkspace
-        output = args.output or Path(".nwl/evaluations") / f"{uuid.uuid4().hex}.json"
-        if output.exists():
-            parser.error("output already exists; choose a new report path")
+        try:
+            output = _new_output(args.output, "evaluations")
+        except ValueError as exc:
+            parser.error(str(exc))
         with TensorWorkspace(args.model) as workspace:
             if args.patch:
-                if args.patch.stat().st_size > 16 * 1024 * 1024:
-                    parser.error("patch must be at most 16 MiB")
-                workspace.apply_patch(json.loads(args.patch.read_text(encoding="utf-8")))
-            result = compare_evaluation(ResearchRuntime(workspace), dataset, split=args.split,
-                max_new_tokens=args.max_new_tokens, bootstrap_samples=args.bootstrap_samples, seed=args.seed)
-            result.update(app_version=__version__, weight_patch=workspace.patch())
-            encoded = json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with output.open("x", encoding="utf-8") as stream:
-            stream.write(encoded)
-        print(str(output.resolve()))
+                workspace.apply_patch(json.loads(_text(args.patch, 16 * 1024 * 1024)))
+            from .prompting import prepare_prompt_dataset
+            runtime = ResearchRuntime(workspace)
+            try:
+                effective, manifest = prepare_prompt_dataset(runtime, dataset,
+                    {"mode": args.prompt_format, "system": args.system_prompt,
+                     "template_name": args.chat_template, "enable_thinking": args.enable_thinking})
+                result = compare_evaluation(runtime, effective, split=args.split,
+                    max_new_tokens=args.max_new_tokens, bootstrap_samples=args.bootstrap_samples, seed=args.seed)
+            except (OSError, ValueError, RuntimeError) as exc:
+                parser.error(str(exc))
+            result.update(app_version=__version__, source_dataset_sha256=dataset["dataset_sha256"],
+                          prompt_manifest=manifest)
+            try:
+                from .cli_research import _write_json
+                result["weight_patch"] = workspace.patch()
+                _write_json(output, result)
+            except Exception as exc:
+                outcome = {**result, "report_status": "unconfirmed", "report_path": str(output.absolute()),
+                           "report_error": f"{type(exc).__name__}: {exc}",
+                           "report_warning": "Measurement completed. Report publication could not be confirmed; preserve this returned evidence. Repeating the measurement does not create fresh held-out data."}
+                parser.exit(status=1, message=json.dumps(outcome, ensure_ascii=False, allow_nan=False, indent=2) + "\n")
         return
     if args.command == "demo":
         from .runtime import create_demo

@@ -106,3 +106,24 @@ button.small,.button-link{min-height:32px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 [hidden]{display:none!important}
+
+/* Task suites keep detailed protocols inside the comparison workflow. */
+.suite-tasks{display:grid;gap:18px}
+.suite-task{min-width:0;margin:0;border:1px solid var(--line);border-radius:7px;padding:16px}
+.suite-task legend{font-size:12px;font-weight:600;color:var(--muted);padding:0 6px}
+.suite-task-heading{display:flex;align-items:end;gap:12px;margin-bottom:9px}
+.suite-task-heading>label{flex:1;min-width:0}
+.suite-task-heading>button{flex:none;margin-bottom:2px}
+.suite-task-count{margin:0 0 14px}
+.suite-task>.settings-details{margin-top:15px}
+.prompt-format-settings>.caption{margin:10px 0 0}
+.suite-aggregate{margin:14px 0}
+.suite-task-results{font-size:12px}
+.task-result-details{border-top:1px solid var(--line);padding:12px 0}
+.task-result-details>summary,.prompt-evidence>summary{cursor:pointer;font-size:12px;line-height:1.6}
+.task-result-details>.table-wrap{margin-top:12px}
+.prompt-evidence{margin:12px 0}
+.prompt-evidence pre{max-height:300px;overflow:auto;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.answer-output{font-family:var(--mono);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:240px;min-width:100px;margin:0}
+.job-task-progress{display:block;line-height:1.5;margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:700px){.suite-task{padding:12px}.suite-task-heading{flex-wrap:wrap;align-items:start}.suite-task-heading>label{flex-basis:100%}.analysis-tabs[aria-label="Evaluation type"]{flex-wrap:wrap}}

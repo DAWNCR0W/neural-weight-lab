@@ -1,0 +1,187 @@
+name: Declared v0.6 reference recovery attempt03
+
+on:
+  push:
+    branches: [research/v06-recovery-attempt03]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: declared-v06-recovery-attempt03
+  cancel-in-progress: false
+
+env:
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  PYTHONUNBUFFERED: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  shared-freeze:
+    if: github.ref == 'refs/heads/research/v06-recovery-attempt03' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==2.5.5' 'safetensors==0.8.0' 'pyarrow==26.0.1'
+          python -m pip check
+      - name: Freeze both models before any hosted model forward
+        id: scientific
+        run: >-
+          python scripts/run_reference_recovery.py freeze
+          --cache '${{ runner.temp }}/nwl-reference-assets'
+          --output '${{ runner.temp }}/nwl-shared-evidence/attempt'
+      - name: Preserve infrastructure status and public artifact attribution
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_STEP_PYTHON: ${{ steps.python.outcome }}
+          NWL_STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_STEP_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: >-
+          python3 scripts/run_reference_recovery.py record-job
+          --output '${{ runner.temp }}/nwl-shared-evidence'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v06-attempt03-shared-freeze-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/nwl-shared-evidence/
+            !${{ runner.temp }}/nwl-shared-evidence/**/*.safetensors
+            !${{ runner.temp }}/nwl-shared-evidence/**/*.bin
+            !${{ runner.temp }}/nwl-shared-evidence/**/*.pt
+            !${{ runner.temp }}/nwl-shared-evidence/**/*.pth
+            !${{ runner.temp }}/nwl-shared-evidence/**/*.gguf
+          if-no-files-found: error
+          retention-days: 30
+
+  generation:
+    needs: shared-freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [smollm2, qwen2.5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==2.5.5' 'safetensors==0.8.0' 'pyarrow==26.0.1'
+          python -m pip check
+      - uses: actions/download-artifact@v4
+        id: shared
+        with:
+          name: v06-attempt03-shared-freeze-${{ github.run_id }}
+          path: ${{ runner.temp }}/nwl-shared-freeze
+      - name: Repeat freeze, require exact shared plan, and execute one model
+        id: scientific
+        run: >-
+          python scripts/run_reference_recovery.py generation
+          --cache '${{ runner.temp }}/nwl-reference-assets'
+          --output '${{ runner.temp }}/nwl-generation-evidence/attempt'
+          --shared-freeze '${{ runner.temp }}/nwl-shared-freeze/attempt'
+          --model '${{ matrix.model }}'
+      - name: Preserve infrastructure status and public artifact attribution
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_STEP_PYTHON: ${{ steps.python.outcome }}
+          NWL_STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_STEP_SHARED: ${{ steps.shared.outcome }}
+          NWL_STEP_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: >-
+          python3 scripts/run_reference_recovery.py record-job
+          --output '${{ runner.temp }}/nwl-generation-evidence'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v06-attempt03-generation-${{ matrix.model }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/nwl-generation-evidence/
+            !${{ runner.temp }}/nwl-generation-evidence/**/*.safetensors
+            !${{ runner.temp }}/nwl-generation-evidence/**/*.bin
+            !${{ runner.temp }}/nwl-generation-evidence/**/*.pt
+            !${{ runner.temp }}/nwl-generation-evidence/**/*.pth
+            !${{ runner.temp }}/nwl-generation-evidence/**/*.gguf
+          if-no-files-found: error
+          retention-days: 30
+
+  integration:
+    needs: generation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gpt2, smollm2, qwen2.5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==2.5.5' 'safetensors==0.8.0' 'pyarrow==26.0.1'
+          python -m pip check
+      - name: Freeze and execute the authored integration protocol
+        id: scientific
+        run: >-
+          python scripts/run_reference_recovery.py integration
+          --cache '${{ runner.temp }}/nwl-reference-assets'
+          --output '${{ runner.temp }}/nwl-integration-evidence/integration/${{ matrix.model }}'
+          --model '${{ matrix.model }}'
+      - name: Preserve infrastructure status and public artifact attribution
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_STEP_PYTHON: ${{ steps.python.outcome }}
+          NWL_STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_STEP_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: >-
+          python3 scripts/run_reference_recovery.py record-job
+          --output '${{ runner.temp }}/nwl-integration-evidence'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v06-attempt03-integration-${{ matrix.model }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/nwl-integration-evidence/
+            !${{ runner.temp }}/nwl-integration-evidence/**/*.safetensors
+            !${{ runner.temp }}/nwl-integration-evidence/**/*.bin
+            !${{ runner.temp }}/nwl-integration-evidence/**/*.pt
+            !${{ runner.temp }}/nwl-integration-evidence/**/*.pth
+            !${{ runner.temp }}/nwl-integration-evidence/**/*.gguf
+          if-no-files-found: error
+          retention-days: 30

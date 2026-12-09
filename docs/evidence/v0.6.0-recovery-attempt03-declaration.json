@@ -1,0 +1,127 @@
+{
+  "schema": "nwl-reference-recovery-declaration-v1",
+  "declared_on": "2026-12-09",
+  "declared_before_recovery_model_scoring": true,
+  "recovery_attempt_id": "recovery-attempt03",
+  "reason": "Preserve the incomplete local recovery-attempt02, then repeat the unchanged scientific protocol on independent standard GitHub-hosted Ubuntu workers with more available memory. The local Qwen process exited with observed code 137 before any completed condition artifact. Memory pressure is suspected, not confirmed; its model-forward count is unknown.",
+  "prior_attempt": {
+    "id": "v0.6-generation-attempt01",
+    "status": "reported_completed_full_evidence_unavailable",
+    "reported_on": "2026-12-08",
+    "preserved_source_commit": "2dd6588bd03ca261407b6e7c170ebcf436d19543",
+    "reported_frozen_plan_sha256": "f261bb56f8d9ce0b744c6519eb030faeb5a145fd1412ad320b35f6c58bb98f02",
+    "unavailable_public_artifact": {
+      "path": "docs/evidence/v0.6.0-generation-suite-summary.json",
+      "bytes": 1453523,
+      "sha256": "85d04612788edf44c1588ab4c8ca15f2c972ac57d1d1c4251adacf52997a0766",
+      "git_blob_sha1": "c3fe88028b6f588a3a8931163ceb47ae695a97ce"
+    },
+    "raw_attempt_available": false,
+    "complete_public_record_available": false,
+    "historically_reported_outcomes": {
+      "smollm2": {
+        "source_correct": 1,
+        "policy_correct": 0,
+        "questions": 32,
+        "sign_control_correct": 1,
+        "quantized_half_control_correct": 1,
+        "policy_equal_task_delta": -0.03125,
+        "policy_interval": [
+          -0.125,
+          0.0
+        ]
+      },
+      "qwen2.5": {
+        "source_correct": 11,
+        "policy_correct": 11,
+        "questions": 32,
+        "sign_control_correct": 11,
+        "quantized_half_control_correct": 11,
+        "policy_equal_task_delta": 0.0,
+        "policy_interval": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "interpretation": "These values preserve the earlier public report. They are not a reconstructed detailed evidence record, cannot be independently recomputed from the missing raw attempt, and must not be treated as current-source verification.",
+    "integration_record_preserved_at": "docs/evidence/v0.6.0-multimodel-attempt01-summary.json"
+  },
+  "prior_recovery_attempt": {
+    "id": "recovery-attempt02",
+    "status": "incomplete",
+    "declaration": "docs/evidence/v0.6.0-recovery-declaration.json",
+    "declaration_sha256": "f9f5e26be643969d5c86a79173c0ea28b28ae0551896a10a68efabff61644a76",
+    "frozen_plan_sha256": "c7f854cc45484af91aa14a882ed3da690792d2aeefc19f276c393828f20e3e8d",
+    "smollm2": "Completed all three fixed conditions; preserved in the bounded incomplete bundle.",
+    "qwen2.5": "Observed external exit 137, no completed condition result or Python completion/failure summary. Cause and forward count unknown; state restoration not verified.",
+    "external_process_observation_sha256": "8495d17658d763c74efce626b61eee8927449fb8087a33434c7480bbdc5c5e29",
+    "interpretation": "An infrastructure retry of the entire fixed protocol, not a response to measured quality and not an additional independent sample."
+  },
+  "retained_attempt02_evidence": {
+    "path": "v0.6.0-generation-recovery-attempt02-partial.json",
+    "sha256": "9837e8dd483520b2a0b236aded0d684eca2ddffc0fb44b70557fb7fc8c7685a9",
+    "canonical_payload_sha256": "a8462965511d3e4712efd547a8f8f508dc3202c1fa569ee69b70075569010d59",
+    "status": "incomplete"
+  },
+  "source_code_sha256": {
+    "neural_weight_lab/__init__.py": "a06e3923d6b628f4ec49973f466400570264e413c1670ee16feb6d13ca0572bf",
+    "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+    "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+    "neural_weight_lab/compatibility.py": "e2dc3b3afbe207097185676b6e9d3c65c34f0c1847366ad296d1af6e913d60ae",
+    "neural_weight_lab/evaluation.py": "93d38ee965c308b7108ea05938bc86f6f64c20aaa843242c2605cd296b711440",
+    "neural_weight_lab/evaluation_suites.py": "f7a09553ac1b06b0bce4817f052152af2e39f51f869e70a6e954945c52d7a75b",
+    "neural_weight_lab/jobs.py": "718af1dfbf9289f11f8a8c46a52fde95a4ed85c4a3dbbfd7107c6bbdd6388752",
+    "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+    "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+    "neural_weight_lab/prompting.py": "34b60baa6a02c5f79e4192dd19a554eb5f00291d1b3301e7dd07d07254b855b5",
+    "neural_weight_lab/runtime.py": "d8e6ba4c7a9020de3fdf7c7ef724448fb56438109ce8c303ca9a23fdbf14ae84",
+    "neural_weight_lab/tensors.py": "ad323547e1b38244731e405b559e76181c5b0234771220ed3e41098838e97e5b",
+    "pyproject.toml": "a0f3fd710c04e7f45ac47bd93d203c0df589b3679e34ce6aecb56ce73f287e27",
+    "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+    "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+    "scripts/validate_generation_suite_reference.py": "82247f0b801b46ede16a89851a6a56ac1b1da5053235de5acd3fd3298b11fbd6",
+    "scripts/validate_multimodel_reference.py": "d05e62f6dd79963ffe21de50e77f1e075b35a50a49566c9ef1c493f16071c5c4"
+  },
+  "expected_frozen_plan_sha256": "c7f854cc45484af91aa14a882ed3da690792d2aeefc19f276c393828f20e3e8d",
+  "execution_environment": {
+    "runner": "ubuntu-latest",
+    "runner_class": "standard public-repository GitHub-hosted Linux runner",
+    "python": "3.12.16",
+    "packages": {
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2",
+      "safetensors": "0.8.0",
+      "numpy": "2.5.5",
+      "pyarrow": "26.0.1"
+    },
+    "model_execution": "Separate readonly jobs for smollm2 and qwen2.5; no paid or larger runner; no automatic retry."
+  },
+  "recovery_contract": {
+    "purpose": "Recover current-source evidence without changing any frozen scientific choice or hiding the unavailable original and incomplete local retry.",
+    "scientific_predeclaration": "docs/evidence/v0.6.0-scientific-predeclaration.json",
+    "scientific_predeclaration_sha256": "32836e29dcfebe4c3e971e01829775442cfd7e6a37d72757600ac8f8e49dd085",
+    "selection": "Repeat the same immutable scientific predeclaration, model/data revisions, seed 6059, frozen selected inputs, candidate policy, sign control, half-displacement control, scoring, bootstrap and generation settings. The full original attempt01 manifest remains unavailable; no fresh or replacement cohort is selected.",
+    "new_frozen_plan_required": true,
+    "shared_freeze_before_any_hosted_model_forward": true,
+    "worker_frozen_plans_must_equal_shared_plan": true,
+    "archive_current_sources_before_scoring": true,
+    "independent_fresh_holdout": false,
+    "pool_with_original_as_independent_samples": false,
+    "pool_with_attempt02_as_independent_samples": false,
+    "outcome_based_retuning": false,
+    "winner_selection": false,
+    "implementation_change_since_attempt02": false,
+    "integration": "After both generated-answer jobs succeed, repeat the same authored GPT-2, SmolLM2 and Qwen2.5 integration protocol in separate hosted jobs. This is an engineering check, not a new ability study.",
+    "failure_policy": "Preserve every unsuccessful job and process observation. Never relabel missing or incomplete measurements as completed. Any later scientific or infrastructure attempt requires its own disclosed identity.",
+    "publication": "Publish attempt03 under its own identity; retain the unavailable attempt01 disclosure and the immutable attempt02 incomplete bundle and all sidecars. Both model plans must be identical before final assembly.",
+    "public_artifacts": "Raw workflow artifacts are publicly downloadable for 30 days and may contain licensed benchmark text, generated completions and sparse numeric edit records. Include attribution and license notices. Exclude downloaded model weights and caches. The repository summary remains redacted."
+  },
+  "limits": [
+    "No reconstructed original raw results or original complete public file.",
+    "No new independent holdout, additional independent samples, outcome-based tuning or pooled uncertainty.",
+    "Unknown cause and unknown forward count for the externally terminated attempt02 Qwen process.",
+    "No guarantee for every input, semantic equivalence, general intelligence, unrelated capabilities, or future model versions."
+  ]
+}

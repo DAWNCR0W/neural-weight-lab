@@ -1,0 +1,38 @@
+{
+  "schema": "nwl-evaluation-suite-v1",
+  "name": "Two fixed tasks on the synthetic character demo",
+  "tasks": [
+    {
+      "id": "greetings",
+      "name": "Greeting continuations",
+      "dataset": {
+        "name": "Synthetic greeting checks",
+        "description": "Disclosed demo training examples. These checks exercise the software and do not measure held-out language ability.",
+        "examples": [
+          {"id": "hello", "prompt": "hello", "target": " world", "group": "greeting", "split": "holdout"},
+          {"id": "good", "prompt": "good", "target": " morning", "group": "greeting", "split": "holdout"}
+        ]
+      },
+      "split": "holdout",
+      "max_new_tokens": 12,
+      "stop": ["\n"],
+      "prompt_format": {"mode": "raw"}
+    },
+    {
+      "id": "arithmetic",
+      "name": "Arithmetic continuations",
+      "dataset": {
+        "name": "Synthetic arithmetic checks",
+        "description": "Disclosed demo training examples. Task names are labels, not independent cognitive abilities.",
+        "examples": [
+          {"id": "one", "prompt": "1 + 1 =", "target": " 2", "group": "addition", "split": "holdout"},
+          {"id": "two", "prompt": "2 + 2 =", "target": " 4", "group": "addition", "split": "holdout"}
+        ]
+      },
+      "split": "holdout",
+      "max_new_tokens": 12,
+      "stop": ["\n"],
+      "prompt_format": {"mode": "raw"}
+    }
+  ]
+}

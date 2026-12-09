@@ -147,13 +147,23 @@ def _release_checkout(root):
         "docs/evidence/v0.5.0-scientific-predeclaration.json",
         "docs/evidence/v0.5.0-multimodel-attempt01-summary.json",
         "docs/evidence/v0.5.0-multimodel-summary.json", "docs/evidence/v0.5.0-qwen-arc-summary.json",
+        "docs/validation-v0.6.md", "docs/evaluation-suites.md", "docs/prompt-formats.md",
+        "docs/generation-suite-reference-validation.md", "docs/v0.6-research-sources.md", "docs/v0.6-recovery.md",
+        "docs/evidence/v0.6.0-scientific-predeclaration.json", "docs/evidence/v0.6.0-multimodel-summary.json",
+        "docs/evidence/v0.6.0-multimodel-attempt01-summary.json",
         "examples/holdout-demo.jsonl", "examples/multiple-choice-demo.json", "examples/edit-campaign-demo.json",
         "examples/replication-demo.json", "examples/semantic-validation-demo.json",
+        "examples/evaluation-suite-demo.json",
         "tests/ui/smoke.mjs", "tests/ui/make_external_sae.py",
+        "tests/ui/make_chat_model.py",
         "scripts/validate_arc_reference.py", "scripts/validate_external_sae_reference.py", "scripts/prepare_release.py",
         "scripts/validate_replication_reference.py", "scripts/validate_semantic_reference.py",
         "scripts/validate_framework_alignment_reference.py", "scripts/check_repository_language.py", "AGENTS.md",
         "scripts/validate_multimodel_reference.py",
+        "scripts/validate_generation_suite_reference.py",
+        "scripts/publish_reference_evidence.py",
+        "scripts/run_reference_recovery.py", ".github/workflows/reference-recovery.yml",
+        "scripts/archive_reference_artifacts.py", "docs/evidence/v0.3.0-workflow-artifacts.json",
     ):
         contents[name] = "Authored offline release boundary fixture.\n" * 4
     for name, value in contents.items():
@@ -161,7 +171,35 @@ def _release_checkout(root):
         path.parent.mkdir(parents=True, exist_ok=True)
         # Match the archive payload exactly, including LF on Windows.
         path.write_bytes(value.encode("utf-8"))
-    return {name: value.encode("utf-8") for name, value in contents.items()}
+    files = {name: value.encode("utf-8") for name, value in contents.items()}
+    publication = _script("publish_reference_evidence")
+    aggregate = {"status": "complete", "primary_metric": "normalized_exact_match", "examples": 2,
+                 "baseline": 0.0, "current": 0.0, "mean_delta": 0.0,
+                 "primary_confidence_interval": {"interval": [0.0, 0.0]}, "regressed_examples": 0,
+                 "improved_examples": 0, "worst_task_delta": 0.0, "worst_example_delta": 0.0}
+    hosted_content = (ROOT / publication.HOSTED_DECLARATION).read_bytes()
+    payload = {"schema": publication.PAYLOAD_SCHEMA, "status": "completed", "attempt_id": "recovery-attempt03",
+               "protocol_sha256": "a" * 64, "scope": "Authored offline package fixture; no measured model.",
+               "recovery_declaration": json.loads(hosted_content),
+               "models": {key: {"status": "completed", "model": {"repository": "authored/offline-fixture"},
+                                "cost": {"elapsed_seconds": 0.0},
+                                "result": {"conditions": {name: {"status": "completed", "aggregate": aggregate}
+                                                          for name in publication.CONDITIONS}}}
+                          for key in publication.MODEL_KEYS}}
+    evidence = root / "docs" / "evidence"
+    prior_path = ROOT / "docs/evidence/v0.6.0-generation-recovery-attempt02-partial.json"
+    _, prior_files = publication.verify_bundle(prior_path)
+    for name in prior_files:
+        destination = evidence / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes((prior_path.parent / name).read_bytes())
+    declaration = evidence / Path(publication.HOSTED_DECLARATION).name
+    declaration.write_bytes(hosted_content)
+    manifest = evidence / "v0.6.0-generation-suite-summary.json"
+    publication.write_bundle(payload, manifest, declaration)
+    _, names = publication.verify_bundle(manifest)
+    files.update({"docs/evidence/" + name: (evidence / name).read_bytes() for name in names})
+    return files
 
 
 def _distributions(root, files, mutation=None):
@@ -186,10 +224,23 @@ def _distributions(root, files, mutation=None):
         source["LICENSE"] = b"Different distribution terms\n"
     elif mutation == "package_metadata":
         source["PKG-INFO"] = metadata.replace(b"0.3.0", b"0.2.0")
+    elif mutation == "missing_evidence_part":
+        del source[next(name for name in source if ".parts/" in name)]
+    elif mutation == "changed_evidence_part":
+        source[next(name for name in source if ".parts/" in name)] = b"{}\n"
+    elif mutation == "missing_retained_attempt02_part":
+        del source[next(name for name in source if "attempt02-partial.parts/" in name)]
+    elif mutation == "changed_attempt03_declaration":
+        source["docs/evidence/v0.6.0-recovery-attempt03-declaration.json"] = b"{}\n"
+    elif mutation == "missing_workflow_manifest":
+        del source["docs/evidence/v0.3.0-workflow-artifacts.json"]
+    elif mutation == "changed_workflow_manifest":
+        source["docs/evidence/v0.3.0-workflow-artifacts.json"] = b"{}\n"
     with tarfile.open(dist / "neural_weight_lab-0.3.0.tar.gz", "w:gz") as archive:
         for name, value in source.items():
             info = tarfile.TarInfo("neural_weight_lab-0.3.0/" + name)
-            if mutation == "symlink_code" and name == "neural_weight_lab/runtime.py":
+            if ((mutation == "symlink_code" and name == "neural_weight_lab/runtime.py")
+                    or (mutation == "symlink_evidence_part" and ".parts/" in name)):
                 info.type, info.linkname = tarfile.SYMTYPE, "../unverified.py"
                 archive.addfile(info)
             else:
@@ -203,7 +254,10 @@ def _distributions(root, files, mutation=None):
 
 
 @pytest.mark.parametrize("mutation", ["stale_code", "extra_code", "missing_code", "build_metadata", "license",
-                                     "package_metadata", "symlink_code", "duplicate_code"])
+                                     "package_metadata", "symlink_code", "duplicate_code", "missing_evidence_part",
+                                     "changed_evidence_part", "symlink_evidence_part", "missing_retained_attempt02_part",
+                                     "missing_workflow_manifest", "changed_workflow_manifest",
+                                     "changed_attempt03_declaration"])
 def test_release_gate_rejects_mismatched_sdist_even_with_correct_wheel(tmp_path, monkeypatch, mutation):
     module = _script("prepare_release")
     files = _release_checkout(tmp_path)
