@@ -17,13 +17,23 @@ RECOVERY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RECOVERY)
 
 
-def test_actual_declaration_retains_all_scientific_sources_and_attempt02():
-    declaration, content = RECOVERY.validate_declaration()
+def test_historical_declaration_retains_attempt02_and_cannot_validate_changed_v07_source():
+    content = PUBLICATION.read_regular(ROOT / PUBLICATION.HOSTED_DECLARATION)
+    declaration = PUBLICATION._json(content)
     assert PUBLICATION.digest(content) == PUBLICATION.HOSTED_DECLARATION_SHA256
     assert len(declaration["source_code_sha256"]) == 17
     assert declaration["recovery_contract"]["outcome_based_retuning"] is False
     assert declaration["recovery_contract"]["independent_fresh_holdout"] is False
     assert declaration["prior_recovery_attempt"]["status"] == "incomplete"
+    retained = declaration["retained_attempt02_evidence"]
+    path = ROOT / "docs/evidence" / retained["path"]
+    assert PUBLICATION.digest(PUBLICATION.read_regular(path)) == retained["sha256"]
+    payload, _ = PUBLICATION.verify_bundle(path)
+    assert PUBLICATION.digest(PUBLICATION.canonical_bytes(payload)) == retained["canonical_payload_sha256"]
+    assert any(PUBLICATION.digest(PUBLICATION.read_regular(ROOT / name)) != expected
+               for name, expected in declaration["source_code_sha256"].items())
+    with pytest.raises(ValueError, match="predeclared scientific source changed"):
+        RECOVERY.validate_declaration()
 
 
 def test_host_capacity_observation_reads_only_named_bounded_fields(tmp_path, monkeypatch):

@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.7.0 — 2026-12-09
+
+Compare explicitly related inputs as complete cases across fixed tasks. Keep the
+existing Compare effects workflow and independent-task default, while exposing
+the grouping and uncertainty assumptions needed to interpret related answers.
+
+### Added
+
+- An explicit `nwl-evaluation-suite-v2` schema with authored stable example IDs,
+  complete task-to-example case membership, canonical ordering and a sampling
+  fingerprint. Version 1 parsing, fingerprints and independent-task statistics
+  remain unchanged.
+- Joint paired-case bootstrap intervals for the equal-task mean, separate case
+  and answer-pair counts, all-correct cases, within-case regressions, normalized
+  completion changes and worst-case changes. Correctness consistency includes
+  all-wrong cases and is not a truth or semantic-equivalence measure.
+- A collapsed **Related inputs** section in **Compare effects → Task suite**.
+  Links are explicit, additions remain unassigned, removals name the affected
+  links, and edits/imports/reordering preserve membership. Setup downloads and
+  collapsed case outcomes use the existing page and result workflow.
+- A predeclared reference protocol for reusing a fixed prior editing policy on
+  new BoolQ cases under two authored instruction variants, with source and
+  policy provenance, known-overlap exclusions and no new fitting or selection.
+
+### Fixed
+
+- Retain v2 sampling metadata and available completed evidence through failed or
+  cancelled API jobs, CLI output, history and bounded report fallback, without
+  producing an aggregate from an unfinished suite.
+- Reject ambiguous or duplicate JSON membership keys before structured edits
+  can collapse them. Preserve imported rows without IDs until the user authors
+  the IDs explicitly; never bind cases through inferred row-position IDs.
+- Display case and answer counts as integers, distinct from decimal metrics.
+
+### Verification and pending evidence
+
+**50 named real-backend DOM check groups pass with zero JavaScript errors**,
+including the previous 46 groups and four linked-case workflow groups. They
+exercise real validation/comparison, metadata preservation, saved evidence and
+exact downloads. Dedicated API/CLI checks cover complete, failed and cancelled
+comparisons. These checks do not establish visual-browser, mobile or
+screen-reader behavior, or pretrained model quality.
+
+Public linked-reference outcomes are **pending**. The implemented grouping and
+instruction variants do not establish validated paraphrases, entity-level
+knowledge portability, general capability gains or universal preservation.
+
+See [release notes](docs/releases/v0.7.0.md), [validation](docs/validation-v0.7.md),
+[linked-case evaluation](docs/linked-evaluation.md), [reference protocol](docs/linked-reference-validation.md),
+and [research decisions](docs/v0.7-research-sources.md).
+
 ## 0.6.0 — 2026-12-09
 
 Compare actual generated answers across fixed tasks with explicit native chat

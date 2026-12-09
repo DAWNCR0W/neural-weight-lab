@@ -1,0 +1,41 @@
+{
+  "schema": "nwl-linked-instruction-reference-declaration-v1",
+  "declared_on": "2026-12-09",
+  "declared_before_new_linked_reference_model_scoring": true,
+  "purpose": "Measure whether a frozen v0.6 accepted edit changes generated answers under two fixed instruction wordings on previously unused BoolQ cases, using linked-case rather than independent-prompt uncertainty.",
+  "models": [
+    {"key": "smollm2", "repository": "HuggingFaceTB/SmolLM2-135M-Instruct", "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac"},
+    {"key": "qwen2.5", "repository": "Qwen/Qwen2.5-0.5B-Instruct", "revision": "7ae557604adf67be50417f59c2c2f167def9a775"}
+  ],
+  "dataset": {"repository": "google/boolq", "revision": "35b264d03638db9f4ce671b711558bf7ff0f80d5", "split": "validation", "license": "CC-BY-SA-3.0", "identity": "Pinned source split and zero-based source row index"},
+  "selection": {
+    "seed": 7029,
+    "cases": 20,
+    "rule": "Exclude all BoolQ source IDs and normalized passages used in the v0.6 recovery freeze, including training and validation roles. Check both fixed native instruction forms with both pinned tokenizers before scoring. Require each rendered prompt at most 8192 characters and prompt plus eight generated tokens at most 512 tokens. Sort eligible validation rows by SHA-256 of 7029:boolq:validation:source_id, then source_id. Select the first 20 rows with distinct normalized passages. Do not inspect answer balance or model correctness, replace selected cases, or tune settings after outcomes.",
+    "case": "One original BoolQ question and passage, evaluated under both fixed instruction forms. The original question and passage are unchanged.",
+    "overlap_scope": "Exact known source-ID, normalized passage, and rendered-token checks. Semantic dependence between different passages and external pretraining overlap remain unknown."
+  },
+  "instructions": {
+    "original": "Read the passage and answer the question with only yes or no.\n\nPassage: {passage}\n\nQuestion: {question}\n\nAnswer:",
+    "alternative": "Use the passage to decide whether the answer to the question is yes or no. Your entire response must be yes or no.\n\nPassage: {passage}\n\nQuestion: {question}\n\nAnswer:"
+  },
+  "interpretation": "These are two authored instruction variants, not independently human-validated paraphrases of the underlying question and not undirected knowledge probes. Case linkage declares shared content; it does not prove semantic invariance or independence between cases.",
+  "format": {"mode": "chat", "system": "", "template_name": null, "enable_thinking": null, "answers": "yes and yes. for true; no and no. for false; normalized complete-answer exact match, no substring extraction", "decoding": "greedy", "max_new_tokens": 8, "stop": [], "eos": "Native runtime generation-config EOS list"},
+  "edit": {
+    "source": "Use only accepted_policy_or_baseline from the completed v0.6 recovery-attempt02 fixed candidates for each pinned model. Freeze exact candidate bytes and their source protocol identities before any linked-reference scores.",
+    "selection": "No new fitting, hyperparameter changes, additional candidate search, control selection, or winner selection. A rejected prior policy remains unchanged baseline.",
+    "data_use": "The new selected cases do not enter the original campaign targets, gates or audits. This study reuses the previously constructed editing policy, so its results do not retroactively change that policy's approval.",
+    "comparison": "Apply the fixed policy through the actual in-memory workspace, compare source weights with that same initial edit across both tasks, then undo and verify complete loaded state and source-file restoration."
+  },
+  "statistics": {
+    "sampling": "nwl-evaluation-suite-v2; balanced linked_case; each case has exactly one selected example in each of the two tasks",
+    "primary": "For each model separately, mean of 20 case-level paired differences, each case equally averaging normalized exact-match differences across the two fixed wordings.",
+    "bootstrap": "1000 paired bootstrap resamples of complete case vectors, carrying both wordings together; 95 percent percentile interval; seed 1729; stable case order",
+    "counts": "20 declared sampling units and 40 generated answers per model and condition. The two models share cases and are not additional independent samples.",
+    "secondary": "Per-wording accuracy, cases with all wordings correct, cases with any regression, correctness consistency, normalized output changes, worst case, target likelihood and measured cost. Descriptive only.",
+    "scope": "Two model-specific primary estimates without pooling, familywise-error or general task/model/prompt-population inference. Small and degenerate intervals do not establish universal preservation."
+  },
+  "integrity": "Freeze exact inputs, candidate edits, source assets, environment and executed source bytes before this study's model scoring. Preserve every failure and partial result. Any correction requires an explicitly new attempt; never replace a failed or unfavorable observation with an undisclosed rerun.",
+  "environment": {"device": "cpu", "compute_dtype": "float32", "intra_op_threads": 2, "inter_op_threads": 2, "runtime_parameter_limit": 600000000, "known_buffer_budget_mib": 4096, "torch_seed": 1729, "deterministic_algorithms": true},
+  "limits": "No claim of reproducing SEED, RippleEdits, ParaNlu or a full official BoolQ score; no unrestricted semantic paraphrase, entity-level portability, model-population improvement, GPU-scale performance or universal side-effect guarantee."
+}

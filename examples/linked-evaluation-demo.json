@@ -1,0 +1,45 @@
+{
+  "schema": "nwl-evaluation-suite-v2",
+  "name": "Two linked cases on the synthetic character demo",
+  "tasks": [
+    {
+      "id": "equation",
+      "name": "Equation form",
+      "dataset": {
+        "name": "Synthetic equations",
+        "description": "These authored examples include demo training prompts and demonstrate software behavior, not held-out capability.",
+        "examples": [
+          {"id": "equation-one", "prompt": "1 + 1 =", "target": " 2", "answers": [" 2", "2"], "split": "holdout"},
+          {"id": "equation-two", "prompt": "2 + 2 =", "target": " 4", "answers": [" 4", "4"], "split": "holdout"}
+        ]
+      },
+      "split": "holdout",
+      "max_new_tokens": 12,
+      "stop": ["\n"],
+      "prompt_format": {"mode": "raw"}
+    },
+    {
+      "id": "wording",
+      "name": "Question form",
+      "dataset": {
+        "name": "Authored wording examples",
+        "description": "Two manually authored phrasings with explicit case links. No independent paraphrase-validation or pretraining-independence claim.",
+        "examples": [
+          {"id": "wording-one", "prompt": "What is one plus one?", "target": "2", "answers": ["2", " 2"], "split": "holdout"},
+          {"id": "wording-two", "prompt": "What is two plus two?", "target": "4", "answers": ["4", " 4"], "split": "holdout"}
+        ]
+      },
+      "split": "holdout",
+      "max_new_tokens": 12,
+      "stop": ["\n"],
+      "prompt_format": {"mode": "raw"}
+    }
+  ],
+  "sampling": {
+    "unit": "linked_case",
+    "cases": [
+      {"id": "case-one", "members": {"equation": "equation-one", "wording": "wording-one"}},
+      {"id": "case-two", "members": {"equation": "equation-two", "wording": "wording-two"}}
+    ]
+  }
+}

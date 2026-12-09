@@ -1,11 +1,29 @@
 /* Structured evaluation inputs preserve authored text and the measured protocol. */
 window.NWLEvaluationUI = function ({esc, number}) {
   const encode = value => JSON.stringify(value, null, 2);
+  const count = value => Number.isSafeInteger(value)&&value>=0?value.toLocaleString('en-US'):'—';
   const rawFormat = () => ({mode:'raw',system:'',template_name:null,enable_thinking:null});
+  function parseJSON(text) {
+    const value=JSON.parse(text),stack=[];
+    // Validate keys before structured edits can collapse an invalid mapping.
+    for(const token of text.match(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\],]/g)||[]) {
+      const frame=stack.at(-1);
+      if(token==='{')stack.push({keys:new Set(),expectKey:true});
+      else if(token==='[')stack.push(null);
+      else if(token==='}'||token===']')stack.pop();
+      else if(token===','&&frame)frame.expectKey=true;
+      else if(token.startsWith('"')&&frame?.expectKey) {
+        const key=JSON.parse(token);
+        if(frame.keys.has(key))throw new Error('Duplicate JSON key: '+key+'. Correct the suite JSON; existing input has been retained.');
+        frame.keys.add(key);frame.expectKey=false;
+      }
+    }
+    return value;
+  }
   const parseDocument = text => {
     if (typeof text !== 'string') return text;
-    try { return JSON.parse(text); }
-    catch { return text.split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line)); }
+    try { return parseJSON(text); }
+    catch(error) { if(!(error instanceof SyntaxError))throw error;return text.split(/\r?\n/).filter(line=>line.trim()).map(line=>parseJSON(line)); }
   };
   function datasetRows(dataset) {
     const document = parseDocument(dataset);
@@ -19,7 +37,7 @@ window.NWLEvaluationUI = function ({esc, number}) {
     task.dataset = typeof source==='string' ? encode(changed) : changed;
   }
   function readSuite(text) {
-    const suite = JSON.parse(text);
+    const suite = parseJSON(text);
     if (!suite || typeof suite!=='object' || Array.isArray(suite) || !Array.isArray(suite.tasks) || suite.tasks.some(task=>!task || typeof task!=='object' || Array.isArray(task))) throw new Error('A suite must be an object containing a tasks array.');
     return suite;
   }
@@ -31,6 +49,81 @@ window.NWLEvaluationUI = function ({esc, number}) {
     return {schema:'nwl-evaluation-suite-v1',name:'Demo task comparison',tasks:[task('greetings','Greetings',[['hello',' world'],['good',' morning']]),task('arithmetic','Arithmetic examples',[['1 + 1 =',' 2'],['2 + 2 =',' 4']])]};
   }
   const emptySuite = () => ({schema:'nwl-evaluation-suite-v1',name:'My evaluation suite',tasks:[newTask('task-1')]});
+  const linkedMode = suite => suite.schema==='nwl-evaluation-suite-v2'||Object.hasOwn(suite,'sampling');
+  function caseList(suite) {
+    const sampling=suite.sampling;
+    if(!sampling||typeof sampling!=='object'||Array.isArray(sampling)||sampling.unit!=='linked_case'||!Array.isArray(sampling.cases))throw new Error('Correct the related-input sampling JSON before editing case links. Existing metadata has been retained.');
+    const ids=new Set();
+    for(const item of sampling.cases) {
+      if(!item||typeof item!=='object'||Array.isArray(item)||typeof item.id!=='string'||!item.members||typeof item.members!=='object'||Array.isArray(item.members)||Object.values(item.members).some(value=>typeof value!=='string')||ids.has(item.id))throw new Error('Case IDs must be unique and each case needs a task-to-example members object. Correct the suite JSON; existing links have been retained.');
+      ids.add(item.id);
+    }
+    return sampling.cases;
+  }
+  function linksFor(cases,taskId,exampleId) {
+    return cases.filter(item=>Object.hasOwn(item.members,taskId)&&item.members[taskId]===exampleId);
+  }
+  function stableTask(suite,task) {
+    if(typeof task?.id!=='string'||!/^[A-Za-z0-9_.-]{1,64}$/.test(task.id)||suite.tasks.filter(item=>item.id===task.id).length!==1)throw new Error('Give each task a unique stable ID before editing its case links.');
+  }
+  function stableExample(task,row) {
+    if(typeof row?.id!=='string'||!row.id.length||datasetRows(task.dataset).rows.filter(item=>item.id===row.id).length!==1)throw new Error('Give each example a unique stable ID before editing its case link.');
+  }
+  function removeMember(cases,item,taskId) {
+    delete item.members[taskId];
+    if(!Object.keys(item.members).length)cases.splice(cases.indexOf(item),1);
+  }
+  function assignCase(suite,task,row,value) {
+    const cases=caseList(suite);stableTask(suite,task);stableExample(task,row);
+    if(row.split!==(task.split??'holdout'))throw new Error('Only examples in the selected task split can receive case links.');
+    const current=linksFor(cases,task.id,row.id);
+    if(current.length>1)throw new Error('This example belongs to more than one case. Correct the suite JSON before changing its link.');
+    const next=cases.find(item=>item.id===value);
+    if(value&&next&&Object.hasOwn(next.members,task.id)&&next.members[task.id]!==row.id)throw new Error('Case '+value+' already links another example in this task. Clear that example\'s Case ID first.');
+    if(current[0]?.id===value)return;
+    if(current.length)removeMember(cases,current[0],task.id);
+    if(value) {
+      if(next)next.members={...next.members,[task.id]:row.id};
+      else cases.push({id:value,members:{[task.id]:row.id}});
+    }
+  }
+  function renameTask(suite,task,value) {
+    const cases=caseList(suite),previous=task.id;
+    if(previous===value)return;
+    if(!/^[A-Za-z0-9_.-]{1,64}$/.test(value)||suite.tasks.some(item=>item!==task&&item.id===value))throw new Error('A linked task needs a unique stable ID of 1 to 64 letters, digits, dots, underscores or hyphens.');
+    const affected=cases.filter(item=>Object.hasOwn(item.members,previous));
+    if(affected.length)stableTask(suite,task);
+    if(affected.some(item=>Object.hasOwn(item.members,value)))throw new Error('The requested task ID already appears in case metadata. Correct that link in the suite JSON first.');
+    for(const item of affected) {
+      item.members={...item.members,[value]:item.members[previous]};
+      delete item.members[previous];
+    }
+    task.id=value;
+  }
+  function renameExample(suite,task,row,value) {
+    const cases=caseList(suite),previous=row.id;
+    if(previous===value)return;
+    if(!value.length||value.length>120||datasetRows(task.dataset).rows.some(item=>item!==row&&item.id===value))throw new Error('A linked example needs a unique stable ID of 1 to 120 characters.');
+    const affected=linksFor(cases,task.id,previous);
+    if(affected.length){stableTask(suite,task);stableExample(task,row);}
+    if(linksFor(cases,task.id,value).length)throw new Error('The requested example ID already appears in case metadata. Correct that link in the suite JSON first.');
+    for(const item of affected)item.members={...item.members,[task.id]:value};
+    row.id=value;
+  }
+  function relatedInputs(suite) {
+    const linked=linkedMode(suite);
+    let cases=[],error='',selected=[];
+    if(linked)try{cases=caseList(suite);}catch(failure){error=failure.message;}
+    for(const [taskIndex,task] of suite.tasks.entries()) {
+      try{for(const [rowIndex,row] of datasetRows(task.dataset).rows.entries())if(row.split===(task.split??'holdout'))selected.push({task,taskIndex,row,rowIndex});}catch{}
+    }
+    const selectedKeys=new Set(selected.map(({task,row})=>JSON.stringify([task.id,row.id])));
+    const obsolete=cases.flatMap(item=>Object.entries(item.members).filter(([taskId,exampleId])=>!selectedKeys.has(JSON.stringify([taskId,exampleId]))).map(([taskId,exampleId])=>item.id+': '+taskId+'/'+exampleId));
+    const ambiguous=selected.some(({task,row})=>linksFor(cases,task.id,row.id).length>1);
+    const missingIds=selected.some(({row})=>typeof row.id!=='string'||!row.id.length);
+    const idNote=missingIds?'<p class="info-note" role="alert">Give every selected example an explicit stable ID before assigning case links. Existing inputs have been retained; IDs are never inferred from row positions.</p>':'';
+    return `<details class="settings-details suite-related-inputs" data-disclosure="suite-related-inputs"><summary>Related inputs · ${linked?'Linked cases':'Independent tasks'}</summary><label>How these inputs are related<select data-suite-sampling="mode"><option value="independent" ${linked?'':'selected'}>Independent tasks</option><option value="linked" ${linked?'selected':''}>Related inputs · paired cases</option></select></label>${linked?`<p class="caption">Assign the same Case ID only when inputs belong to the same underlying question or entity. Each case needs one selected example in every task. No links are inferred from text, row order or group labels. Cases are assumed independent for uncertainty; you must verify the grouping.</p><p class="suite-case-count">${cases.length} declared cases · ${selected.length} selected prompts per condition</p>${error?`<p class="info-note" role="alert">${esc(error)}</p>`:''}${obsolete.length?`<p class="info-note" role="alert">Some links refer to missing or unselected inputs. Restore those inputs or correct the suite JSON: ${esc(obsolete.join('; '))}. Existing links have been retained.</p>`:''}${ambiguous?'<p class="info-note" role="alert">An example belongs to more than one case. Correct the suite JSON before changing its link.</p>':''}${idNote}<div class="table-wrap"><table class="suite-case-editor"><thead><tr><th>Task</th><th>Stable example ID</th><th>Case ID</th></tr></thead><tbody>${selected.map(({task,taskIndex,row,rowIndex})=>{const matches=linksFor(cases,task.id,row.id);return `<tr><td>${esc(task.name??task.id??'Task '+(taskIndex+1))}<p class="caption">${esc(String(row.prompt??'').slice(0,80))}</p></td><td><input aria-label="Stable example ID for task ${taskIndex+1}, example ${rowIndex+1}" maxlength="120" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-example="id" value="${esc(row.id??'')}" ${error?'disabled':''} required></td><td><input aria-label="Case ID for task ${taskIndex+1}, example ${rowIndex+1}" maxlength="64" pattern="[A-Za-z0-9_.-]{1,64}" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-case="id" value="${esc(matches.length===1?matches[0].id:'')}" placeholder="Assign a case ID" ${error||matches.length>1?'disabled':''} required></td></tr>`;}).join('')}</tbody></table></div><p class="caption">Adding an input leaves it unassigned. Removing a linked input explicitly removes its link; remaining incomplete cases must be completed before evaluation. Changing the selected split retains links until you correct them.</p><button class="small ghost" type="button" data-action="research-suite-use-independent">Remove all case links and use independent tasks</button>`:'<p class="caption">The default interval resamples questions separately within each task. Choose paired cases when several tasks probe the same underlying questions or entities.</p>'}</details>`;
+  }
   function inputSpec(fields) {
     if (fields.promptMode==='raw') return rawFormat();
     return {mode:fields.promptMode,system:fields.promptSystem,template_name:fields.promptTemplate===''?null:fields.promptTemplate,enable_thinking:fields.promptThinking===''?null:fields.promptThinking==='true'};
@@ -44,31 +137,42 @@ window.NWLEvaluationUI = function ({esc, number}) {
   function suiteEditor(text) {
     let suite;
     try { suite = readSuite(text); }
-    catch { return `<div class="callout warning"><p>Correct the suite JSON to use the task editor.</p></div>${suiteJson(text)}`; }
-    return `<label>Suite name<input data-suite-field="name" value="${esc(suite.name??'')}" required></label><p class="caption">Fix all tasks and their inputs before comparing. Each task has equal weight in the summary; individual outcomes stay visible.</p><div class="suite-tasks">${suite.tasks.map((task,index)=>taskEditor(task,index,suite.tasks.length)).join('')}</div><button class="small" type="button" data-action="research-suite-add-task" ${suite.tasks.length>=8?'disabled':''}>Add task</button>${suiteJson(text)}`;
+    catch(error) { return `<div class="callout warning"><p>Correct the suite JSON to use the task editor. ${esc(error.message)}</p></div>${suiteJson(text)}`; }
+    return `<label>Suite name<input data-suite-field="name" value="${esc(suite.name??'')}" required></label><p class="caption">Fix all tasks and their inputs before comparing. Each task has equal weight in the summary; individual outcomes stay visible.</p><div class="suite-tasks">${suite.tasks.map((task,index)=>taskEditor(task,index,suite.tasks.length,linkedMode(suite))).join('')}</div><button class="small" type="button" data-action="research-suite-add-task" ${suite.tasks.length>=8?'disabled':''}>Add task</button>${relatedInputs(suite)}${suiteJson(text)}`;
   }
   function suiteJson(text) {
-    return `<details class="json-editor" data-disclosure="json-suite"><summary>Edit or import suite JSON</summary><label>Complete task suite · JSON<textarea rows="8" data-research-field="suite">${esc(text)}</textarea></label><label class="button-link">Load suite file<input type="file" id="research-suite-file" accept=".json,application/json" hidden></label></details>`;
+    return `<details class="json-editor" data-disclosure="json-suite"><summary>Edit or import suite JSON</summary><label>Complete task suite · JSON<textarea rows="8" data-research-field="suite">${esc(text)}</textarea></label><div class="inline-actions"><label class="button-link">Load suite file<input type="file" id="research-suite-file" accept=".json,application/json" hidden></label><button class="small" type="button" data-action="research-download-suite">Download task setup</button></div></details>`;
   }
-  function taskEditor(task,index,total) {
+  function taskEditor(task,index,total,linked=false) {
     let rows;
     try { rows = datasetRows(task.dataset).rows; }
-    catch { return `<fieldset class="suite-task"><legend>Task ${index+1}</legend><p class="info-note">This task's dataset cannot be edited as rows. Correct its dataset in the suite JSON; existing data has been retained.</p><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''}>Remove task</button></fieldset>`; }
+    catch { return `<fieldset class="suite-task"><legend>Task ${index+1}</legend><p class="info-note">This task's dataset cannot be edited as rows. Correct its dataset in the suite JSON; existing data has been retained.</p><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''}>${linked?'Remove task and case links':'Remove task'}</button></fieldset>`; }
     const split = task.split??'holdout', selected = rows.filter(row=>row.split===split).length;
     const stop = task.stop??[], stopMode = Array.isArray(stop)&&stop.length===0?'eos':Array.isArray(stop)&&stop.length===1&&stop[0]==='\n'?'newline':'custom';
-    return `<fieldset class="suite-task" data-suite-card="${index}"><legend>Task ${index+1}</legend><div class="suite-task-heading"><label>Task name<input data-suite-task="${index}" data-suite-field="name" value="${esc(task.name??task.id??'')}" required></label><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="Remove task ${index+1}">Remove task</button></div><p class="caption suite-task-count">${selected} selected ${selected===1?'example':'examples'} · ${rows.length} declared · ${esc(split)} split</p>${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length)).join('')}<button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">Add example to this task</button>${promptFields(task.prompt_format,index)}<details class="settings-details" data-disclosure="suite-task-settings-${index}"><summary>Task settings</summary><label>Stable task ID<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label><div class="form-row"><label>Evaluate split<select data-suite-task="${index}" data-suite-field="split">${['holdout','validation','edit'].map(value=>`<option ${value===split?'selected':''}>${value}</option>`).join('')}</select></label><label>Maximum generated tokens<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label></div><label>Stop generation<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>At the model's end-of-answer token or token limit</option><option value="newline" ${stopMode==='newline'?'selected':''}>Also stop at the first line break</option>${stopMode==='custom'?'<option value="custom" selected>Custom markers retained from JSON</option>':''}</select></label>${stopMode==='custom'?`<p class="caption">Custom markers: <code>${esc(JSON.stringify(stop))}</code>. Change them in the suite JSON.</p>`:''}</details></fieldset>`;
+    return `<fieldset class="suite-task" data-suite-card="${index}"><legend>Task ${index+1}</legend><div class="suite-task-heading"><label>Task name<input data-suite-task="${index}" data-suite-field="name" value="${esc(task.name??task.id??'')}" required></label><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="Remove task ${index+1}${linked?' and its case links':''}">${linked?'Remove task and case links':'Remove task'}</button></div><p class="caption suite-task-count">${selected} selected ${selected===1?'example':'examples'} · ${rows.length} declared · ${esc(split)} split</p>${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length,linked)).join('')}<button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">Add example to this task</button>${promptFields(task.prompt_format,index)}<details class="settings-details" data-disclosure="suite-task-settings-${index}"><summary>Task settings</summary><label>Stable task ID<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label><div class="form-row"><label>Evaluate split<select data-suite-task="${index}" data-suite-field="split">${['holdout','validation','edit'].map(value=>`<option ${value===split?'selected':''}>${value}</option>`).join('')}</select></label><label>Maximum generated tokens<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label></div><label>Stop generation<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>At the model's end-of-answer token or token limit</option><option value="newline" ${stopMode==='newline'?'selected':''}>Also stop at the first line break</option>${stopMode==='custom'?'<option value="custom" selected>Custom markers retained from JSON</option>':''}</select></label>${stopMode==='custom'?`<p class="caption">Custom markers: <code>${esc(JSON.stringify(stop))}</code>. Change them in the suite JSON.</p>`:''}</details></fieldset>`;
   }
-  function exampleEditor(row,task,index,total) {
+  function exampleEditor(row,task,index,total,linked=false) {
     const references = Array.isArray(row.answers)?row.answers:[row.target??''];
-    return `<div class="example-row suite-example"><div class="example-row-head"><span>${esc(row.id??'Example '+(index+1))}</span><button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="Remove example ${index+1} from task ${task+1}">Remove</button></div><label>Prompt<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>${references.map((answer,answerIndex)=>`<label>${references.length===1?'Expected answer':'Accepted answer '+(answerIndex+1)+(answer===row.target?' · scored target':'')}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}">${esc(answer)}</textarea></label>`).join('')}<label>Data split<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split">${['holdout','validation','edit'].map(value=>`<option ${row.split===value?'selected':''}>${value}</option>`).join('')}</select></label></div>`;
+    return `<div class="example-row suite-example"><div class="example-row-head"><span>${esc(row.id??'Example '+(index+1))}</span><button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="Remove example ${index+1} from task ${task+1}${linked?' and its case link':''}">${linked?'Remove example and case link':'Remove'}</button></div><label>Prompt<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>${references.map((answer,answerIndex)=>`<label>${references.length===1?'Expected answer':'Accepted answer '+(answerIndex+1)+(answer===row.target?' · scored target':'')}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}">${esc(answer)}</textarea></label>`).join('')}<label>Data split<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split">${['holdout','validation','edit'].map(value=>`<option ${row.split===value?'selected':''}>${value}</option>`).join('')}</select></label></div>`;
   }
   function changeSuite(text,element) {
     const suite = readSuite(text), data = element.dataset;
-    if (!Object.hasOwn(data,'suiteTask')) suite[data.suiteField] = element.value;
+    if(data.suiteSampling==='mode') {
+      if(element.value==='linked') {
+        if(Object.hasOwn(suite,'sampling'))caseList(suite);
+        else suite.sampling={unit:'linked_case',cases:[]};
+        suite.schema='nwl-evaluation-suite-v2';
+      } else if(element.value==='independent') {
+        if(Object.hasOwn(suite,'sampling')&&caseList(suite).length)throw new Error('Case links are still present. Use "Remove all case links and use independent tasks" to discard them explicitly.');
+        suite.schema='nwl-evaluation-suite-v1';delete suite.sampling;delete suite.sampling_sha256;
+      }
+    } else if (!Object.hasOwn(data,'suiteTask')) suite[data.suiteField] = element.value;
     else {
       const task = suite.tasks[Number(data.suiteTask)];
       if (!task) throw new Error('The selected task is no longer present.');
-      if (data.suiteFormat) {
+      if(data.suiteCase) {
+        assignCase(suite,task,datasetRows(task.dataset).rows[Number(data.suiteRow)],element.value);
+      } else if (data.suiteFormat) {
         const key = data.suiteFormat;
         task.prompt_format = {...rawFormat(),...(task.prompt_format||{})};
         task.prompt_format[key] = key==='enable_thinking' ? (element.value===''?null:element.value==='true') : key==='template_name'&&element.value==='' ? null : element.value;
@@ -76,12 +180,14 @@ window.NWLEvaluationUI = function ({esc, number}) {
       } else if (data.suiteExample) {
         const rows = datasetRows(task.dataset).rows, row = rows[Number(data.suiteRow)];
         if (data.suiteExample==='answer') updateAnswer(row,Number(data.suiteAnswer),element.value);
+        else if(data.suiteExample==='id'&&linkedMode(suite))renameExample(suite,task,row,element.value);
         else row[data.suiteExample] = element.value;
         replaceRows(task,rows);
       } else if (data.suiteField==='stop_mode') {
         if (element.value==='eos') task.stop=[];
         else if (element.value==='newline') task.stop=['\n'];
-      } else task[data.suiteField] = data.suiteField==='max_new_tokens'?Number(element.value):element.value;
+      } else if(data.suiteField==='id'&&linkedMode(suite))renameTask(suite,task,element.value);
+      else task[data.suiteField] = data.suiteField==='max_new_tokens'?Number(element.value):element.value;
     }
     return encode(suite);
   }
@@ -94,12 +200,18 @@ window.NWLEvaluationUI = function ({esc, number}) {
   }
   function editSuite(text,action,data) {
     const suite = readSuite(text), index=Number(data.suiteTask);
-    if (action==='research-suite-add-task') {
+    if(action==='research-suite-use-independent') {
+      suite.schema='nwl-evaluation-suite-v1';delete suite.sampling;delete suite.sampling_sha256;
+    } else if (action==='research-suite-add-task') {
       if (suite.tasks.length>=8) throw new Error('A suite supports at most eight tasks.');
       let id=suite.tasks.length+1;while(suite.tasks.some(task=>task.id==='task-'+id))id++;
       suite.tasks.push(newTask('task-'+id));
     } else if (action==='research-suite-remove-task') {
       if(suite.tasks.length<=1)throw new Error('Keep at least one task in the suite.');
+      if(linkedMode(suite)) {
+        const task=suite.tasks[index],cases=caseList(suite);stableTask(suite,task);
+        for(const item of [...cases])if(Object.hasOwn(item.members,task.id))removeMember(cases,item,task.id);
+      }
       suite.tasks.splice(index,1);
     } else {
       const task=suite.tasks[index],rows=datasetRows(task.dataset).rows;
@@ -108,6 +220,10 @@ window.NWLEvaluationUI = function ({esc, number}) {
         rows.push({id:'example-'+id,prompt:'',target:'',split:task.split??'holdout'});
       } else if(action==='research-suite-remove-example') {
         if(rows.length<=1)throw new Error('Keep at least one example in each task.');
+        if(linkedMode(suite)) {
+          const row=rows[Number(data.suiteRow)],cases=caseList(suite);stableTask(suite,task);stableExample(task,row);
+          for(const item of linksFor(cases,task.id,row.id))removeMember(cases,item,task.id);
+        }
         rows.splice(Number(data.suiteRow),1);
       }
       replaceRows(task,rows);
@@ -119,12 +235,17 @@ window.NWLEvaluationUI = function ({esc, number}) {
     const spec=manifest.prompt_format||manifest.format||manifest.protocol||{},mode=spec.mode||manifest.mode;
     return `<details class="prompt-evidence"><summary>Measured prompt format${mode?' · '+esc(mode):''}</summary><p class="caption">Formatting was fixed before scoring. Exact template, rendered-input and token identities are retained in the full measurements.</p><pre>${esc(encode(manifest))}</pre></details>`;
   }
+  function caseResults(aggregate) {
+    const outcomes=aggregate.case_outcomes||{},cases=aggregate.case_results||[];
+    return `<details class="task-result-details linked-case-results" data-disclosure="linked-case-results"><summary>Linked case outcomes · ${count(aggregate.case_count)} cases</summary><div class="table-wrap"><table><thead><tr><th>Original: all correct</th><th>Current: all correct</th><th>Cases with a regression</th><th>Cases with an answer change</th></tr></thead><tbody><tr><td>${count(outcomes.baseline_all_correct_cases)}</td><td>${count(outcomes.current_all_correct_cases)}</td><td>${count(outcomes.cases_with_any_regression)}</td><td>${count(outcomes.cases_with_normalized_completion_changes)}</td></tr></tbody></table></div><p class="caption">A case is all correct only when every tested task member is correct. Answer changes compare the original and current answer for the same member, using Unicode, case and whitespace normalization while retaining punctuation. Correctness consistency includes cases where every answer is wrong; it does not establish correctness or semantic equivalence.</p><div class="table-wrap"><table class="linked-case-table"><thead><tr><th>Case</th><th>Original mean</th><th>Current mean</th><th>Change</th><th>Any regression</th><th>Answer changes</th></tr></thead><tbody>${cases.map(item=>`<tr><td>${esc(item.id)}</td><td>${number(item.baseline)}</td><td>${number(item.current)}</td><td>${number(item.mean_delta)}</td><td>${item.any_regression?'Yes':'No'}</td><td>${count(item.normalized_completion_changes)}</td></tr>`).join('')}</tbody></table></div></details>`;
+  }
   function suiteResult(result) {
     const tasks=result.tasks||[],complete=result.status==='completed'&&tasks.every(task=>task.status==='completed'),aggregate=complete?result.aggregate:null;
     let html=`<div class="callout ${complete?'neutral':'warning'} suite-status"><p>${complete?'All fixed tasks completed.':'This suite is incomplete. Completed measurements are retained, and no overall score is reported.'}</p></div>`;
     if(aggregate) {
       const interval=aggregate.primary_confidence_interval?.interval;
-      html+=`<h3>Equal-task mean · normalized exact match</h3><div class="table-wrap"><table class="suite-aggregate"><thead><tr><th>Original</th><th>Current</th><th>Change</th><th>Paired interval</th></tr></thead><tbody><tr><td class="numeric">${number(aggregate.baseline)}</td><td class="numeric">${number(aggregate.current)}</td><td class="numeric">${number(aggregate.mean_delta)}</td><td>${interval?`[${number(interval[0])}, ${number(interval[1])}]`:'Not estimated'}</td></tr></tbody></table></div><p class="info-note">Each task has equal weight, regardless of its number of examples. The interval resamples questions within the fixed tasks. This is not an estimate across all tasks, models or abilities.</p>${(aggregate.primary_confidence_interval?.warnings||[]).map(warning=>`<p class="info-note">${esc(warning)}</p>`).join('')}`;
+      const linked=aggregate.sampling_unit==='linked_case';
+      html+=`<h3>Equal-task mean · normalized exact match</h3>${linked?`<p class="linked-case-count">${count(aggregate.case_count)} declared cases · ${count(aggregate.answer_observations)} answer pairs</p>`:''}<div class="table-wrap"><table class="suite-aggregate"><thead><tr><th>Original</th><th>Current</th><th>Change</th><th>${linked?'Paired case interval':'Paired interval'}</th></tr></thead><tbody><tr><td class="numeric">${number(aggregate.baseline)}</td><td class="numeric">${number(aggregate.current)}</td><td class="numeric">${number(aggregate.mean_delta)}</td><td>${interval?`[${number(interval[0])}, ${number(interval[1])}]`:'Not estimated'}</td></tr></tbody></table></div><p class="info-note">${linked?'Each fixed task has equal weight. The interval resamples declared cases jointly across tasks, carrying their related answers together. Cases are assumed independent and the tested phrasings remain fixed.':'Each task has equal weight, regardless of its number of examples. The interval resamples questions within the fixed tasks.'} This is not an estimate across all tasks, models or abilities.</p>${(aggregate.primary_confidence_interval?.warnings||[]).map(warning=>`<p class="info-note">${esc(warning)}</p>`).join('')}${linked?caseResults(aggregate):''}`;
     } else html+='<p class="info-note suite-incomplete">Overall result unavailable. Do not average the completed tasks as if the entire suite had finished.</p>';
     html+=`<div class="table-wrap"><table class="suite-task-results"><thead><tr><th>Task</th><th>Status</th><th>Examples</th><th>Original match</th><th>Current match</th><th>Change</th><th>Regressions</th></tr></thead><tbody>${tasks.map(task=>{const report=task.comparison||{},before=report.baseline?.aggregate,after=report.current?.aggregate,difference=report.difference?.aggregate;return `<tr><td>${esc(task.name||task.id)}</td><td>${esc(task.status)}</td><td class="numeric">${number(task.selected_examples)}</td><td class="numeric">${number(before?.normalized_exact_match)}</td><td class="numeric">${number(after?.normalized_exact_match)}</td><td class="numeric">${number(difference?.normalized_exact_match)}</td><td class="numeric">${number(difference?.regressed_examples?.normalized_exact_match)}</td></tr>`;}).join('')}</tbody></table></div><p class="caption">Match scores range from 0 to 1. Log-probability changes remain separate in each task's full report. Evaluation never chooses or applies a winning edit.</p>`;
     for(const [index,task] of tasks.entries()) {
