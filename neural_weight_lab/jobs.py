@@ -22,7 +22,7 @@ def partial_evidence(exc):
     """Retain bounded incomplete study evidence without calling it success."""
     value = getattr(exc, "partial_result", None)
     if (not isinstance(value, dict) or value.get("schema") not in {
-            "nwl-replication-report-v1", "nwl-evaluation-suite-report-v1"}
+            "nwl-replication-report-v1", "nwl-evaluation-suite-report-v1", "nwl-evaluation-suite-report-v2"}
             or value.get("status") not in {"failed", "cancelled"}
             or "aggregate" not in value or value["aggregate"] is not None):
         return None

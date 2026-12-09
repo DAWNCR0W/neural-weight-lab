@@ -125,7 +125,7 @@ def test_sae_reference_refuses_completed_status_when_measured_source_changes(tmp
     capsys.readouterr()
 
 
-def _release_checkout(root):
+def _release_checkout(root, *, omit_linked_source=False):
     contents = {
         "pyproject.toml": '[project]\nname = "neural-weight-lab"\nversion = "0.3.0"\nlicense = "LicenseRef-Proprietary"\n',
         "MANIFEST.in": "include LICENSE\n", "LICENSE": "Authored offline license fixture\n", "README.md": "Authored offline readme\n",
@@ -149,11 +149,14 @@ def _release_checkout(root):
         "docs/evidence/v0.5.0-multimodel-summary.json", "docs/evidence/v0.5.0-qwen-arc-summary.json",
         "docs/validation-v0.6.md", "docs/evaluation-suites.md", "docs/prompt-formats.md",
         "docs/generation-suite-reference-validation.md", "docs/v0.6-research-sources.md", "docs/v0.6-recovery.md",
+        "docs/validation-v0.7.md", "docs/linked-evaluation.md", "docs/linked-reference-validation.md",
+        "docs/v0.7-research-sources.md",
         "docs/evidence/v0.6.0-scientific-predeclaration.json", "docs/evidence/v0.6.0-multimodel-summary.json",
         "docs/evidence/v0.6.0-multimodel-attempt01-summary.json",
         "examples/holdout-demo.jsonl", "examples/multiple-choice-demo.json", "examples/edit-campaign-demo.json",
         "examples/replication-demo.json", "examples/semantic-validation-demo.json",
         "examples/evaluation-suite-demo.json",
+        "examples/linked-evaluation-demo.json",
         "tests/ui/smoke.mjs", "tests/ui/make_external_sae.py",
         "tests/ui/make_chat_model.py",
         "scripts/validate_arc_reference.py", "scripts/validate_external_sae_reference.py", "scripts/prepare_release.py",
@@ -164,6 +167,8 @@ def _release_checkout(root):
         "scripts/publish_reference_evidence.py",
         "scripts/run_reference_recovery.py", ".github/workflows/reference-recovery.yml",
         "scripts/archive_reference_artifacts.py", "docs/evidence/v0.3.0-workflow-artifacts.json",
+        "scripts/validate_linked_reference.py", "scripts/publish_linked_evidence.py",
+        "scripts/assemble_linked_prior.py", "scripts/run_linked_reference.py", ".github/workflows/linked-reference.yml",
     ):
         contents[name] = "Authored offline release boundary fixture.\n" * 4
     for name, value in contents.items():
@@ -198,6 +203,70 @@ def _release_checkout(root):
     manifest = evidence / "v0.6.0-generation-suite-summary.json"
     publication.write_bundle(payload, manifest, declaration)
     _, names = publication.verify_bundle(manifest)
+    files.update({"docs/evidence/" + name: (evidence / name).read_bytes() for name in names})
+    linked = _script("prepare_release")._LINKED_MODULE
+    from neural_weight_lab.evaluation_suites import summarize_suite
+
+    task_ids = sorted(linked.TASK_IDS)
+    cases = [{"id": f"case-{index:02d}", "members": {task: f"example-{index:02d}" for task in task_ids}}
+             for index in range(20)]
+    tasks = []
+    for task in task_ids:
+        observations = [{"id": f"example-{index:02d}", "completion": "Authored incorrect fixture answer",
+                         "metrics": {"normalized_exact_match": 0.0, "exact_match": 0.0,
+                                     "token_f1": 0.0, "mean_target_logprob": -1.0}}
+                        for index in range(20)]
+        tasks.append({"id": task, "name": task, "status": "completed",
+                      "comparison": {key: {"examples": observations} for key in ("baseline", "current")}})
+    linked_aggregate = summarize_suite(tasks, sampling={"unit": "linked_case", "cases": cases})
+    record_files = linked.reference.source_contract()["record_files_sha256"]
+    expected_sources = set(linked.reference.CODE_FILES) | set(record_files)
+    for name in sorted(expected_sources):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if name.startswith("docs/evidence/"):
+            path.write_bytes((ROOT / name).read_bytes())
+        elif not path.exists():
+            path.write_bytes(b"# Authored offline source identity fixture; no model execution.\n")
+        files[name] = path.read_bytes()
+    source_hashes = {name: hashlib.sha256(files[name]).hexdigest() for name in expected_sources}
+    if omit_linked_source:
+        del source_hashes["neural_weight_lab/runtime.py"]
+    state_hash = hashlib.sha256(b"Authored package fixture; no model executed.").hexdigest()
+    result = {"comparison": {"status": "completed", "aggregate": linked_aggregate,
+                              "restoration": {"restored": True, "workspace_unchanged": True,
+                                              "rng": {"python": True, "numpy": True, "torch_cpu": True}}},
+              "restoration": {"all_loaded_weights_flags_gradients_hooks_restored": True,
+                              "workspace_overlay_restored": True, "explicit_apply_undo_history_verified": True,
+                              "error": None, "loaded_state_before_sha256": state_hash,
+                              "loaded_state_after_sha256": state_hash, "final_workspace_revision": 0},
+              "imported_policy": {"accepted": False, "coordinates": 0, "effective_l2": 0.0,
+                                  "candidate_sha256": publication.digest(publication.canonical_bytes([])),
+                                  "candidate_hash_scheme": "sha256-canonical-json-v1"},
+              "winner_selected": False, "final_edit_applied": False}
+    linked_payload = {"schema": linked.PAYLOAD_SCHEMA, "status": "completed", "attempt_id": linked.ATTEMPT,
+                      "app_version": "0.3.0", "protocol_sha256": "b" * 64,
+                      "scientific_predeclaration_sha256": linked.reference.PREDECLARATION_SHA256,
+                      "source_recovery_amendment_sha256": linked.reference.SOURCE_AMENDMENT_SHA256,
+                      "prior_reference": {},
+                      "scope": "Authored offline package fixture; no measured model.",
+                      "source_code_sha256": source_hashes,
+                      "required_evidence_files_sha256": {
+                          name.removeprefix("docs/evidence/"): value for name, value in source_hashes.items()
+                          if name.startswith("docs/evidence/")},
+                      "models": {key: {"status": "completed", "model": {"repository": "authored/offline-fixture"},
+                                       "cost": {"elapsed_seconds": 0.0}, "result": result}
+                                 for key in linked.MODEL_KEYS}}
+    for summary in linked_payload["models"].values():
+        summary.update(error=None, protocol_sha256=linked_payload["protocol_sha256"],
+                       scientific_predeclaration_sha256=linked.reference.PREDECLARATION_SHA256,
+                       source_recovery_amendment_sha256=linked.reference.SOURCE_AMENDMENT_SHA256,
+                       source_code_sha256=linked_payload["source_code_sha256"], prior_reference={},
+                       source_files_unchanged=True, implementation_files_unchanged=True,
+                       prior_artifacts_unchanged=True, archived_sources_unchanged=True)
+    linked_manifest = evidence / "v0.7.0-linked-reference-summary.json"
+    linked.write_bundle(linked_payload, linked_manifest)
+    _, names = linked.verify_bundle(linked_manifest)
     files.update({"docs/evidence/" + name: (evidence / name).read_bytes() for name in names})
     return files
 
@@ -236,6 +305,12 @@ def _distributions(root, files, mutation=None):
         del source["docs/evidence/v0.3.0-workflow-artifacts.json"]
     elif mutation == "changed_workflow_manifest":
         source["docs/evidence/v0.3.0-workflow-artifacts.json"] = b"{}\n"
+    elif mutation == "missing_linked_part":
+        del source[next(name for name in source if "v0.7.0-linked-reference-summary.parts/" in name)]
+    elif mutation == "changed_linked_part":
+        source[next(name for name in source if "v0.7.0-linked-reference-summary.parts/" in name)] = b"{}\n"
+    elif mutation == "changed_linked_amendment":
+        source["docs/evidence/v0.7.0-source-recovery-amendment.json"] = b"{}\n"
     with tarfile.open(dist / "neural_weight_lab-0.3.0.tar.gz", "w:gz") as archive:
         for name, value in source.items():
             info = tarfile.TarInfo("neural_weight_lab-0.3.0/" + name)
@@ -257,13 +332,39 @@ def _distributions(root, files, mutation=None):
                                      "package_metadata", "symlink_code", "duplicate_code", "missing_evidence_part",
                                      "changed_evidence_part", "symlink_evidence_part", "missing_retained_attempt02_part",
                                      "missing_workflow_manifest", "changed_workflow_manifest",
-                                     "changed_attempt03_declaration"])
+                                     "changed_attempt03_declaration", "missing_linked_part", "changed_linked_part",
+                                     "changed_linked_amendment"])
 def test_release_gate_rejects_mismatched_sdist_even_with_correct_wheel(tmp_path, monkeypatch, mutation):
     module = _script("prepare_release")
     files = _release_checkout(tmp_path)
     _distributions(tmp_path, files, mutation)
     monkeypatch.setattr(module, "__file__", str(tmp_path / "scripts" / "prepare_release.py"))
     with pytest.raises(ValueError, match="Source"):
+        module.main()
+    assert not (tmp_path / "dist" / "SHA256SUMS.txt").exists()
+
+
+def test_release_gate_rejects_current_code_changed_after_linked_measurement(tmp_path, monkeypatch):
+    module = _script("prepare_release")
+    files = _release_checkout(tmp_path)
+    # Both distributions and the checkout agree, but the measurement predates
+    # the source change. Byte-for-byte packaging alone must not pass this gate.
+    name = "neural_weight_lab/runtime.py"
+    files[name] = b"SOURCE_IDENTITY = 'changed after the authored measurement'\n"
+    (tmp_path / name).write_bytes(files[name])
+    _distributions(tmp_path, files)
+    monkeypatch.setattr(module, "__file__", str(tmp_path / "scripts" / "prepare_release.py"))
+    with pytest.raises(ValueError, match="Source linked evidence.*predates a current source change"):
+        module.main()
+    assert not (tmp_path / "dist" / "SHA256SUMS.txt").exists()
+
+
+def test_release_gate_rejects_consistently_repacked_evidence_omitting_a_scientific_source(tmp_path, monkeypatch):
+    module = _script("prepare_release")
+    files = _release_checkout(tmp_path, omit_linked_source=True)
+    _distributions(tmp_path, files)
+    monkeypatch.setattr(module, "__file__", str(tmp_path / "scripts" / "prepare_release.py"))
+    with pytest.raises(ValueError, match="Source linked evidence.*complete scientific source set"):
         module.main()
     assert not (tmp_path / "dist" / "SHA256SUMS.txt").exists()
 

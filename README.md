@@ -13,7 +13,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 
 Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
 
-> **Scope of v0.6.0:** Fixed multi-task generated-answer comparisons, explicit native chat formatting, preserved partial evidence and simpler evaluation setup. A successful execution check covers exact parameter binding and one bounded forward pass. Neither that check nor a finite evaluation certifies every weight's meaning or preservation of abilities outside the measured examples.
+> **Scope of v0.7.0:** Reversible edits and generated-answer comparisons, including explicit linked cases across fixed input forms. Related answers are resampled together when estimating uncertainty. Case labels do not establish semantic equivalence or independence, and finite evaluations do not certify every weight's meaning or preservation of unmeasured abilities.
 
 ## Quick start
 
@@ -83,6 +83,10 @@ These flags also work with `check-model`, `evaluate`, `evaluate-suite` and the m
 
 Compatibility states distinguish **ready to load**, **loaded at the current revision**, and **inspection only**. A passed forward check is separately bound to its exact revision. Eight native causal families have dedicated small, offline integration fixtures: GPT-2, Llama, Qwen2, Qwen3, Gemma2, OPT, GPT-NeoX and Phi-3. These fixtures test real execution and edit propagation, not pretrained model quality. See the [compatibility matrix and limits](docs/model-compatibility.md) and [public-model validation](docs/multimodel-reference-validation.md).
 
+Linked suites use the same generation runtime and compatibility checks for the
+demo and eligible local causal language models. They retain the checkpoint,
+tokenizer, context and resource requirements described here.
+
 Inputs default to raw text. Single-dataset and task-suite generation evaluation can explicitly use a local native chat template; the exact rendered strings, token IDs and template identity are recorded. Other editing/intervention protocols still consume the literal supplied text. Prompt and target are tokenized separately for target scores. See [prompt formats](docs/prompt-formats.md) for the supported scope and native-template controls.
 
 | File/model | Browsing and editing | Execution and analysis |
@@ -101,18 +105,34 @@ Running a pretrained model requires `config.json`, tokenizer files, and the comp
 
 The advanced tool groups retain multiple-choice evaluation, cumulative edit campaigns, fixed-condition replication, sensitivity and activation interventions, SAE training/import/evaluation, semantic hypotheses and independent framework comparisons. Jobs run sequentially, can be cancelled cooperatively, and retain measured evidence with explicit persistence status.
 
-Completed hosted **recovery-attempt03** verifies pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct through actual generation, sensitivity, sparse edits, undo and restoration on the corrected source. Its separate fixed ARC/BoolQ generated-answer study demonstrates no accuracy gain: SmolLM2's strict complete-answer match falls from **1/32 to 0/32** because an answer gains extra explanation, while Qwen2.5 remains **11/32** with identical completions under the policy and both controls. The reports preserve uncertainty, likelihood changes, costs and full restoration checks.
+The complete v0.7 local optional environment passes **978 Python tests with no
+skips** in 81.92 seconds, including **6 dedicated API/CLI tests**. The interface
+passes **50 named DOM check groups** against the actual Python/PyTorch backend,
+including a real linked comparison and saved evidence. These checks verify
+software behavior; visual-browser, mobile and assistive-technology verification
+remain separate. The completed [fixed-instruction reference
+study](docs/linked-reference-validation.md#completed-linked-reference-attempt01)
+measures 20 linked BoolQ cases under two fixed wordings. SmolLM2 changes from
+**15/40 to 14/40** correct complete answers (-2.5 percentage points; 95% case
+interval [-7.5, 0]); Qwen2.5 remains **25/40** with all 40 completions identical
+and a degenerate [0, 0] interval. Both models pass the declared restoration
+checks. Neither demonstrates an accuracy gain. The wordings are authored
+instruction variants with unchanged questions and passages; semantic paraphrase
+validity remains unverified.
 
-The original detailed generation record remains unavailable, and local recovery-attempt02 remains incomplete after a Qwen process termination. Their disclosures and available evidence are preserved separately. Completed attempt03 is an explicitly identified recovery reproduction of the intended previously observed cohort; repeated attempts are not pooled as independent samples.
+The preserved **v0.6 hosted recovery-attempt03** verifies pinned GPT-2, SmolLM2-135M-Instruct and Qwen2.5-0.5B-Instruct through actual generation, sensitivity, sparse edits, undo and restoration under its recorded v0.6 source identities. Its fixed ARC/BoolQ generated-answer study demonstrates no accuracy gain: SmolLM2's strict complete-answer match falls from **1/32 to 0/32** because an answer gains extra explanation, while Qwen2.5 remains **11/32** with identical completions under the policy and both controls. These prior measurements retain their source identities and use different tasks and inputs; their scores are not pooled with or directly compared to the v0.7 linked study.
 
+The original detailed v0.6 generation record remains unavailable, and local recovery-attempt02 remains incomplete after a Qwen process termination. Their disclosures and available evidence are preserved separately from completed attempt03. Recovery attempts are not pooled as independent samples.
+
+- [v0.7 release notes](docs/releases/v0.7.0.md), [validation scope](docs/validation-v0.7.md), [linked-case evaluation](docs/linked-evaluation.md), and [v0.7 research decisions](docs/v0.7-research-sources.md).
 - [v0.6 release notes](docs/releases/v0.6.0.md), [validation scope](docs/validation-v0.6.md), [guided UI workflows](docs/ui-workflows.md), and [generated-answer reference protocol](docs/generation-suite-reference-validation.md).
 - [Task suites](docs/evaluation-suites.md), [prompt formats](docs/prompt-formats.md), and [v0.6 research decisions](docs/v0.6-research-sources.md).
-- [v0.6 recovery disclosure and evidence reconstruction](docs/v0.6-recovery.md): the unavailable original detailed record, separately declared current-source reproduction, and verified numerical evidence parts.
+- [v0.6 recovery disclosure and evidence reconstruction](docs/v0.6-recovery.md): unavailable original details, retained incomplete attempt02, completed hosted attempt03 and exact numerical/raw artifact identities.
 - [Evaluation](docs/evaluation.md), [multiple-choice evaluation](docs/multiple-choice.md), [constrained editing](docs/editing.md), [campaigns](docs/campaigns.md), and [fixed-condition replication](docs/replication.md).
 - [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
 - [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
 
-The release includes a wheel, source archive, SHA-256 manifest and separate `neural_weight_lab-0.6.0-reference-evidence.zip`. That evidence archive preserves the six original hosted artifact ZIPs, attribution and exact digests beyond the Actions artifacts' 30-day retention. It contains licensed evaluation excerpts and recorded outputs; model weights and caches are excluded. Repository and source-package numerical evidence remains redacted. See the [recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution) for the contents and verification commands.
+Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and separate `neural_weight_lab-0.7.0-reference-evidence.zip`. The evidence archive retains the three original v0.7 hosted ZIPs, attribution and exact digests beyond Actions' 30-day retention. It includes licensed evaluation excerpts and recorded outputs; model weights and caches are excluded, and repository/source-package numerical evidence remains redacted. The v0.6 release separately retains its six original ZIPs. See [linked-reference artifact verification](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and the [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
 
 Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-choice study](docs/multimodel-reference-validation.md) retain their original 23/32 unchanged result on different questions and a different scoring protocol. The [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) also remain bound to their recorded source versions. Negative outcomes stay visible; old measurements are not silently relabeled as current-code evidence.
 
@@ -121,7 +141,7 @@ Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-
 1. **Weight browsing** — Search names, inspect dtype/shape/size, and view two-dimensional slices and heatmaps. Leading axes of higher-dimensional tensors are flattened into rows. Statistics describe the currently visible window.
 2. **Numerical editing** — Set a cell value directly, or add, scale, or zero a selected region. Stored values are rounded to the actual dtype. Supports Undo/Redo per change group and revision conflict checks.
 3. **Sensitivity** — Specify a prompt, target output, weight coordinate, and perturbation. Compare the `gradient × effective_delta` prediction with the measured score change after intervention.
-4. **Compare** — Choose one dataset, a fixed task suite, or multiple-choice likelihood. Enter structured rows or import files; optionally set native chat formatting for generation evaluation. Suites show equal-task normalized exact match, regressions and uncertainty, and retain completed tasks if interrupted. Task/group names are user labels, not automatically identified coding or mathematical abilities.
+4. **Compare** — Choose one dataset, a fixed task suite, or multiple-choice likelihood. Enter structured rows or import files; optionally set native chat formatting for generation evaluation. Related inputs can use explicit case IDs and a joint case interval. Suites show equal-task normalized exact match, regressions and uncertainty, and retain completed tasks if interrupted. Task/group names are user labels, not automatically identified coding or mathematical abilities.
 5. **Candidate search** — Find coordinates with large absolute gradients of the mean evaluation score in the selected tensor. Select a candidate to continue with a real intervention experiment.
 6. **Ablation / activations** — Compare the effects of temporarily zeroing a region and collect activation statistics using actual forward hooks. The model is restored after the experiment.
 7. **Numerical SVD** — Compute singular values, energy fractions, and reconstruction errors for small matrices. SVD is not a semantic decomposition or an implementation of VPD.
@@ -165,6 +185,22 @@ a winning edit.
 nwl validate-suite examples/evaluation-suite-demo.json
 nwl evaluate-suite --model models/tiny-demo --suite examples/evaluation-suite-demo.json --output suite-report.json
 ```
+
+When several tasks contain forms of the same underlying question or subject,
+declare that relationship before measuring:
+
+1. Open **Task suite → Related inputs** and select **Related inputs · paired cases**.
+2. Give each selected example a stable ID and assign the same **Case ID** to its
+   corresponding row in every task. Every case needs exactly one row per task;
+   every selected row needs one case. The editor does not infer these links.
+3. Choose **Check tasks and overlap**, then **Compare original and edited**.
+   Inspect the case count separately from answer pairs and expand **Linked case
+   outcomes** for regressions. **Download task setup** is inside the JSON disclosure.
+
+Independent tasks remain the default. The linked mode resamples complete cases
+jointly across the fixed tasks. Correctness consistency includes all-wrong
+cases and does not establish truth or semantic agreement. See the
+[linked-suite contract and runnable example](docs/linked-evaluation.md).
 
 For a local chat model, a single-dataset example is:
 
@@ -312,7 +348,7 @@ Tests use real SafeTensors files, the offline demo, and locally generated checkp
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [v0.5 validation record](docs/validation-v0.5.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM suite. Historical [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records remain available. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
+See the [v0.7 validation record](docs/validation-v0.7.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM suite. Historical [v0.6](docs/validation-v0.6.md), [v0.5](docs/validation-v0.5.md), [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records retain their recorded source identities. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
 
 ## Operational boundaries
 

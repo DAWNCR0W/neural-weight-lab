@@ -1,6 +1,6 @@
 # Task-oriented web workflows
 
-The v0.6 interface keeps weight editing and research in one local workspace. Its
+The v0.7 interface keeps weight editing and research in one local workspace. Its
 primary routes are **Start**, **Weights**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
@@ -12,15 +12,16 @@ and **Export and history** retain the evidence and reversible changes.
 | 1 | Open a model | Preview checkpoint requirements without replacing the active model; open explicitly; confirm before discarding edits that have not been exported in this session | Real backend metadata, missing-file, model-switch cancellation, and inspection-only flows |
 | 2 | Check execution | Queue an exact-load and bounded finite-forward check; distinguish metadata readiness, loaded weights, and a completed check | Actual demo execution job and revision-bound report |
 | 3 | Inspect or edit | Select tensor windows and values; use arrow keys with one matrix tab stop; edit, undo, redo, and preserve original files | Actual values, dtype-rounded changes, keyboard events, and source hashes |
-| 4 | Compare effects | Choose a single generated-answer dataset, a fixed task suite, or multiple choice; edit labeled rows or import JSON; compare original and edited weights | Actual raw/native-chat generation, task suites, conditional scores, split validation, paired results, and overlap warnings |
+| 4 | Compare effects | Choose a single generated-answer dataset, a fixed task suite, or multiple choice; explicitly link related task inputs when needed; edit labeled rows or import JSON; compare original and edited weights | Actual raw/native-chat generation, independent/linked task suites, conditional scores, split validation, paired results, and overlap warnings |
 | 5 | Propose an edit | Enter target, preservation, and held-out examples; measure a candidate; review results; apply separately | Actual guarded proposal and one revision-checked application |
 | 6 | Keep or revisit evidence | Inspect job states, cancelled or partial results, full JSON, saved experiments, edit patches, and checkpoint exports | Actual job queue, cancellation, partial-result download, history, and snapshots |
 
-These are functional checks. No successful browser screenshot, CSS layout audit,
-mobile rendering test, screen-reader test, or full accessibility certification
-was obtained for this release. A cloud-browser attempt to reach the local app
-could not connect and was then blocked by the browser URL security policy.
-Source and DOM observations are not substitutes for rendered visual evidence.
+These are functional checks. The v0.7 suite passes 50 named DOM groups against
+the real backend. No browser screenshot, CSS layout audit, mobile rendering
+test, screen-reader test, or full accessibility certification is claimed from
+that run. An earlier cloud-browser attempt to reach the local app could not
+connect and was then blocked by the browser URL security policy. Source and DOM
+observations are not substitutes for rendered visual evidence.
 
 ## Readiness is specific to the operation
 
@@ -94,7 +95,8 @@ input has changed cannot validate the newer form.
 
 The result first shows the **Equal-task mean · normalized exact match**, with
 original/current values, their change, and the paired interval when available.
-Each declared task has the same weight, including when example counts differ.
+Each declared task has the same weight. Independent v1 suites permit different
+example counts; linked v2 suites require one member per case in every task.
 The accompanying table preserves each task's status, selected example count,
 original/current score, change, and regression count. Per-task disclosures show
 actual before/after answer strings and the frozen prompt-format evidence. Raw
@@ -111,6 +113,49 @@ completed tasks. **Download** saves the exact backend job envelope, including it
 status, error, partial evidence, protocol, restoration, and journal identity.
 Running jobs show bounded phase and completed-task progress; cancellation waits
 for the current computation and restoration.
+
+### Link related inputs without adding a new workflow
+
+Independent tasks remain the default. Use linked cases when several fixed tasks
+contain corresponding inputs for the same underlying question or subject:
+
+1. Open **Compare effects → Task suite → Related inputs** and choose
+   **Related inputs · paired cases**. The section is collapsed by default.
+2. Give every selected row an explicit **Stable example ID**. Stable task IDs
+   remain in each task's settings. Importing rows without IDs leaves them
+   unchanged and asks the user to author the IDs before linking them.
+3. Enter the same **Case ID** for one corresponding selected row in every task.
+   Every selected row must belong to exactly one case. No links are inferred
+   from text, group labels or positions.
+4. Choose **Check tasks and overlap**, then **Compare original and edited**.
+   Validation identifies unassigned, duplicated, missing or unselected members.
+5. Inspect **declared cases** separately from **answer pairs**. Expand **Linked
+   case outcomes** to inspect all-correct cases, regressions and answer changes.
+   Use **Download task setup** inside the JSON disclosure to save the declaration.
+
+Prompt and accepted-answer edits preserve membership. Explicit stable-ID
+changes update their references. Added rows/tasks remain unassigned; removal
+controls explicitly remove the corresponding input and its case links.
+Changing a split keeps existing links until they are corrected. Returning to
+independent mode cannot silently discard a nonempty map: the explicit
+**Remove all case links and use independent tasks** control handles that action.
+Invalid maps and duplicate JSON keys remain available for correction instead of
+being silently rebuilt. Reordered imports retain the same ID-based membership.
+
+The **Paired case interval** resamples complete declared cases jointly across
+the fixed tasks. The report explains that independence between cases is an
+assumption; a one-case interval is **Not estimated**, and small-sample and
+degenerate warnings remain visible. All-correct means every tested member
+matches its frozen answer rule. Correctness consistency includes all-wrong
+cases and does not establish truth or semantic agreement. Answer changes compare
+each member's original and current completion, with the recorded normalization.
+
+Linkage declares related content; it does not validate semantic paraphrases or
+prove independence. The reference protocol uses authored instruction variants
+with unchanged source questions/passages, and its public outcomes are pending.
+The same model readiness and generation restrictions apply as for an independent
+suite. See [linked-case evaluation](linked-evaluation.md) for the complete
+contract and [model compatibility](model-compatibility.md) for execution limits.
 
 ## Explicit prompt formatting
 
@@ -189,11 +234,19 @@ npm ci --prefix tests/ui
 npm test --prefix tests/ui
 ```
 
-The v0.6 suite passes **46 named check groups**, including all 38 existing
-checks. New groups cover primary-answer synchronization and focus, explicit raw
-identity, suite file/row round trips, actual equal-task comparison, failed native
-formatting, cancellation after a completed task, real local native-chat
-formatting, and mixed raw/chat task independence.
+The v0.7 suite passes **50 named check groups**, including all 46 v0.6 groups.
+The four additional groups cover explicit case setup and rejected ambiguous
+links; stable IDs and membership across edits/additions/removals/imports;
+setup download, actual validation and focus preservation; and an actual linked
+comparison with case-level results, history, exact downloads and restoration.
+Assertions also cover ID-less inputs and duplicate JSON keys. The completed run
+reported no JavaScript errors or unresolved metadata conflicts.
+
+The retained v0.6 groups cover primary-answer synchronization and focus,
+explicit raw identity, suite file/row round trips, actual equal-task comparison,
+failed native formatting, cancellation after a completed task, real local
+native-chat formatting, and mixed raw/chat task independence, alongside the
+earlier weight/edit/research workflows.
 
 `NWL_TEST_PYTHON` selects a specific Python executable. The suite uses the actual
 FastAPI/PyTorch server and temporary model files. Scientific API responses are

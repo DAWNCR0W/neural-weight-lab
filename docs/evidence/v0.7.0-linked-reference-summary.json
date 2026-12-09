@@ -1,0 +1,272 @@
+{
+  "schema": "nwl-linked-reference-evidence-bundle-v1",
+  "status": "completed",
+  "part_size_limit": 96000,
+  "payload": {
+    "schema": "nwl-linked-reference-evidence-v1",
+    "canonical_json_bytes": 544948,
+    "canonical_json_sha256": "d8c2a102bc4551e75993f63330b42e6b520eb85df61014066cbd359d27be6275"
+  },
+  "overview": {
+    "attempt_id": "linked-reference-attempt01",
+    "protocol_sha256": "72b7875c0a460ae695d56fdb3942fd81fc0729ae4173747443a7ba58a95d09c1",
+    "sampling_unit": "linked_case",
+    "case_count_per_model": 20,
+    "answers_per_condition_per_model": 40,
+    "instruction_forms": [
+      "original",
+      "alternative"
+    ],
+    "models_pooled": false,
+    "scope": "Two model-specific measurements of the same 20 BoolQ source cases under two fixed authored instruction forms, 40 answers per model and condition. Policies are imported unchanged from completed recovery-attempt03. No model pooling, new fitting, winner selection, semantic paraphrase validation, universal preservation, or general capability claim. The prior recovery cohort is not fresh independent evidence.",
+    "models": {
+      "smollm2": {
+        "model": {
+          "repository": "HuggingFaceTB/SmolLM2-135M-Instruct",
+          "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+          "license": "Apache-2.0"
+        },
+        "cost": {
+          "elapsed_seconds": 194.61602863299998,
+          "process_peak_rss_bytes": 1543131136
+        },
+        "imported_policy": {
+          "accepted": true,
+          "coordinates": 16,
+          "candidate_sha256": "c1efa8ba7004999687c30210251959fcc2476550fbb13cf4b84120dd8f672707",
+          "candidate_hash_scheme": "sha256-canonical-json-v1",
+          "effective_l2": 0.034053897996411515
+        },
+        "primary": {
+          "primary_metric": "normalized_exact_match",
+          "baseline": 0.375,
+          "current": 0.35000000000000003,
+          "mean_delta": -0.025,
+          "primary_confidence_interval": {
+            "method": "Paired linked-case percentile bootstrap of the equal-weight fixed-task mean",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "sampling_unit": "linked_case",
+            "case_count": 20,
+            "task_count": 2,
+            "example_count": 40,
+            "mean_delta": -0.025,
+            "interval": [
+              -0.07500000000000001,
+              0.0
+            ],
+            "task_resampling": false,
+            "joint_case_resampling": true,
+            "assumption": "Declared cases are representative independent sampling units. Every task member and source/current pair stays together when its case is resampled. Tasks and phrasings remain fixed; no uncertainty over all tasks, phrasings, entities or models is estimated. Case IDs do not establish independence.",
+            "status": "estimated",
+            "warnings": []
+          },
+          "case_outcomes": {
+            "baseline_all_correct_cases": 2,
+            "current_all_correct_cases": 1,
+            "baseline_any_incorrect_cases": 18,
+            "current_any_incorrect_cases": 19,
+            "baseline_correctness_consistent_cases": 9,
+            "current_correctness_consistent_cases": 8,
+            "cases_with_any_regression": 1,
+            "cases_with_any_improvement": 0,
+            "cases_with_normalized_completion_changes": 1,
+            "normalized_completion_changes": 1
+          },
+          "worst_case_delta": -0.5,
+          "worst_task_delta": -0.05,
+          "worst_example_delta": -1.0,
+          "regressed_examples": 1,
+          "improved_examples": 0
+        }
+      },
+      "qwen2.5": {
+        "model": {
+          "repository": "Qwen/Qwen2.5-0.5B-Instruct",
+          "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+          "license": "Apache-2.0"
+        },
+        "cost": {
+          "elapsed_seconds": 417.261481275,
+          "process_peak_rss_bytes": 3970027520
+        },
+        "imported_policy": {
+          "accepted": true,
+          "coordinates": 2,
+          "candidate_sha256": "759d1dc0c65f0e2c018bc365f6c87abecdebf29d7dce4c36ad9c8d2bcff8fa8d",
+          "candidate_hash_scheme": "sha256-canonical-json-v1",
+          "effective_l2": 0.031354966306575534
+        },
+        "primary": {
+          "primary_metric": "normalized_exact_match",
+          "baseline": 0.625,
+          "current": 0.625,
+          "mean_delta": 0.0,
+          "primary_confidence_interval": {
+            "method": "Paired linked-case percentile bootstrap of the equal-weight fixed-task mean",
+            "confidence": 0.95,
+            "samples": 1000,
+            "seed": 1729,
+            "sampling_unit": "linked_case",
+            "case_count": 20,
+            "task_count": 2,
+            "example_count": 40,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "task_resampling": false,
+            "joint_case_resampling": true,
+            "assumption": "Declared cases are representative independent sampling units. Every task member and source/current pair stays together when its case is resampled. Tasks and phrasings remain fixed; no uncertainty over all tasks, phrasings, entities or models is estimated. Case IDs do not establish independence.",
+            "status": "estimated",
+            "warnings": [
+              "The observed linked-case bootstrap is degenerate; it does not establish zero population uncertainty."
+            ]
+          },
+          "case_outcomes": {
+            "baseline_all_correct_cases": 10,
+            "current_all_correct_cases": 10,
+            "baseline_any_incorrect_cases": 10,
+            "current_any_incorrect_cases": 10,
+            "baseline_correctness_consistent_cases": 15,
+            "current_correctness_consistent_cases": 15,
+            "cases_with_any_regression": 0,
+            "cases_with_any_improvement": 0,
+            "cases_with_normalized_completion_changes": 0,
+            "normalized_completion_changes": 0
+          },
+          "worst_case_delta": 0.0,
+          "worst_task_delta": 0.0,
+          "worst_example_delta": 0.0,
+          "regressed_examples": 0,
+          "improved_examples": 0
+        }
+      }
+    }
+  },
+  "required_evidence_files": [
+    {
+      "path": "v0.5.0-scientific-predeclaration.json",
+      "bytes": 3157,
+      "sha256": "c1f4655687be409243af7325046b8c6c9cba10670e08055671c048d7f85ec47d"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.json",
+      "bytes": 9944,
+      "sha256": "9837e8dd483520b2a0b236aded0d684eca2ddffc0fb44b70557fb7fc8c7685a9"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0001.json",
+      "bytes": 54026,
+      "sha256": "6c303b7eb01173ddb7ec28e3ecf7b62005dce6bbcf3ab355e38b6b576972bcfe"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0002.json",
+      "bytes": 54734,
+      "sha256": "a8fb9ff03265ed59dc978fe520f295b85c699acf67db59c8efdbef4623fea61a"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0003.json",
+      "bytes": 68748,
+      "sha256": "1c1ba5a9ab847fae8e839184b1645c1657d57d6d994126442a9bb3e9e92121c4"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0004.json",
+      "bytes": 54744,
+      "sha256": "9269fff28c45a7d9ab6e09fff1a7be1e88f8c9b8f54c35358e2c75488b81e817"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0005.json",
+      "bytes": 69103,
+      "sha256": "5e145ddc70de5b0094fec6fe667ed0d8a6bbd298025f65f92880cc78037b5c4f"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0006.json",
+      "bytes": 54753,
+      "sha256": "d61fcd69370d6034b8a3813e09e309527b9b8dcb68ec5c68ecfd5e8f24c5a254"
+    },
+    {
+      "path": "v0.6.0-generation-recovery-attempt02-partial.parts/part-0007.json",
+      "bytes": 73077,
+      "sha256": "c1b8dab44834340b1d4929c3e5a79e45428dd8b534f75385574678f5a799490a"
+    },
+    {
+      "path": "v0.6.0-recovery-attempt03-declaration.json",
+      "bytes": 8551,
+      "sha256": "c723f177a8984ad95fe129dffdb6e7551a6eb698a83fd3ac25f8f55c741078f9"
+    },
+    {
+      "path": "v0.6.0-recovery-declaration.json",
+      "bytes": 4068,
+      "sha256": "f9f5e26be643969d5c86a79173c0ea28b28ae0551896a10a68efabff61644a76"
+    },
+    {
+      "path": "v0.6.0-scientific-predeclaration.json",
+      "bytes": 6942,
+      "sha256": "32836e29dcfebe4c3e971e01829775442cfd7e6a37d72757600ac8f8e49dd085"
+    },
+    {
+      "path": "v0.7.0-scientific-predeclaration.json",
+      "bytes": 5631,
+      "sha256": "47679a129cd9c22edeb9bf52d76d1e309f89601d7f40f34795346147c12dc114"
+    },
+    {
+      "path": "v0.7.0-source-recovery-amendment.json",
+      "bytes": 2621,
+      "sha256": "95339f0a3c7c95c040db0b8227c2bb76e1916f86374e471ea6ba145dba53edac"
+    }
+  ],
+  "parts": [
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0001.json",
+      "bytes": 90476,
+      "sha256": "5c865c47392fc0a19c9cf677f305ca32a2fc7785b25256adbe79377282fe2aa9",
+      "records": 44
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0002.json",
+      "bytes": 64998,
+      "sha256": "450fef2b1ff620a763adac66dcd10df398eb5dad0c2d2d735a71c27bb0689ae1",
+      "records": 1
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0003.json",
+      "bytes": 84856,
+      "sha256": "850801b2b1046fb9235cebf7983d6d43b3e028953386ace99e6f57ade8d7b2c2",
+      "records": 28
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0004.json",
+      "bytes": 75113,
+      "sha256": "66c6b824a529c50ec8c5bac71c70f64b31288e05057ea950338074cc3278d960",
+      "records": 25
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0005.json",
+      "bytes": 65325,
+      "sha256": "5ff2db0fb364d4b16ad49427609fcdc221941c1bf1c42d35c5112f034df452f9",
+      "records": 1
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0006.json",
+      "bytes": 77018,
+      "sha256": "8c6d876ad3f51bc7894b99b25a1532bedd0f6fe523961258168db4e13df53e16",
+      "records": 15
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0007.json",
+      "bytes": 94472,
+      "sha256": "3759fa90837ab42ac2bf2b726dfa063c4ff298aea2d68b48e403dbf3f3b98f5b",
+      "records": 10
+    },
+    {
+      "path": "v0.7.0-linked-reference-summary.parts/part-0008.json",
+      "bytes": 2539,
+      "sha256": "4104c97fc4cb3934b78289f8bc5b937e97901fd6e35ea2609879aa238101620b",
+      "records": 1
+    }
+  ],
+  "encoding": "UTF-8 finite JSON; ordered JSON-path records reconstruct every redacted numerical and provenance value."
+}
