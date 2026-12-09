@@ -1,0 +1,24 @@
+{
+  "schema": "nwl-linked-reference-source-recovery-amendment-v1",
+  "declared_on": "2026-12-09",
+  "declared_before_new_linked_reference_model_scoring": true,
+  "original_predeclaration": "docs/evidence/v0.7.0-scientific-predeclaration.json",
+  "original_predeclaration_sha256": "47679a129cd9c22edeb9bf52d76d1e309f89601d7f40f34795346147c12dc114",
+  "original_predeclaration_unchanged": true,
+  "original_selected_prior_attempt_id": "recovery-attempt02",
+  "selected_prior_attempt_id": "recovery-attempt03",
+  "selected_prior_declaration": {
+    "path": "docs/evidence/v0.6.0-recovery-attempt03-declaration.json",
+    "sha256": "c723f177a8984ad95fe129dffdb6e7551a6eb698a83fd3ac25f8f55c741078f9"
+  },
+  "reason": "The attempt02 SmolLM2 measurement completed, but its Qwen process terminated with observed exit code 137 before a completed prior-policy record was available. The cause and number of forwards remain unknown. Attempt03 repeats the unchanged frozen v0.6 protocol on separate standard GitHub-hosted workers. The linked study requires both completed prior model records and therefore imports only the declared accepted_policy_or_baseline from attempt03. This is an infrastructure source substitution made before linked-reference scores, not an outcome-based policy selection.",
+  "retained_prior_attempt": {
+    "path": "docs/evidence/v0.6.0-generation-recovery-attempt02-partial.json",
+    "sha256": "9837e8dd483520b2a0b236aded0d684eca2ddffc0fb44b70557fb7fc8c7685a9",
+    "status": "incomplete"
+  },
+  "unchanged_scientific_choices": true,
+  "unchanged_scope": "Pinned models and BoolQ revision; exclusion of every prior BoolQ source ID and normalized passage; 20 cases selected by seed 7029 before scoring; the same two fixed instruction forms; native chat and complete-answer scoring; only the previously accepted policy or unchanged baseline, with no fitting, winner or control selection; 1000 joint paired-case bootstrap resamples with seed 1729; separate model estimates, restoration checks and retained failures.",
+  "source_binding": "Require the exact selected prior declaration and a completed, unchanged-source, fully restored attempt03 record for both models. Freeze actual imported policy bytes, all prior artifact hashes, both declarations and this amendment before any linked-reference model scoring.",
+  "limits": "The original attempt01 full evidence remains unavailable; attempt02 remains incomplete. Neither infrastructure retries nor prior reused outcomes add independent samples. This amendment does not change any original failed observation or imply successful completion of attempt03."
+}

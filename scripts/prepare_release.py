@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 from pathlib import Path
 import re
+import sys
 import tarfile
 import tomllib
 import zipfile
@@ -19,6 +20,17 @@ _BUNDLE_SPEC = importlib.util.spec_from_file_location(
     "nwl_release_evidence", Path(__file__).with_name("publish_reference_evidence.py"))
 _BUNDLE_MODULE = importlib.util.module_from_spec(_BUNDLE_SPEC)
 _BUNDLE_SPEC.loader.exec_module(_BUNDLE_MODULE)
+
+# Resolve sibling scripts for both direct CLI execution and isolated imports.
+_SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
+sys.path.insert(0, _SCRIPT_DIRECTORY)
+try:
+    _LINKED_SPEC = importlib.util.spec_from_file_location(
+        "nwl_release_linked_evidence", Path(__file__).with_name("publish_linked_evidence.py"))
+    _LINKED_MODULE = importlib.util.module_from_spec(_LINKED_SPEC)
+    _LINKED_SPEC.loader.exec_module(_LINKED_MODULE)
+finally:
+    sys.path.remove(_SCRIPT_DIRECTORY)
 
 
 def main():
@@ -95,12 +107,20 @@ def main():
                 prefix + "docs/evidence/v0.6.0-multimodel-attempt01-summary.json",
                 prefix + "docs/evidence/v0.6.0-multimodel-summary.json",
                 prefix + "docs/evidence/v0.6.0-generation-suite-summary.json",
+                prefix + "docs/validation-v0.7.md",
+                prefix + "docs/linked-evaluation.md",
+                prefix + "docs/linked-reference-validation.md",
+                prefix + "docs/v0.7-research-sources.md",
+                prefix + "docs/evidence/v0.7.0-scientific-predeclaration.json",
+                prefix + "docs/evidence/v0.7.0-source-recovery-amendment.json",
+                prefix + "docs/evidence/v0.7.0-linked-reference-summary.json",
                 prefix + "examples/holdout-demo.jsonl",
                 prefix + "examples/multiple-choice-demo.json",
                 prefix + "examples/edit-campaign-demo.json",
                 prefix + "examples/replication-demo.json",
                 prefix + "examples/semantic-validation-demo.json",
                 prefix + "examples/evaluation-suite-demo.json",
+                prefix + "examples/linked-evaluation-demo.json",
                 prefix + "tests/ui/smoke.mjs",
                 prefix + "tests/ui/make_external_sae.py",
                 prefix + "tests/ui/make_chat_model.py",
@@ -114,6 +134,11 @@ def main():
                 prefix + "scripts/publish_reference_evidence.py",
                 prefix + "scripts/run_reference_recovery.py",
                 prefix + ".github/workflows/reference-recovery.yml",
+                prefix + "scripts/validate_linked_reference.py",
+                prefix + "scripts/publish_linked_evidence.py",
+                prefix + "scripts/assemble_linked_prior.py",
+                prefix + "scripts/run_linked_reference.py",
+                prefix + ".github/workflows/linked-reference.yml",
                 prefix + "scripts/archive_reference_artifacts.py",
                 prefix + f"docs/evidence/v{version}-workflow-artifacts.json",
                 prefix + "scripts/check_repository_language.py",
@@ -131,6 +156,23 @@ def main():
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"Source evidence bundle is incomplete or invalid: {exc}") from exc
     required.update(prefix + "docs/evidence/" + name for name in evidence_files)
+    try:
+        linked, linked_files = _LINKED_MODULE.verify_bundle(evidence_root / "v0.7.0-linked-reference-summary.json")
+        if (linked.get("schema") != _LINKED_MODULE.PAYLOAD_SCHEMA or linked.get("status") != "completed"
+                or linked.get("attempt_id") != _LINKED_MODULE.ATTEMPT or linked.get("app_version") != version):
+            raise ValueError("The release requires a completed linked reference for this package version")
+        sources = linked.get("source_code_sha256")
+        expected_sources = (set(_LINKED_MODULE.reference.CODE_FILES)
+                            | set(_LINKED_MODULE.reference.source_contract()["record_files_sha256"]))
+        if not isinstance(sources, dict) or set(sources) != expected_sources:
+            raise ValueError("The linked reference must identify the complete scientific source set")
+        for name, expected_hash in sources.items():
+            content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
+            if _BUNDLE_MODULE.digest(content) != expected_hash:
+                raise ValueError("The linked reference predates a current source change: " + name)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"Source linked evidence is incomplete, stale or invalid: {exc}") from exc
+    required.update(prefix + "docs/evidence/" + name for name in linked_files)
     with tarfile.open(source) as archive:
         listed = archive.getmembers()
         members = {member.name: member for member in listed}

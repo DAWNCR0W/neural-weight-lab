@@ -1,0 +1,220 @@
+name: Declared v0.7 linked reference attempt01
+
+on:
+  push:
+    branches: [research/v07-linked-reference-attempt01]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: declared-v07-linked-reference-attempt01
+  cancel-in-progress: false
+
+env:
+  OMP_NUM_THREADS: '2'
+  MKL_NUM_THREADS: '2'
+  PYTHONUNBUFFERED: '1'
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  shared-freeze:
+    if: github.ref == 'refs/heads/research/v07-linked-reference-attempt01' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==2.5.5' 'safetensors==0.8.0' 'pyarrow==26.0.1'
+          python -m pip check
+      - name: Download the exact prior shared freeze
+        id: prior-shared
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-shared-freeze-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/shared
+      - name: Download the exact prior SmolLM2 worker
+        id: prior-smol
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-generation-smollm2-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/smollm2
+      - name: Download the exact prior Qwen2.5 worker
+        id: prior-qwen
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-generation-qwen2.5-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/qwen2.5
+      - name: Verify and assemble both completed prior policies without inference
+        id: assembly
+        run: >-
+          python scripts/assemble_linked_prior.py
+          --shared-artifact '${{ runner.temp }}/nwl-prior-artifacts/shared'
+          --smollm2-artifact '${{ runner.temp }}/nwl-prior-artifacts/smollm2'
+          --qwen-artifact '${{ runner.temp }}/nwl-prior-artifacts/qwen2.5'
+          --run-id 48209898104
+          --source-commit 901d7f7fbca4fcd449569fba24307d5eac7af77a
+          --output '${{ runner.temp }}/nwl-prior-attempt'
+      - name: Freeze all linked inputs before any linked model forward
+        id: scientific
+        run: >-
+          python scripts/run_linked_reference.py freeze
+          --cache '${{ runner.temp }}/nwl-linked-assets'
+          --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
+          --output '${{ runner.temp }}/nwl-linked-shared-evidence/attempt'
+      - name: Retain infrastructure outcomes and public artifact attribution
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_STEP_PYTHON: ${{ steps.python.outcome }}
+          NWL_STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_STEP_PRIOR_SHARED: ${{ steps.prior-shared.outcome }}
+          NWL_STEP_PRIOR_SMOL: ${{ steps.prior-smol.outcome }}
+          NWL_STEP_PRIOR_QWEN: ${{ steps.prior-qwen.outcome }}
+          NWL_STEP_ASSEMBLY: ${{ steps.assembly.outcome }}
+          NWL_STEP_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: >-
+          python3 scripts/run_linked_reference.py record-job
+          --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
+          --output '${{ runner.temp }}/nwl-linked-shared-evidence'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v07-linked-attempt01-shared-freeze-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/nwl-linked-shared-evidence/
+            !${{ runner.temp }}/nwl-linked-shared-evidence/**/*.safetensors
+            !${{ runner.temp }}/nwl-linked-shared-evidence/**/*.bin
+            !${{ runner.temp }}/nwl-linked-shared-evidence/**/*.pt
+            !${{ runner.temp }}/nwl-linked-shared-evidence/**/*.pth
+            !${{ runner.temp }}/nwl-linked-shared-evidence/**/*.gguf
+          if-no-files-found: error
+          retention-days: 30
+
+  generation:
+    needs: shared-freeze
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [smollm2, qwen2.5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==2.5.5' 'safetensors==0.8.0' 'pyarrow==26.0.1'
+          python -m pip check
+      - name: Download the exact prior shared freeze
+        id: prior-shared
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-shared-freeze-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/shared
+      - name: Download the exact prior SmolLM2 worker
+        id: prior-smol
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-generation-smollm2-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/smollm2
+      - name: Download the exact prior Qwen2.5 worker
+        id: prior-qwen
+        uses: actions/download-artifact@v4
+        with:
+          name: v06-attempt03-generation-qwen2.5-48209898104
+          run-id: '48209898104'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/nwl-prior-artifacts/qwen2.5
+      - name: Verify and assemble both completed prior policies without inference
+        id: assembly
+        run: >-
+          python scripts/assemble_linked_prior.py
+          --shared-artifact '${{ runner.temp }}/nwl-prior-artifacts/shared'
+          --smollm2-artifact '${{ runner.temp }}/nwl-prior-artifacts/smollm2'
+          --qwen-artifact '${{ runner.temp }}/nwl-prior-artifacts/qwen2.5'
+          --run-id 48209898104
+          --source-commit 901d7f7fbca4fcd449569fba24307d5eac7af77a
+          --output '${{ runner.temp }}/nwl-prior-attempt'
+      - name: Download the shared linked freeze from this workflow run
+        id: shared
+        uses: actions/download-artifact@v4
+        with:
+          name: v07-linked-attempt01-shared-freeze-${{ github.run_id }}
+          path: ${{ runner.temp }}/nwl-linked-shared-freeze
+      - name: Require identical shared plan bytes and execute one linked model
+        id: scientific
+        run: >-
+          python scripts/run_linked_reference.py generation
+          --cache '${{ runner.temp }}/nwl-linked-assets'
+          --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
+          --output '${{ runner.temp }}/nwl-linked-generation-evidence/attempt'
+          --shared-freeze '${{ runner.temp }}/nwl-linked-shared-freeze/attempt'
+          --model '${{ matrix.model }}'
+      - name: Retain infrastructure outcomes and public artifact attribution
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_STEP_PYTHON: ${{ steps.python.outcome }}
+          NWL_STEP_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_STEP_PRIOR_SHARED: ${{ steps.prior-shared.outcome }}
+          NWL_STEP_PRIOR_SMOL: ${{ steps.prior-smol.outcome }}
+          NWL_STEP_PRIOR_QWEN: ${{ steps.prior-qwen.outcome }}
+          NWL_STEP_ASSEMBLY: ${{ steps.assembly.outcome }}
+          NWL_STEP_SHARED: ${{ steps.shared.outcome }}
+          NWL_STEP_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: >-
+          python3 scripts/run_linked_reference.py record-job
+          --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
+          --output '${{ runner.temp }}/nwl-linked-generation-evidence'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v07-linked-attempt01-generation-${{ matrix.model }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/nwl-linked-generation-evidence/
+            !${{ runner.temp }}/nwl-linked-generation-evidence/**/*.safetensors
+            !${{ runner.temp }}/nwl-linked-generation-evidence/**/*.bin
+            !${{ runner.temp }}/nwl-linked-generation-evidence/**/*.pt
+            !${{ runner.temp }}/nwl-linked-generation-evidence/**/*.pth
+            !${{ runner.temp }}/nwl-linked-generation-evidence/**/*.gguf
+          if-no-files-found: error
+          retention-days: 30
