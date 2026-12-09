@@ -114,6 +114,8 @@ def main():
                 prefix + "scripts/publish_reference_evidence.py",
                 prefix + "scripts/run_reference_recovery.py",
                 prefix + ".github/workflows/reference-recovery.yml",
+                prefix + "scripts/archive_reference_artifacts.py",
+                prefix + f"docs/evidence/v{version}-workflow-artifacts.json",
                 prefix + "scripts/check_repository_language.py",
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}

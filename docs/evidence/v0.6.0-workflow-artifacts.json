@@ -1,0 +1,47 @@
+{
+  "schema": "nwl-workflow-artifact-archive-v1",
+  "version": "0.6.0",
+  "repository": "DAWNCR0W/neural-weight-lab",
+  "run_id": "48209898104",
+  "source_commit": "901d7f7fbca4fcd449569fba24307d5eac7af77a",
+  "artifact_set_complete": true,
+  "current_run_verified": true,
+  "artifacts": [
+    {
+      "id": 16241516525,
+      "name": "v06-attempt03-generation-qwen2.5-48209898104",
+      "bytes": 787970,
+      "sha256": "05c74d5993c8d5b2a289fbb716ae8c2d111ab8a0b12703cc1750418c2602b886"
+    },
+    {
+      "id": 16241266038,
+      "name": "v06-attempt03-generation-smollm2-48209898104",
+      "bytes": 794199,
+      "sha256": "b78e88615269fb5bfe9fed21b2bf4c0d8c9c5b705536bd13e6502013546db2b2"
+    },
+    {
+      "id": 16241042058,
+      "name": "v06-attempt03-integration-gpt2-48209898104",
+      "bytes": 59193,
+      "sha256": "3f5a956958f4426ecc03914397820d87865885b08952426848fdb1849fac5a6a"
+    },
+    {
+      "id": 16241541398,
+      "name": "v06-attempt03-integration-qwen2.5-48209898104",
+      "bytes": 59735,
+      "sha256": "c4eee421547a980d2b5b5f77d4cfc8643034e4e8ed7f2e8369b5c7224a207706"
+    },
+    {
+      "id": 16241576280,
+      "name": "v06-attempt03-integration-smollm2-48209898104",
+      "bytes": 59892,
+      "sha256": "7c96e5fc206248da2188bb84b4eed780499d2a303f30f6ef8def99dba19bb80a"
+    },
+    {
+      "id": 16240302218,
+      "name": "v06-attempt03-shared-freeze-48209898104",
+      "bytes": 260539,
+      "sha256": "679f9090722fe38a694a5f3c6aeacc74f776d63b80d5d753e7808f7650282b9a"
+    }
+  ]
+}

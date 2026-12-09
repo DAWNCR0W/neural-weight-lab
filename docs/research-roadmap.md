@@ -1,6 +1,6 @@
 # Nine goals: v0.6.0 implementation status and next validation
 
-As of **2026-12-08**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
+As of **2026-12-09**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers.
 
 ## Current status of the nine original goals
 
@@ -24,12 +24,17 @@ See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](i
 - **Explicit native chat:** Raw stays the default. Generated-answer evaluation can use a local native chat template, optional system message, named template and supported thinking option. Freeze exact rendered inputs and token IDs. Preserve named-template source files on export. Reject known stochastic tokenization and do not duplicate special tokens or silently truncate inputs.
 - **Consistent decoding:** Actual evaluation honors the native generation-config EOS list. Source and current receive the same frozen input and decoding settings. Changed format, correct-label likelihood and generated-answer correctness remain distinct quantities.
 - **Retained observations:** Failures and cancellation preserve completed tasks and available current-task baseline evidence with no suite aggregate. Completed observations remain available if journal/output persistence fails. The UI keeps task setup under Compare effects, with collapsed format settings, progress and downloadable incomplete evidence.
-- **Source-bound public study:** The [generated-answer reference protocol](generation-suite-reference-validation.md) freezes two public tasks, two pinned models, a campaign and two controls before final outcomes. Historical ARC IDs are excluded, and exact executed sources are archived before inference. The immutable [v0.6 predeclaration](evidence/v0.6.0-scientific-predeclaration.json) explicitly excludes universal preservation and task/model-population claims.
+- **Source-bound public study:** The [generated-answer reference protocol](generation-suite-reference-validation.md) freezes two public tasks, two pinned models, a campaign and two controls before final outcomes. Historical ARC IDs are excluded, and exact executed sources are archived before inference. Completed hosted recovery-attempt03 retains the SmolLM2 policy regression (1/32 to 0/32), unchanged Qwen2.5 answers (11/32), controls and complete restoration checks. The immutable [v0.6 predeclaration](evidence/v0.6.0-scientific-predeclaration.json) explicitly excludes universal preservation and task/model-population claims.
+- **Auditable recovery and distribution:** The unavailable original generation record, preserved original integration summary and incomplete local attempt02 remain distinct from completed hosted attempt03. The corrected source passes all eight recorded integration checks for each of GPT-2, SmolLM2 and Qwen2.5. A shared 17-file pre-inference archive covers the exact 11-file integration subset. The [recovery record](v0.6-recovery.md) binds the 14-part numerical bundle and six original artifact ZIPs, retained with attribution in a separate release asset beyond Actions' 30-day expiration.
 
 The [v0.6 source review](v0.6-research-sources.md) links native input protocols,
 autoregressive evaluation, locality metrics and portability to concrete
 implementation decisions. A completed software path or a higher continuation
-score does not by itself establish improved generated-answer ability.
+score does not by itself establish improved generated-answer ability. The
+current recovery preserves that distinction: SmolLM2's likelihood improves
+while a complete-answer formatting regression lowers its measured accuracy.
+The intended cohort was already observed; recovery attempts are not new
+independent holdouts and are never pooled to increase the sample size.
 
 ## Practical execution and workflow work in v0.5
 
@@ -62,7 +67,7 @@ Next priorities after the v0.6 implementation and evidence are:
 
 | Priority | Concrete next experiment or implementation | Acceptance criterion |
 |---|---|---|
-| 1. Portability and broader editing evidence | The fixed ARC/BoolQ generation suite and two controls are implemented; next add independently authored same-entity/paraphrase probes, longer outputs and additional data cohorts | Report every condition, actual correctness and worst preservation outcomes, cost and sampling-appropriate uncertainty; account for shared entities/questions and never select a winner on the final test |
+| 1. Portability and broader editing evidence | The fixed ARC/BoolQ generation suite and two controls are implemented and measured; next add explicitly grouped related-input probes, longer outputs and additional data cohorts | Preserve authored case/example identities, resample shared cases together, and report correctness, worst preservation outcomes, cost and uncertainty. Treat authored instruction variants separately from independently validated semantic paraphrases; do not retune policies or select a winner on the final test |
 | 2. Identifiable SAE training space | Obtain an artifact with explicit original training BOS/hook/folding/centering metadata or train a small matched artifact | Execute that exact pipeline, compare activations and interventions independently, and bind the artifact only if the predefined contract passes |
 | 3. Semantic replication | Use independently authored/curated labels, paraphrases and negative controls across layers and dictionary sizes | Freeze candidate selection before holdout; reproduce detection and target/preservation effects across disjoint inputs; retain absorption and counterexamples; measure metric repeatability |
 | 4. Numerical alignment diagnosis | Isolate attention/softmax rounding causes of the raw GPT-2 maximum-error miss | Keep existing failed evidence immutable. A new protocol may declare different kernels/metrics before new inference, but must not retroactively widen the old tolerance |
@@ -158,7 +163,15 @@ This does not prove robustness to floating-point rounding, upstream weight edits
 
 ## Completion and reporting principles
 
-v0.5 results are linked to the [current validation record](validation-v0.5.md), [model compatibility contract](model-compatibility.md), [native-family tests](../tests/test_model_compatibility.py), [readiness API/CLI tests](../tests/test_model_readiness_api_cli.py), and [public-model protocol](multimodel-reference-validation.md).
+Current v0.6 results are linked to the [validation record](validation-v0.6.md),
+[generated-answer study](generation-suite-reference-validation.md),
+[recovery provenance](v0.6-recovery.md), [suite contract](evaluation-suites.md)
+and [native input contract](prompt-formats.md). Completed software execution,
+current-source integration and measured ability outcomes remain separate
+acceptance gates. The 46 real-backend DOM groups establish the exercised UI
+behavior, not CSS/mobile rendering or accessibility compliance.
+
+Historical v0.5 results are linked to the [v0.5 validation record](validation-v0.5.md), [model compatibility contract](model-compatibility.md), [native-family tests](../tests/test_model_compatibility.py), [readiness API/CLI tests](../tests/test_model_readiness_api_cli.py), and [public-model protocol](multimodel-reference-validation.md).
 
 Historical v0.4 results are linked to the [v0.4 validation record](validation-v0.4.md), [replication tests](../tests/test_replication.py), [semantic tests](../tests/test_semantic_validation.py), [actual framework tests](../tests/test_framework_alignment.py), and [API/CLI integration](../tests/test_v04_api_cli.py).
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — 2026-12-08
+## 0.6.0 — 2026-12-09
 
 Compare actual generated answers across fixed tasks with explicit native chat
 inputs and preserved evidence. Keep the common web workflow under Compare
@@ -21,6 +21,13 @@ effects, with structured tasks and collapsed format settings.
 - Predeclared ARC/BoolQ generated-answer study with two models, a campaign and
   two fixed controls; archived executed sources, prior-data exclusion, retained
   failure artifacts and publication hashes that preserve original schemes.
+- Completed, separately identified hosted recovery-attempt03, with exact
+  shared/worker provenance and a bounded 14-part numerical evidence bundle.
+  Preserve the unavailable original record's identity, the intact historical
+  integration record and the incomplete local attempt02 evidence.
+- A separate release evidence ZIP retaining all six original hosted artifact
+  ZIPs, source attribution and digests beyond Actions' 30-day artifact retention.
+  Model weights and caches are excluded; package numerical evidence is redacted.
 
 ### Fixed
 
@@ -37,25 +44,33 @@ effects, with structured tasks and collapsed format settings.
 - The DOM harness handles only bounded, exact, read-only metadata lock conflicts
   and requires successful resolution in the same session; unexpected failures
   and mutation conflicts still fail verification.
+- Windows named-template identity checks use fresh non-following path metadata
+  while retaining descriptor identity, regular-file and mutation checks.
+- Evidence reconstruction and distribution verification reject missing,
+  altered or unsafe parts and preserve the exact completed and failed attempts.
 
 ### Verification
 
-614 local Python tests passed with no skips, plus 46 real-backend DOM groups
-with zero JavaScript errors. Current-source GPT-2, SmolLM2 and Qwen2.5 integration
-checks pass actual generation, sensitivity, edit/undo and restoration. The
-separate fixed generated-answer study retains strict-format failures, small
-regressions, controls and uncertainty; a local likelihood gain is not treated as
-general capability improvement.
+766 local Python tests passed with no skips, plus 46 real-backend DOM groups
+with zero JavaScript errors. Hosted run `48209898104` completes current-source
+GPT-2, SmolLM2 and Qwen2.5 integration: all eight recorded checks pass for each
+model, including actual generation, sensitivity, edit/undo and restoration.
+The separate completed recovery-attempt03 generated-answer study retains
+strict-format failures, small regressions, controls and uncertainty; a local
+likelihood gain is not treated as general capability improvement.
 
 The accepted policy's strict generated-answer result is **1/32 to 0/32** for
 SmolLM2 (one answer-format/termination regression; equal-task change -3.125
 percentage points, 95% interval [-12.5, 0]) and **11/32 unchanged** for Qwen2.5
 (identical completions, degenerate [0, 0] interval). Higher target likelihood is
-not presented as a generated-answer accuracy gain.
+not presented as a generated-answer accuracy gain. The original attempt01
+reported outcomes remain historical, and the failed local attempt02 remains
+incomplete. No recovery attempts are pooled as independent observations.
 
 See [release notes](docs/releases/v0.6.0.md), [software validation](docs/validation-v0.6.md),
 [public generated-answer evidence](docs/generation-suite-reference-validation.md),
-and [research decisions](docs/v0.6-research-sources.md).
+[recovery and artifact verification](docs/v0.6-recovery.md), and
+[research decisions](docs/v0.6-research-sources.md).
 
 ## 0.5.0 — 2026-12-08
 

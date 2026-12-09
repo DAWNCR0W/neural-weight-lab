@@ -107,6 +107,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     concurrency:
       group: publish-release
       cancel-in-progress: false
@@ -133,7 +134,8 @@ jobs:
           (cd dist && sha256sum --check SHA256SUMS.txt)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > existing-release.json 2> release-query-error.txt; then
             if ! jq -e --arg wheel "neural_weight_lab-$version-py3-none-any.whl" --arg source "neural_weight_lab-$version.tar.gz" \
-              '.isDraft == false and ([.assets[].name] | sort) == ([$wheel, $source, "SHA256SUMS.txt"] | sort)' existing-release.json; then
+              --arg evidence "neural_weight_lab-$version-reference-evidence.zip" \
+              '.isDraft == false and ([.assets[].name] | sort) == ([$wheel, $source, $evidence, "SHA256SUMS.txt"] | sort)' existing-release.json; then
               echo "An existing draft or incomplete release needs review; refusing to overwrite it."
               exit 1
             fi
@@ -152,8 +154,14 @@ jobs:
             cat tag-query-error.txt
             exit 1
           fi
+          python scripts/archive_reference_artifacts.py \
+            --manifest "docs/evidence/v$version-workflow-artifacts.json" \
+            --version "$version" \
+            --output "dist/neural_weight_lab-$version-reference-evidence.zip"
+          (cd dist && sha256sum --check SHA256SUMS.txt)
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Neural Weight Lab $tag" --notes-file "$notes" --latest \
             "dist/neural_weight_lab-$version-py3-none-any.whl" \
-            "dist/neural_weight_lab-$version.tar.gz" "dist/SHA256SUMS.txt"
+            "dist/neural_weight_lab-$version.tar.gz" \
+            "dist/neural_weight_lab-$version-reference-evidence.zip" "dist/SHA256SUMS.txt"

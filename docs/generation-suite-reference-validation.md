@@ -5,7 +5,104 @@ pretrained models on two fixed tasks. It compares one accepted editing policy
 and two predetermined controls against the source checkpoint. It keeps
 incorrect answers, formatting failures, unchanged outcomes and regressions.
 
-## Observed policy outcomes
+## Recovery provenance
+
+Completed **hosted recovery-attempt03** is the current source-bound result,
+measured on 2026-12-09 in successful
+[run 48209898104](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48209898104)
+at commit `901d7f7fbca4fcd449569fba24307d5eac7af77a`.
+The original attempt01 detailed artifact remains unavailable after loss before
+upload. Local recovery-attempt02 remains incomplete after an external Qwen exit
+137. The [original recovery declaration](evidence/v0.6.0-recovery-declaration.json),
+[incomplete attempt02 bundle](evidence/v0.6.0-generation-recovery-attempt02-partial.json)
+and [attempt03 declaration](evidence/v0.6.0-recovery-attempt03-declaration.json)
+preserve these distinct histories and the Windows implementation correction.
+
+Attempt03 uses the unchanged scientific choices and the intended previously
+observed cohort. The lost original full manifest cannot be byte-compared with
+this freeze. A completed recovery cannot reconstruct the unavailable original
+or supply independent samples by repetition. See
+[recovery and reconstruction](v0.6-recovery.md).
+
+## Completed hosted recovery-attempt03
+
+Both models complete all three fixed conditions with the corrected source.
+The policy's primary result is a negative SmolLM2 change and an unchanged Qwen
+result; neither model demonstrates a generated-answer accuracy gain.
+
+| Pinned model | Source correct / 32 | Policy correct / 32 | Equal-task change, percentage points | 95% paired interval, percentage points |
+|---|---:|---:|---:|---:|
+| SmolLM2-135M-Instruct | 1 | 0 | -3.125 | [-12.5, 0] |
+| Qwen2.5-0.5B-Instruct | 11 | 11 | 0 | [0, 0] |
+
+SmolLM2 changes one BoolQ completion. Its previously complete `No` stops at EOS
+after two generated tokens; the policy starts `No,`, adds an explanation and
+reaches the eight-token limit. The extra text fails the declared complete-answer
+rule. This measures format/termination behavior and does not establish that the
+underlying factual answer vanished. The equal-task mean target-log-probability
+change is **+0.0031904131** despite the match regression.
+
+Qwen retains all 32 complete source strings under each of the three editing
+conditions. Its policy's mean target-log-probability change is **+0.0001376120**.
+The observed [0, 0] accuracy-change interval is degenerate on this finite sample;
+it is not a guarantee of zero population uncertainty or preservation elsewhere.
+
+| Model | Source correct / 32 | Policy correct / 32 | Sign control correct / 32 | Quantized half control correct / 32 |
+|---|---:|---:|---:|---:|
+| SmolLM2 | 1 | 0 | 1 | 1 |
+| Qwen2.5 | 11 | 11 | 11 | 11 |
+
+Both controls have zero normalized-match change and [0, 0] paired intervals.
+SmolLM2's sign control changes one other already-incorrect BoolQ completion;
+its half control changes no completion. Every Qwen control completion equals
+its source string. The same questions are reused across conditions, and no
+control is selected as a winner.
+
+Both campaign steps pass for each model. Small cumulative preservation-example
+losses remain visible within the declared 0.01 gate: the worst changes are
+**-0.0027685165** for SmolLM2 and **-0.0000604391** for Qwen. These measured gates
+do not imply generated-answer preservation. Effective displacement norms are:
+
+| Model | Policy coordinates / L2 | Sign-control coordinates / L2 | Quantized half-control coordinates / L2 |
+|---|---|---|---|
+| SmolLM2 | 16 / 0.0340538979964 | 16 / 0.0340538979964 | 7 / 0.0206699321177 |
+| Qwen2.5 | 2 / 0.0313549663066 | 2 / 0.0313549663066 | 1 / 0.00128173828125 |
+
+The sign controls exactly match squared L2 norms. BF16 rounding makes the
+half-displacement controls 60.6977% and 4.0878% of their respective policy
+norms; they are quantized dose comparisons, not exact half-norm interventions.
+
+| Model | Complete reference elapsed seconds | Process peak RSS bytes |
+|---|---:|---:|
+| SmolLM2 | 547.668843624 | 1,473,478,656 |
+| Qwen2.5 | 861.634624556 | 4,004,466,688 |
+
+These costs include loading, formatting validation, the campaign, all three
+source/current suite comparisons and restoration verification on separate
+standard hosted CPU workers. They are not a speed comparison with the original
+host or a resource guarantee. All repeated source baselines match within each
+model. Every condition's workspace and RNG checks pass; final loaded-weight
+hashes, gradient flags/buffers, hooks, source files and empty overlays satisfy
+the declared restoration checks. No final edit is applied.
+
+The [completed numerical bundle](evidence/v0.6.0-generation-suite-summary.json)
+has 14 bounded parts and 851,006 canonical reconstructed bytes. Verification
+requires 25 files, including the immutable declarations and all incomplete
+attempt02 dependencies. Its identities are:
+
+| Identity | SHA-256 |
+|---|---|
+| Attempt03 frozen plan, canonical JSON | `c7f854cc45484af91aa14a882ed3da690792d2aeefc19f276c393828f20e3e8d` |
+| Bundle manifest file | `28808e84b55283395f5356f861583c33a90f3290da3260d7c32514a61ad98e11` |
+| Reconstructed redacted payload, canonical JSON | `b54caa897255fcb55bf542844e5832da8f572b98ef42d628bee03aec661302cb` |
+
+## Historical reported policy outcomes
+
+Everything in this section describes the original attempt01 report. Its
+reported numerical values and costs are retained without substituting the
+attempt03 measurements. The missing original raw record prevents independent
+recomputation of this historical attempt; some small likelihood/preservation
+decimals differ from the completed recovery above.
 
 | Pinned model | ARC source to policy | BoolQ source to policy | Equal-task source to policy | Change, percentage points | 95% paired interval, percentage points |
 |---|---:|---:|---:|---:|---:|
@@ -42,9 +139,11 @@ coordinate disappears, leaving only 4.0878%. These are quantized dose controls,
 not exact half-norm comparisons. All outcomes remain descriptive; no control is
 selected as a winner.
 
-All six comparisons completed in the **first executed attempt**, with no
-outcome-based reruns, replaced questions or changed answer rules. Full public
-measurements are in [the combined evidence](evidence/v0.6.0-generation-suite-summary.json).
+The original report stated that all six comparisons completed in its first
+executed attempt, without outcome-based reruns, replaced questions or changed
+answer rules. This historical statement does not describe the subsequent
+recovery attempts. The currently downloadable combined bundle is attempt03,
+not the unavailable detailed attempt01 record.
 
 | Model | Source correct / 32 | Policy correct / 32 | Sign control correct / 32 | Quantized half control correct / 32 |
 |---|---:|---:|---:|---:|
@@ -55,8 +154,9 @@ Every control's normalized-match change is zero, with a degenerate [0, 0]
 paired interval. SmolLM2's sign control changes one already-incorrect completion;
 its half control changes none. All Qwen control completions equal the source
 strings. No control has an observed match improvement or regression, and none
-is selected for application. Per-row metrics and all six intervals were checked
-independently against the raw recorded outputs without rescoring a model.
+is selected for application. The original report stated that per-row metrics
+and all six intervals were independently checked against then-available raw
+outputs without rescoring a model; those original raw outputs are now missing.
 
 | Model | Complete reference elapsed seconds | Process peak RSS bytes |
 |---|---:|---:|
@@ -69,10 +169,10 @@ reference runs CPU float32 with two intra-op and inter-op threads and no KV
 cache. Source storage is BF16. These timings are local observations, not latency
 or memory guarantees for another machine or model.
 
-All repeated source baselines match exactly within each model. All six suite
-restoration/RNG checks pass; final full loaded-weight hashes equal their initial
-hashes, and every source file and executed implementation remains unchanged.
-Public evidence SHA-256:
+The original report stated that repeated source baselines matched exactly,
+all six suite restoration/RNG checks passed, final loaded-weight hashes matched,
+and source files and executed implementation remained unchanged. The unavailable
+original public evidence file's reported SHA-256 is:
 `85d04612788edf44c1588ab4c8ca15f2c972ac57d1d1c4251adacf52997a0766`.
 
 ## Frozen declaration
@@ -80,10 +180,12 @@ Public evidence SHA-256:
 The [scientific predeclaration](evidence/v0.6.0-scientific-predeclaration.json)
 was written before the new public-model measurements. Its SHA-256 is
 `32836e29dcfebe4c3e971e01829775442cfd7e6a37d72757600ac8f8e49dd085`.
-The complete frozen plan, including all selected raw/rendered inputs and exact
-token IDs, has canonical-JSON SHA-256
+The original complete frozen plan, including all selected raw/rendered inputs
+and exact token IDs, was reported with canonical-JSON SHA-256
 `f261bb56f8d9ce0b744c6519eb030faeb5a145fd1412ad320b35f6c58bb98f02`.
 The freeze command recorded zero public-model forward passes at that point.
+The current attempt03 plan is separately identified above; it retains the same
+scientific predeclaration and the explicit recovery provenance.
 
 ## Sources and input selection
 
@@ -100,8 +202,12 @@ to Clark et al. (2018); BoolQ attribution is to Clark et al. (2019), with the
 [official BoolQ description](https://github.com/google-research-datasets/boolean-questions).
 Raw benchmark text, model weights and full generated completions remain outside
 the repository. Public evidence contains source IDs, hashes, numerical outcomes
-and declared interpretation. This is a custom fixed subset and generation
-protocol, not a full official benchmark score.
+and declared interpretation. Attributed raw excerpts and recorded outputs are
+also retained in the original workflow artifact ZIPs and the separate release
+evidence archive; model weights and caches are excluded. The
+[artifact disclosure](v0.6-recovery.md#public-raw-artifacts-and-attribution)
+describes the licenses and retention. This is a custom fixed subset and
+generation protocol, not a full official benchmark score.
 
 The experiment excludes **224 previously observed ARC IDs** recorded in v0.3,
 v0.4 and v0.5. Before selecting questions, it checks native formatting with both
@@ -142,7 +248,8 @@ native EOS IDs, has no text stop string and permits at most eight new tokens.
 **The metric evaluates the complete generated answer.** Extra explanation can
 fail the specified short-answer format even when it contains a correct factual
 answer. The eight-token limit can also truncate a verbose response. The report
-retains actual outputs privately, their public hashes and stop reasons, and
+retains actual outputs in the attributed raw evidence artifacts, their public
+hashes and stop reasons, and
 separate target log probabilities. No later answer extraction or alias expansion
 changes the primary outcome. Neither these low-format-compliance outcomes nor
 likelihood gains alone measure all of a model's underlying knowledge.

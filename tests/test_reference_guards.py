@@ -163,6 +163,7 @@ def _release_checkout(root):
         "scripts/validate_generation_suite_reference.py",
         "scripts/publish_reference_evidence.py",
         "scripts/run_reference_recovery.py", ".github/workflows/reference-recovery.yml",
+        "scripts/archive_reference_artifacts.py", "docs/evidence/v0.3.0-workflow-artifacts.json",
     ):
         contents[name] = "Authored offline release boundary fixture.\n" * 4
     for name, value in contents.items():
@@ -231,6 +232,10 @@ def _distributions(root, files, mutation=None):
         del source[next(name for name in source if "attempt02-partial.parts/" in name)]
     elif mutation == "changed_attempt03_declaration":
         source["docs/evidence/v0.6.0-recovery-attempt03-declaration.json"] = b"{}\n"
+    elif mutation == "missing_workflow_manifest":
+        del source["docs/evidence/v0.3.0-workflow-artifacts.json"]
+    elif mutation == "changed_workflow_manifest":
+        source["docs/evidence/v0.3.0-workflow-artifacts.json"] = b"{}\n"
     with tarfile.open(dist / "neural_weight_lab-0.3.0.tar.gz", "w:gz") as archive:
         for name, value in source.items():
             info = tarfile.TarInfo("neural_weight_lab-0.3.0/" + name)
@@ -251,6 +256,7 @@ def _distributions(root, files, mutation=None):
 @pytest.mark.parametrize("mutation", ["stale_code", "extra_code", "missing_code", "build_metadata", "license",
                                      "package_metadata", "symlink_code", "duplicate_code", "missing_evidence_part",
                                      "changed_evidence_part", "symlink_evidence_part", "missing_retained_attempt02_part",
+                                     "missing_workflow_manifest", "changed_workflow_manifest",
                                      "changed_attempt03_declaration"])
 def test_release_gate_rejects_mismatched_sdist_even_with_correct_wheel(tmp_path, monkeypatch, mutation):
     module = _script("prepare_release")
