@@ -1,0 +1,47 @@
+{
+  "schema": "nwl-reference-recovery-declaration-v1",
+  "declared_on": "2026-12-09",
+  "declared_before_recovery_model_scoring": true,
+  "recovery_attempt_id": "recovery-attempt02",
+  "reason": "The reconnected execution workspace was restored to an earlier snapshot. The completed original generated-answer record and raw attempt directory were not present, and the final large record had not reached GitHub. A separate Windows file-identity defect also requires a corrected current-source reference.",
+  "prior_attempt": {
+    "id": "v0.6-generation-attempt01",
+    "status": "reported_completed_full_evidence_unavailable",
+    "reported_on": "2026-12-08",
+    "preserved_source_commit": "2dd6588bd03ca261407b6e7c170ebcf436d19543",
+    "reported_frozen_plan_sha256": "f261bb56f8d9ce0b744c6519eb030faeb5a145fd1412ad320b35f6c58bb98f02",
+    "unavailable_public_artifact": {
+      "path": "docs/evidence/v0.6.0-generation-suite-summary.json",
+      "bytes": 1453523,
+      "sha256": "85d04612788edf44c1588ab4c8ca15f2c972ac57d1d1c4251adacf52997a0766",
+      "git_blob_sha1": "c3fe88028b6f588a3a8931163ceb47ae695a97ce"
+    },
+    "raw_attempt_available": false,
+    "complete_public_record_available": false,
+    "historically_reported_outcomes": {
+      "smollm2": {"source_correct": 1, "policy_correct": 0, "questions": 32, "sign_control_correct": 1, "quantized_half_control_correct": 1, "policy_equal_task_delta": -0.03125, "policy_interval": [-0.125, 0.0]},
+      "qwen2.5": {"source_correct": 11, "policy_correct": 11, "questions": 32, "sign_control_correct": 11, "quantized_half_control_correct": 11, "policy_equal_task_delta": 0.0, "policy_interval": [0.0, 0.0]}
+    },
+    "interpretation": "These values preserve the earlier public report. They are not a reconstructed detailed evidence record, cannot be independently recomputed from the missing raw attempt, and must not be treated as current-source verification.",
+    "integration_record_preserved_at": "docs/evidence/v0.6.0-multimodel-attempt01-summary.json"
+  },
+  "recovery_contract": {
+    "purpose": "Explicit source-bound recovery reproduction after infrastructure loss and a portability correction; not an outcome-selected attempt.",
+    "scientific_predeclaration": "docs/evidence/v0.6.0-scientific-predeclaration.json",
+    "scientific_predeclaration_sha256": "32836e29dcfebe4c3e971e01829775442cfd7e6a37d72757600ac8f8e49dd085",
+    "selection": "Repeat the immutable seed-6059 selection and originally declared task/model revisions, counts, native formatting, campaign gates, controls, generation settings and scoring rules. Do not replace questions or tune after results. The intended cohort was already observed in the original attempt; its lost full manifest cannot be byte-compared with the new freeze.",
+    "new_frozen_plan_required": true,
+    "archive_current_sources_before_scoring": true,
+    "independent_fresh_holdout": false,
+    "pool_with_original_as_independent_samples": false,
+    "outcome_based_retuning": false,
+    "winner_selection": false,
+    "required_implementation_correction": {
+      "file": "neural_weight_lab/tensors.py",
+      "reason": "Windows os.DirEntry.stat reports zero file/device identifiers. Use fresh non-following path metadata and preserve exact descriptor identity and mutation checks."
+    },
+    "integration": "Repeat the immutable authored GPT-2, SmolLM2 and Qwen2.5 integration protocol under the corrected source identities. Preserve the prior integration record separately.",
+    "publication": "Publish the new recovery record with its own exact source/environment/result identities and a clear recovery-attempt02 label. Preserve every completed or failed recovery attempt. Retain the old reported outcomes and missing-artifact disclosure. Never present a new record as the lost original or replace its recorded hash."
+  },
+  "limits": "No reconstruction of unavailable raw evidence, no new independent cohort, no pooling of repeated observations, no outcome-based selection, and no claim of a general ability gain or universal preservation."
+}

@@ -126,7 +126,9 @@ def _named_chat_template_assets(directory: Path) -> dict[str, tuple]:
         for entry in entries:
             if len(result) >= MAX_NAMED_CHAT_TEMPLATES:
                 raise ValueError("additional_chat_templates exceeds the 64-file limit")
-            item = entry.stat(follow_symlinks=False)
+            # DirEntry.stat omits inode/device on Windows and can be cached.
+            # Fresh no-follow metadata must match the open file's later fstat.
+            item = os.stat(entry.path, follow_symlinks=False)
             if not stat.S_ISREG(item.st_mode) or Path(entry.name).suffix != ".jinja":
                 raise ValueError("additional_chat_templates accepts only direct regular .jinja files; symlinks and nested directories are unsupported")
             if item.st_size > MAX_CHAT_TEMPLATE_BYTES:
