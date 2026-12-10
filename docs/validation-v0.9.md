@@ -180,3 +180,19 @@ The final current-source reference uses attempt02 and remains separate from the
 results from independently reconstructable hosted source freezes. Browser ZIPs
 are temporary Actions artifacts; the durable model-reference asset does not
 include all eleven browser screenshots.
+
+<!-- nwl-v09-hosted-reference-48487566748:start -->
+## Observed hosted review-corrected execution
+
+[Attempt02 run 48487566748](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48487566748) passed all three source-frozen model jobs and the browser job.
+All 45 source files are present and verified in each current original model ZIP.
+The [current reference](v0.9-runtime-reference.md#observed-hosted-reference) retains actual paired scores
+and unchanged/negative outcomes separately from attempt01.
+
+The [current browser report](evidence/v0.9.0-browser-report.json) passed **13 functional groups**
+and **20 route/viewport checks** in 27.628 seconds
+using Chrome 158.0.8127.88 and Playwright 1.65.3.
+All 11 original screenshot hashes were verified. This is bounded Chromium
+verification with an untrained native MoE fixture, not pretrained quality or all-device certification.
+The browser ZIP has finite Actions retention and is excluded from the durable model evidence ZIP.
+<!-- nwl-v09-hosted-reference-48487566748:end -->
