@@ -322,7 +322,7 @@ def documentation(metrics, browser, recovery):
         "Publication does not run model inference or convert repeated fixtures into an",
         "independent model-quality study.",
         "",
-        f"The [hosted Chromium report](evidence/v0.9.0-browser-report.json) passed",
+        "The [hosted Chromium report](evidence/v0.9.0-browser-report.json) passed",
         f"**{len(browser['checks'])} functional groups and {len(browser['viewports'])} route/viewport checks**",
         f"in Chrome {browser['browser']} with Playwright {browser['playwright']}",
         f"in {browser['elapsed_seconds']:.3f} seconds. All {len(browser['screenshots'])} original screenshot",
