@@ -146,7 +146,8 @@ try {
   // Only adapt relative URLs to Node fetch. Every response comes from the real server.
   window.fetch = async (url, options = {}) => {
     const endpoint = new URL(url, origin);
-    uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname });
+    uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname,
+      ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
     if(response.ok&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0)for(const conflict of pollingMetadataConflicts)if(conflict.resolvedAtRequest===null)conflict.resolvedAtRequest=uiRequests.length;
@@ -221,6 +222,70 @@ try {
   assert.ok($('[data-mode=heatmap]').getAttribute('aria-label'));
   checks.push('renders real weights, selected state, accessible controls');
 
+  input('[data-form=window] [name=row]','999999');
+  expectedHttpFailures.push('GET /api/tensor 400');
+  $('[data-form=window]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await idle();
+  assert.ok($('.workspace-error').textContent.includes('outside the tensor'));
+  assert.equal($('.cell.selected').getAttribute('aria-label'),`Weight 0, 0: ${original}`);
+  assert.equal($('.tensor-item.selected').dataset.name,tensor);
+  assert.equal(Number($('[data-form=edit] input').value),original);
+  assert.equal($('[data-form=window] [name=row]').value,'999999','Keep the invalid draft editable without relabeling the displayed window');
+  for(const toast of window.document.querySelectorAll('.toast.error'))toast.remove();
+  click('[data-action=dismiss-error]');
+  input('[data-form=transform] input',1);
+  await submit('[data-form=transform]');
+  const afterFailedWindow=uiRequests.findLast(request=>request.path==='/api/transform').payload;
+  assert.equal(afterFailedWindow.row,0);
+  assert.equal(afterFailedWindow.col,0);
+  assert.equal(afterFailedWindow.tensor,tensor);
+  assert.equal((await api('/state')).model.revision,0,'A scale-one check must not add an edit');
+  assert.equal($('[data-form=window] [name=row]').value,'0');
+  const missingTensorButton=window.document.querySelector('.tensor-item:not(.selected)');
+  missingTensorButton.dataset.name='missing-ui-test-tensor';
+  expectedHttpFailures.push('GET /api/tensor 400');
+  missingTensorButton.click();await idle();
+  assert.ok($('.workspace-error').textContent.includes('Unknown tensor'));
+  assert.equal($('.tensor-item.selected').dataset.name,tensor);
+  assert.equal(Number($('[data-form=edit] input').value),original);
+  for(const toast of window.document.querySelectorAll('.toast.error'))toast.remove();
+  click('[data-action=dismiss-error]');
+  checks.push('failed real tensor reads keep visible coordinates and later transform targets aligned without hidden mutations');
+
+  input('[data-form=edit] input', '1.234');
+  input('[data-form=window] [name=row]', '1');
+  input('[data-form=window] [name=col]', '2');
+  const transformOperation=$('[data-form=transform] select');
+  transformOperation.value='add';transformOperation.dispatchEvent(new window.Event('change',{bubbles:true}));
+  input('[data-form=transform] input', '0.25');
+  $('[data-form=transform] input').focus();
+  click('[data-mode=numeric]');
+  assert.equal($('[data-form=edit] input').value,'1.234');
+  assert.equal($('[data-form=window] [name=row]').value,'1');
+  assert.equal($('[data-form=window] [name=col]').value,'2');
+  assert.equal($('[data-form=transform] select').value,'add');
+  assert.equal($('[data-form=transform] input').value,'0.25');
+  assert.equal(window.document.activeElement,$('[data-form=transform] input'),'Same-named edit and transform inputs must keep separate focus identities');
+  input('[data-form=edit] input','');
+  click('[data-mode=heatmap]');
+  assert.equal($('[data-form=edit] input').value,'','An empty in-progress draft must not silently become the stored value');
+  assert.equal((await api('/state')).model.revision,0,'Drafts do not change checkpoint values');
+  checks.push('weight, window and transform drafts survive display redraws with distinct focus and no applied edits');
+
+  input('[data-form=edit] input','1.234');
+  click('[data-action=cell][data-row="0"][data-col="1"]');
+  assert.equal(Number($('[data-form=edit] input').value),(await api(viewRoute)).values[0][1]);
+  click('[data-action=cell][data-row="0"][data-col="0"]');
+  assert.equal(Number($('[data-form=edit] input').value),original,'A draft must not follow a different selected coordinate');
+  const nextTensor=window.document.querySelector('.tensor-item:not(.selected)').dataset.name;
+  click(`[data-action=tensor][data-name="${nextTensor}"]`);await idle();
+  assert.equal($('[data-form=window] [name=row]').value,'0');
+  assert.equal($('[data-form=transform] select').value,'scale');
+  assert.equal($('[data-form=transform] input').value,'1.1');
+  click(`[data-action=tensor][data-name="${tensor}"]`);await idle();
+  assert.equal(Number($('[data-form=edit] input').value),original);
+  checks.push('drafts reset when a coordinate or tensor changes and never transfer to another edit target');
+
   input('[data-form=edit] input', original + 0.1);
   await submit('[data-form=edit]');
   const editedValue = Number($('[data-form=edit] input').value);
@@ -229,6 +294,8 @@ try {
   assert.equal((await api('/state')).model.revision, 1);
   assert.equal((await api('/patch')).edits.length, 1);
   assert.ok($('.cell.changed'));
+  assert.equal($('[data-form=transform] select').value,'scale');
+  assert.equal($('[data-form=window] [name=row]').value,'0');
   click('[data-action=undo]'); await idle();
   assert.equal((await api('/state')).model.revision, 2);
   assert.equal((await api(viewRoute)).values[0][0], original);
@@ -239,6 +306,13 @@ try {
   checks.push('exact dtype-rounded edit, backend revision, undo/redo, patch overlay');
 
   click('[data-action=analyze-selection]'); await idle();
+  const analysisPrompt=$('[data-field=prompt]');
+  analysisPrompt.focus();analysisPrompt.setSelectionRange(1,3);
+  click('[data-action=analysis-tab][data-kind=sensitivity]');
+  assert.equal(window.document.activeElement,$('[data-field=prompt]'));
+  assert.equal(window.document.activeElement.selectionStart,1);
+  assert.equal(window.document.activeElement.selectionEnd,3);
+  checks.push('ordinary model input fields preserve focus and cursor selection across redraws');
   await submit('[data-form=analysis]');
   const sensitivity = (await latest('sensitivity')).result;
   assert.ok(Number.isFinite(sensitivity.gradient));
@@ -375,6 +449,13 @@ try {
   assert.equal(benchmark.prompt_manifest.template_sha256,null);
   assert.equal(benchmark.prompt_manifest.source_dataset_sha256,benchmark.source_dataset_sha256);
   assert.equal(benchmark.prompt_manifest.examples.find(row=>row.id==='holdout-1').rendered_prompt,'the sky is');
+  assert.ok($('#research-result .generation-diagnostics'));
+  assert.ok($('#research-result .answer-review'));
+  assert.equal(window.document.querySelectorAll('#research-result .answer-example').length,benchmark.baseline.examples.length);
+  assert.equal(window.document.querySelectorAll('#research-result .answer-stop').length,benchmark.baseline.examples.length+benchmark.current.examples.length);
+  assert.equal(window.document.querySelectorAll('#research-result .answer-token-count').length,benchmark.baseline.examples.length+benchmark.current.examples.length);
+  for(const row of [...benchmark.baseline.examples,...benchmark.current.examples])assert.ok($('#research-result .answer-review').textContent.includes(row.id));
+  checks.push('single-dataset results expose exact measured answers and recorded termination details outside raw JSON');
   assert.ok($('#research-result .prompt-evidence').textContent.includes('Measured prompt format · raw'));
   checks.push('single-dataset raw formatting is explicit and bound to measured input identities');
   input('[data-research-field=dataset]',originalDatasetText);
@@ -442,6 +523,10 @@ try {
   assert.ok($('#research-result').textContent.includes('Equal-task mean · normalized exact match'));
   assert.equal(window.document.querySelectorAll('.suite-task-results tbody tr').length,2);
   assert.equal(window.document.querySelectorAll('.task-result-details').length,2);
+  assert.equal(window.document.querySelectorAll('#research-result .answer-review').length,2);
+  assert.equal(window.document.querySelectorAll('#research-result .task-result-details .generation-diagnostics').length,2);
+  assert.equal(window.document.querySelectorAll('#research-result .answer-stop').length,10);
+  checks.push('each measured suite task retains per-answer termination and token diagnostics');
   assert.equal($('#research-result [data-action=research-apply]'),null);
   assert.equal((await api('/state')).model.revision,4);
   const completedSuiteJob=(await api('/jobs')).jobs.find(job=>job.kind==='evaluation_suite');
@@ -952,9 +1037,15 @@ try {
   click('[data-action=refresh-models]');await idle();
   assert.equal(Array.from($('#model-select').options).some(option=>option.value===deepRelative),false);
   input('[data-field=relativePath]',deepRelative);
+  $('[data-field=relativePath]').focus();$('[data-field=relativePath]').setSelectionRange(2,6);
   click('[data-action=check-model-path]');await idle();
   assert.ok($('#relative-path-preview').textContent.includes('Weight inspection available'));
+  assert.equal(window.document.activeElement,$('[data-field=relativePath]'));
+  assert.equal(window.document.activeElement.selectionStart,2);
   assert.equal((await api('/state')).session_id,beforeCheck.session_id);
+  click('[data-tab=explorer]');await idle();
+  input('[data-form=edit] input','123.456789');
+  click('[data-tab=start]');await idle();
   window.confirm=()=>true;
   await submit('[data-form=open-path]');
   checks.push('a known relative path beyond bounded discovery can be checked and explicitly opened');
@@ -966,6 +1057,9 @@ try {
   assert.equal($('[data-research-form=run] button[type=submit]').disabled,true);
   click('[data-tab=explorer]');await idle();
   assert.ok($('.matrix'));
+  assert.notEqual($('[data-form=edit] input').value,'123.456789');
+  assert.equal($('[data-form=transform] select').value,'scale');
+  checks.push('opening another checkpoint clears unsubmitted numerical drafts and relative-path focus survives metadata refresh');
   checks.push('inspection-only models keep weight browsing while execution is gated and demo defaults are cleared');
 
   const chatModelPath=path.join(modelsRoot,'authored-chat');

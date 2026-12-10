@@ -126,4 +126,15 @@ button.small,.button-link{min-height:32px}
 .prompt-evidence pre{max-height:300px;overflow:auto;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
 .answer-output{font-family:var(--mono);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:240px;min-width:100px;margin:0}
 .job-task-progress{display:block;line-height:1.5;margin-top:4px;overflow-wrap:anywhere}
+.answer-review{margin:14px 0;min-width:0}
+.answer-review>summary,.answer-example>summary{cursor:pointer;font-size:12px;line-height:1.7;padding:9px 0;overflow-wrap:anywhere}
+.answer-example{border-top:1px solid var(--line);padding:6px 0;min-width:0}
+.answer-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.answer-condition{min-width:0;padding:13px;border:1px solid var(--line);border-radius:6px;background:#11191b}
+.answer-condition h4{font-size:12px;margin:0 0 10px}
+.answer-review .answer-output{max-width:none;min-width:0;margin:8px 0}
+.answer-stop,.answer-token-count{font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.answer-review pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-width:100%}
+.generation-diagnostics{max-width:100%;margin:14px 0;overflow:auto}
+@media(max-width:700px){.answer-pair{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.suite-task{padding:12px}.suite-task-heading{flex-wrap:wrap;align-items:start}.suite-task-heading>label{flex-basis:100%}.analysis-tabs[aria-label="Evaluation type"]{flex-wrap:wrap}}

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 — 2026-12-10
+
+Fix actual tokenizer provenance and numerical-editor state defects, validate
+three native MoE families, and expose termination-aware generated-answer evidence.
+
+- Local declared tokenizer binding, metadata/content mutation detection and
+  portable byte-preserving export/reload; external overrides fail before loading.
+- Mixtral, Qwen2-MoE and Qwen3-MoE integration, including routed/unrouted experts,
+  nonzero sensitivity, effective sparse edits, undo and source restoration.
+- Exact original/edited answer disclosures and additive stopping diagnostics for
+  one dataset and fixed suites. Existing scoring, fingerprints and statistics
+  remain unchanged, with unknown legacy reasons kept explicit.
+- Context-bound numerical editor drafts and precise keyboard/cursor restoration.
+- Real Chromium common-flow and responsive checks as an additional release gate.
+- Current-source public-model engineering records with fixed inputs and edits;
+  previous benchmark observations retain their original source provenance.
+
+See [release notes](docs/releases/v0.8.0.md),
+[validation](docs/validation-v0.8.md),
+[reference protocol](docs/v0.8-runtime-reference.md) and
+[research decisions](docs/v0.8-research-sources.md).
+
 ## 0.7.0 — 2026-12-09
 
 Compare explicitly related inputs as complete cases across fixed tasks. Keep the

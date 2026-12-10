@@ -33,7 +33,10 @@ TEXT_CAUSAL_TYPES = frozenset({
     "rwkv", "seed_oss", "smollm3", "stablelm", "starcoder2", "transfo-xl", "vaultgemma", "xglm",
     "xlstm", "zamba", "zamba2",
 })
-SYNTHETICALLY_TESTED_FAMILIES = ("gpt2", "llama", "qwen2", "qwen3", "gemma2", "opt", "gpt_neox", "phi3")
+SYNTHETICALLY_TESTED_FAMILIES = (
+    "gpt2", "llama", "qwen2", "qwen3", "gemma2", "opt", "gpt_neox", "phi3",
+    "mixtral", "qwen2_moe", "qwen3_moe",
+)
 EXECUTION_CAPABILITIES = [
     "predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize",
     "directional_sensitivity", "optimize_guarded", "resource_estimate",
@@ -121,7 +124,12 @@ def inspect_compatibility(runtime, *, max_tokens=512):
     try:
         runtime._check_provenance()
     except (OSError, ValueError) as exc:
-        block("metadata_changed", str(exc), "Reopen the checkpoint to establish its current metadata identity.")
+        tokenizer_error = (getattr(runtime, "_tokenizer_assets_error", None)
+                           or getattr(runtime, "_initial_tokenizer_assets_error", None))
+        if tokenizer_error:
+            block("invalid_tokenizer_assets", str(exc), "Place declared tokenizer data in regular files beside tokenizer_config.json, use direct filenames, and reopen the checkpoint.")
+        else:
+            block("metadata_changed", str(exc), "Reopen the checkpoint to establish its current metadata identity.")
     if not dependencies["torch"]["installed"]:
         block("missing_torch", "PyTorch is not installed.", "Install the research extra to run local inference and gradient experiments.")
     config, demo = {}, runtime.directory / "nwl_model.json"
@@ -190,6 +198,10 @@ def inspect_compatibility(runtime, *, max_tokens=512):
                     name = token_config.get(key)
                     if isinstance(name, str) and name in files and name not in tokenizer_files:
                         tokenizer_files.append(name)
+                versions = token_config.get("fast_tokenizer_files", [])
+                if isinstance(versions, list):
+                    tokenizer_files.extend(name for name in versions if isinstance(name, str)
+                                           and name in files and name not in tokenizer_files)
                 tokenizer_files.sort()
             except (ValueError, OSError) as exc:
                 block("invalid_tokenizer_config", str(exc), "Repair tokenizer_config.json using the checkpoint's original tokenizer metadata.")

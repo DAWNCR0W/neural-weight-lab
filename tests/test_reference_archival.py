@@ -57,6 +57,9 @@ def _fixture(module, monkeypatch, root, version="0.6.0"):
            "ref": "refs/heads/research/v06-recovery-attempt03" if version == "0.6.0"
                   else "refs/heads/research/v07-linked-reference-attempt01",
            "job_status": "success", "fixture_scope": "Authored offline archive verification only."}
+    if version == "0.8.0":
+        job.update(schema="nwl-v08-hosted-job-observation-v1", attempt="runtime-reference-attempt01",
+                   ref="refs/heads/research/v08-runtime-reference-attempt01")
     for index, name in enumerate(sorted(module.expected_artifacts(version, run_id)), 1):
         artifact = local / (name + ".zip")
         job_name = "shared-freeze" if "-shared-freeze-" in name else "generation" if "-generation-" in name else "integration"
@@ -101,7 +104,7 @@ def _rewrite_artifact(module, manifest_path, local, manifest, entries, compressi
     return path
 
 
-@pytest.mark.parametrize("version,count", [("0.6.0", 6), ("0.7.0", 3)])
+@pytest.mark.parametrize("version,count", [("0.6.0", 6), ("0.7.0", 3), ("0.8.0", 3)])
 def test_original_archives_are_preserved_deterministically_and_checksums_extended(archival, monkeypatch, tmp_path, version, count):
     path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "first", version)
     initial_checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
@@ -138,7 +141,7 @@ def test_original_archives_are_preserved_deterministically_and_checksums_extende
         archival.archive_artifacts(path, version, output, local)
 
 
-@pytest.mark.parametrize("version", ["0.6.0", "0.7.0"])
+@pytest.mark.parametrize("version", ["0.6.0", "0.7.0", "0.8.0"])
 def test_windows_crlf_markers_preserve_original_checksum_prefix_and_artifact_bytes(archival, monkeypatch, tmp_path, version):
     path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)
     marker = (version + "\r\n").encode("ascii")

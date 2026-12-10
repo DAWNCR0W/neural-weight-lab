@@ -19,7 +19,7 @@ import numpy as np
 
 from .evaluation import (
     METRICS, SPLITS, _checkpoint_baseline, _difference, _generation_protocol,
-    _loads, _prepare, _run, normalized_text, paired_bootstrap, parse_dataset,
+    _loads, _prepare, _run, normalized_text, paired_bootstrap, paired_generation_diagnostics, parse_dataset,
 )
 from .jobs import JobCancelled
 from .prompting import _assert_deterministic_tokenizer, parse_prompt_format, prepare_prompt_dataset
@@ -571,6 +571,8 @@ class _SuiteState:
 def _partial(result, status, phase, exc):
     result.update(status=status, phase=phase, aggregate=None,
                   error={"type": type(exc).__name__, "message": str(exc)[:2048]})
+    if "generation_diagnostics" in result:
+        result["generation_diagnostics"] = None
     try:
         if _report_fits(result):
             return copy.deepcopy(result)
@@ -587,7 +589,7 @@ def _partial(result, status, phase, exc):
             value = comparison.get(condition)
             if not isinstance(value, dict):
                 continue
-            summary = {key: value.get(key) for key in ("aggregate", "groups", "cost") if key in value}
+            summary = {key: value.get(key) for key in ("aggregate", "groups", "cost", "generation_diagnostics") if key in value}
             try:
                 _canonical(summary)
                 retained[condition] = summary
@@ -604,6 +606,21 @@ def _partial(result, status, phase, exc):
         partial.update(sampling=copy.deepcopy(result["sampling"]), sampling_sha256=result["sampling_sha256"],
                        protocol=copy.deepcopy(result["protocol"]))
     return partial
+
+
+def _suite_generation_diagnostics(tasks, *, sampling=None):
+    """Keep descriptive answer counts outside the unchanged weighted scores."""
+    if not tasks or any(task.get("status") != "completed" for task in tasks):
+        raise ValueError("Every task must complete before suite generation diagnostics")
+    before, after = [], []
+    for task in tasks:
+        for condition, rows in (("baseline", before), ("current", after)):
+            for row in task["comparison"][condition]["examples"]:
+                rows.append({**row, "id": json.dumps([task["id"], row["id"]], ensure_ascii=False)})
+    result = paired_generation_diagnostics(before, after)
+    result.update(task_count=len(tasks), case_count=len(sampling["cases"]) if sampling else None,
+                  counting="Raw answer-observation counts across the fixed tasks, not the equal-task score or an independent sample count. Linked task answers remain members of their declared cases.")
+    return result
 
 
 def _compare_suite(runtime, suite, bootstrap_samples, seed, check_cancel, progress):
@@ -720,6 +737,7 @@ def _compare_suite(runtime, suite, bootstrap_samples, seed, check_cancel, progre
         state.check()
         result["aggregate"] = summarize_suite(result["tasks"], bootstrap_samples=bootstrap_samples, seed=seed,
                                              sampling=suite.get("sampling"))
+        result["generation_diagnostics"] = _suite_generation_diagnostics(result["tasks"], sampling=suite.get("sampling"))
         result["restoration"] = state.restore()
         if result["restoration"]["restored"] is not True:
             raise ValueError("Evaluation suite state restoration could not be verified")

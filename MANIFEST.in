@@ -2,6 +2,8 @@ include AGENTS.md
 include CHANGELOG.md
 include .github/workflows/reference-recovery.yml
 include .github/workflows/linked-reference.yml
+include .github/workflows/runtime-reference.yml
+include .github/workflows/browser.yml
 recursive-include docs *.md
 recursive-include docs/evidence *.json
 recursive-include examples *.py *.jsonl *.json
@@ -12,3 +14,5 @@ include tests/ui/package-lock.json
 include tests/ui/smoke.mjs
 include tests/ui/make_external_sae.py
 include tests/ui/make_chat_model.py
+include tests/ui/generation-diagnostics.mjs
+include tests/ui/browser_smoke.py

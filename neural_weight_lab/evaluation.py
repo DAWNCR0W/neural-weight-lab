@@ -173,6 +173,77 @@ def answer_metrics(prediction: str, references: list[str]) -> dict:
             "token_f1": max(f1_values)}
 
 
+def generation_diagnostics(rows):
+    """Describe recorded termination separately from unchanged answer scores.
+
+    An observed EOS/declared stop says why decoding stopped, not whether the
+    answer is semantically complete. Older records without a recognized reason
+    remain unknown, even when their returned string matches a reference.
+    """
+    reasons = {key: 0 for key in ("eos", "stop_sequence", "length", "unknown")}
+    matches = {metric: {key: 0 for key in ("observed_stop", "length_limit", "unknown")}
+               for metric in ("exact_match", "normalized_exact_match")}
+    for row in rows:
+        reason = _stop_reason(row)
+        reasons[reason] += 1
+        category = "observed_stop" if reason in ("eos", "stop_sequence") else "length_limit" if reason == "length" else "unknown"
+        for metric in matches:
+            if row.get("metrics", {}).get(metric) == 1:
+                matches[metric][category] += 1
+    return {"schema": "nwl-generation-diagnostics-v1", "examples": sum(reasons.values()),
+            "stop_reasons": reasons, "observed_stop_count": reasons["eos"] + reasons["stop_sequence"],
+            "length_limit_count": reasons["length"], "unknown_stop_count": reasons["unknown"],
+            "matching_answers": matches,
+            "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."}
+
+
+def _stop_reason(row):
+    reason = row.get("stop_reason")
+    return reason if isinstance(reason, str) and reason in {"eos", "stop_sequence", "length"} else "unknown"
+
+
+def paired_generation_diagnostics(before, after):
+    """Pair explicit example IDs; count changes without another model call."""
+    def indexed(rows):
+        if any(not isinstance(row, dict) or not isinstance(row.get("id"), str) for row in rows):
+            raise ValueError("Generation diagnostics require explicit example IDs")
+        result = {row["id"]: row for row in rows}
+        if len(result) != len(rows):
+            raise ValueError("Generation diagnostics require unique example IDs")
+        return result
+    original, current = indexed(before), indexed(after)
+    if set(original) != set(current):
+        raise ValueError("Generation diagnostics require the same paired example IDs")
+    reasons = ("eos", "stop_sequence", "length", "unknown")
+    transitions = {old: {new: 0 for new in reasons} for old in reasons}
+    changed_answers = changed_normalized = unknown_answers = score_up_match_down = 0
+    for identity, old in original.items():
+        new = current[identity]
+        transitions[_stop_reason(old)][_stop_reason(new)] += 1
+        if isinstance(old.get("completion"), str) and isinstance(new.get("completion"), str):
+            changed_answers += old["completion"] != new["completion"]
+            changed_normalized += normalized_text(old["completion"]) != normalized_text(new["completion"])
+        else:
+            unknown_answers += 1
+        old_metrics, new_metrics = old.get("metrics", {}), new.get("metrics", {})
+        old_score, new_score = (metrics.get("mean_target_logprob") for metrics in (old_metrics, new_metrics))
+        if (all(isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                for value in (old_score, new_score))
+                and new_score > old_score and old_metrics.get("normalized_exact_match") == 1
+                and new_metrics.get("normalized_exact_match") == 0):
+            score_up_match_down += 1
+    return {"schema": "nwl-paired-generation-diagnostics-v1", "answer_pairs": len(original),
+            "baseline": generation_diagnostics(before), "current": generation_diagnostics(after),
+            "stop_reason_transitions": transitions,
+            "observed_stop_to_length_limit": sum(transitions[reason]["length"] for reason in ("eos", "stop_sequence")),
+            "length_limit_to_observed_stop": sum(transitions["length"][reason] for reason in ("eos", "stop_sequence")),
+            "unknown_stop_pairs": sum(value for old, row in transitions.items() for new, value in row.items()
+                                      if old == "unknown" or new == "unknown"),
+            "changed_returned_strings": changed_answers, "changed_normalized_strings": changed_normalized,
+            "unknown_completion_pairs": unknown_answers, "target_score_up_match_down": score_up_match_down,
+            "interpretation": "Descriptive paired answer observations, not additional independent samples or a new accuracy metric. Unknown termination is never inferred to be complete. Increased target likelihood can coexist with a generated-answer regression."}
+
+
 def _check(check_cancel: CancelCheck):
     if check_cancel is not None:
         check_cancel()
@@ -297,6 +368,7 @@ def _run(runtime, examples, protocol, check_cancel, revision):
                          **generated, "target_tokens": target_tokens, "metrics": metrics})
     groups = {group: _aggregate([row for row in rows if row["group"] == group]) for group in sorted({row["group"] for row in rows})}
     return {"aggregate": _aggregate(rows), "groups": groups, "examples": rows,
+            "generation_diagnostics": generation_diagnostics(rows),
             "cost": {"elapsed_seconds": time.perf_counter() - started,
                      "generated_tokens": sum(row["generated_tokens"] for row in rows),
                      "target_tokens": sum(row["target_tokens"] for row in rows),
@@ -350,7 +422,8 @@ def _difference(before, after, *, samples, seed):
                                                                  samples=samples, seed=seed) for metric in METRICS}}
     return {"aggregate": summary(rows),
             "groups": {group: summary([row for row in rows if row["group"] == group]) for group in sorted(after["groups"])},
-            "examples": rows, "direction": "current minus original checkpoint; higher is better for all reported metrics"}
+            "examples": rows, "direction": "current minus original checkpoint; higher is better for all reported metrics",
+            "generation_diagnostics": paired_generation_diagnostics(before["examples"], after["examples"])}
 
 
 def _prepare(runtime, dataset, split, max_new_tokens, stop, check_cancel):

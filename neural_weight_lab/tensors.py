@@ -14,6 +14,7 @@ import shutil
 import stat
 import struct
 import tempfile
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,6 +34,8 @@ MAX_NAMED_CHAT_TEMPLATES = 64
 MAX_CHAT_TEMPLATE_BYTES = 1_048_576
 MAX_NAMED_CHAT_TEMPLATE_BYTES = 8 * 1_048_576
 NAMED_CHAT_TEMPLATE_DIRECTORY = "additional_chat_templates"
+MAX_TOKENIZER_ASSET_BYTES = 128 * 1_048_576
+TOKENIZER_FILE_KEYS = ("tokenizer_file", "vocab_file", "merges_file")
 PATCH_SCHEMA = "neural-weight-lab.patch.v1"
 # Windows historically reports creation time as st_ctime, unlike POSIX's
 # metadata change time. Cached fingerprints need content verification there.
@@ -177,6 +180,83 @@ def _read_named_chat_template(directory: Path, name: str, expected: tuple) -> by
             os.close(descriptor)
         if folder_descriptor is not None:
             os.close(folder_descriptor)
+
+
+def _declared_tokenizer_assets(directory: Path) -> tuple[dict[str, tuple], dict[str, str]]:
+    """Bind explicitly named tokenizer data to portable, regular local files.
+
+    Native tokenizer configuration can otherwise select an absolute path or a
+    path relative to the process working directory. Such bytes would not be
+    represented by the checkpoint identity or preserved by directory export.
+    This reads bounded configuration only, never vocabulary contents.
+    """
+    config_path = directory / "tokenizer_config.json"
+    if not config_path.is_file():
+        return {}, {}
+    signature = _signature(config_path)
+    with config_path.open("rb") as stream:
+        payload = stream.read(1_048_577)
+    if len(payload) > 1_048_576:
+        raise ValueError("tokenizer_config.json exceeds the 1 MiB configuration limit")
+    config = _json(payload)
+    if not isinstance(config, dict):
+        raise ValueError("tokenizer_config.json must contain a JSON object")
+    declared = {key: config[key] for key in TOKENIZER_FILE_KEYS if config.get(key) is not None}
+    versions = config.get("fast_tokenizer_files", [])
+    if not isinstance(versions, list) or len(versions) > 64:
+        raise ValueError("fast_tokenizer_files must be a list of at most 64 local JSON filenames")
+    names = list(declared.values()) + versions
+    assets = {}
+    for name in names:
+        if (not isinstance(name, str) or not name or len(name) > 255 or
+                any(char in name for char in ("/", "\\", ":", "\0")) or name in {".", ".."}
+                or name.endswith((".", " "))
+                or Path(name).suffix.lower() not in {".json", ".txt", ".model", ".tiktoken", ".bpe", ".vocab"}):
+            raise ValueError("Declared tokenizer data must use a direct local filename with a supported data extension; absolute paths, subdirectories and external files are unsupported")
+        if (name in versions or declared.get("tokenizer_file") == name) and Path(name).suffix.lower() != ".json":
+            raise ValueError("Serialized tokenizer files must use a local .json filename")
+        path = directory / name
+        try:
+            info = path.lstat()
+        except OSError as exc:
+            raise ValueError(f"Declared tokenizer asset is missing: {name}; place it beside tokenizer_config.json") from exc
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"Declared tokenizer asset must be a regular local file, not a symlink or directory: {name}")
+        if info.st_size > MAX_TOKENIZER_ASSET_BYTES:
+            raise ValueError(f"Declared tokenizer asset exceeds the 128 MiB limit: {name}")
+        assets[name] = _stat_signature(info)
+    if names:
+        if not stat.S_ISREG(config_path.lstat().st_mode):
+            raise ValueError("Explicit tokenizer asset declarations require a regular local tokenizer_config.json")
+        assets["tokenizer_config.json"] = signature
+    if _signature(config_path) != signature:
+        raise ValueError("Tokenizer configuration changed while inspecting its declared assets; reopen the checkpoint")
+    return dict(sorted(assets.items())), declared
+
+
+def _hash_declared_tokenizer_asset(directory: Path, name: str, expected: tuple,
+                                  destination: Path | None = None) -> bytes:
+    """Hash and optionally copy a declared asset using bounded owned chunks."""
+    path = directory / name
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError("Declared tokenizer assets cannot traverse symlinks")
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
+    digest, total = hashlib.sha256(), 0
+    with os.fdopen(descriptor, "rb") as stream, (destination.open("xb") if destination else nullcontext()) as output:
+        if _stat_signature(os.fstat(stream.fileno())) != expected:
+            raise ValueError("Declared tokenizer asset changed before reading; reopen the checkpoint")
+        for chunk in iter(lambda: stream.read(1_048_576), b""):
+            total += len(chunk)
+            if total > MAX_TOKENIZER_ASSET_BYTES:
+                raise ValueError("Declared tokenizer asset exceeds the 128 MiB limit")
+            digest.update(chunk)
+            if output is not None:
+                output.write(chunk)
+        if _stat_signature(os.fstat(stream.fileno())) != expected:
+            raise ValueError("Declared tokenizer asset changed while reading; reopen the checkpoint")
+    if not stat.S_ISREG(path.lstat().st_mode) or _signature(path) != expected:
+        raise ValueError("Declared tokenizer asset changed while reading; reopen the checkpoint")
+    return digest.digest()
 
 
 def _file_sha256(path: Path) -> str:
@@ -771,6 +851,7 @@ class TensorWorkspace:
             else:
                 base = self.source if self.source.is_dir() else self.source.parent
                 template_assets = _named_chat_template_assets(base)
+                tokenizer_assets, _declared = _declared_tokenizer_assets(base)
                 stage = Path(tempfile.mkdtemp(prefix=".nwl-export-", dir=destination.parent))
                 paths = {}
                 for key, shard in self._shards.items():
@@ -786,13 +867,16 @@ class TensorWorkspace:
                                 "chat_template.jinja", "chat_template.json", "preprocessor_config.json", "processor_config.json",
                                 "nwl_model.json", "examples.json"}
                 for item in base.iterdir():
-                    if item.is_symlink() or not item.is_file():
+                    if item.is_symlink() or not item.is_file() or item.name in tokenizer_assets:
                         continue
                     if (item.name in known_assets or item == self._index) and item.stat().st_size <= 128 * 1024 * 1024:
                         # A standalone shard must not inherit a multi-shard index.
                         if item.name.endswith(".safetensors.index.json") and item != self._index:
                             continue
                         shutil.copyfile(item, stage / item.name)
+                tokenizer_hashes = {}
+                for name, signature in tokenizer_assets.items():
+                    tokenizer_hashes[name] = _hash_declared_tokenizer_asset(base, name, signature, stage / name)
                 template_hashes = {}
                 for name, signature in template_assets.items():
                     payload = _read_named_chat_template(base, name, signature)
@@ -803,6 +887,12 @@ class TensorWorkspace:
                 self._write_overlay(paths)
                 self._ensure_unchanged()
                 self._verify_cached_bytes()
+                current_tokenizer_assets, _declared = _declared_tokenizer_assets(base)
+                if current_tokenizer_assets != tokenizer_assets:
+                    raise ValueError("Declared tokenizer assets changed during export; reopen the checkpoint")
+                for name, signature in tokenizer_assets.items():
+                    if _hash_declared_tokenizer_asset(base, name, signature) != tokenizer_hashes[name]:
+                        raise ValueError("Declared tokenizer contents changed during export; reopen the checkpoint")
                 if _named_chat_template_assets(base) != template_assets:
                     raise ValueError("Named chat template files changed during export; reopen the checkpoint")
                 for name, signature in template_assets.items():

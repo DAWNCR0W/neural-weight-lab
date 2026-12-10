@@ -19,7 +19,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .tensors import _named_chat_template_assets, _read_named_chat_template
+from .tensors import (
+    _declared_tokenizer_assets, _named_chat_template_assets,
+    _hash_declared_tokenizer_asset, _read_named_chat_template,
+)
 
 SCORE_NAME = "mean_target_token_log_probability"
 DEMO_FORMAT = "nwl-char-mlp-v1"
@@ -176,8 +179,11 @@ class ResearchRuntime:
         self._source_is_file = source.is_file()
         self.directory = source if source.is_dir() else source.parent
         self._chat_template_assets_error = None
+        self._tokenizer_assets_error = None
+        self._declared_tokenizer_files = set()
         self._metadata = self._metadata_signature()
         self._initial_chat_template_assets_error = self._chat_template_assets_error
+        self._initial_tokenizer_assets_error = self._tokenizer_assets_error
         self._metadata_hashes = None
         self._execution_dtype_name = "float64" if any(x["dtype"] in {"F64", "float64"} for x in self._tensor_meta.values()) else "float32"
 
@@ -185,24 +191,6 @@ class ResearchRuntime:
         names = {"nwl_model.json", "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
                  "special_tokens_map.json", "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "chat_template.jinja",
                  "model.safetensors.index.json"}
-        # Locally declared tokenizer file names also belong to provenance.
-        # Invalid configuration is reported by compatibility(), not by this
-        # constructor; changes to tokenizer_config.json still invalidate it.
-        tokenizer_config = self.directory / "tokenizer_config.json"
-        try:
-            if tokenizer_config.is_file() and tokenizer_config.stat().st_size <= 1_048_576:
-                with tokenizer_config.open("rb") as stream:
-                    payload = stream.read(1_048_577)
-                if len(payload) > 1_048_576:
-                    raise ValueError("Tokenizer configuration exceeds its metadata budget")
-                data = json.loads(payload.decode("utf-8"))
-                if isinstance(data, dict):
-                    for key in ("tokenizer_file", "vocab_file", "merges_file"):
-                        name = data.get(key)
-                        if isinstance(name, str) and Path(name).name == name:
-                            names.add(name)
-        except (ValueError, OSError):
-            pass
         result = {}
         for path in sorted(self.directory.iterdir()):
             if path.name not in names and path.suffix not in {".model", ".tiktoken"}:
@@ -211,6 +199,13 @@ class ResearchRuntime:
                 continue
             stat = path.stat()
             result[path.name] = (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        self._tokenizer_assets_error = None
+        try:
+            assets, _kwargs = _declared_tokenizer_assets(self.directory)
+            result.update(assets)
+            self._declared_tokenizer_files = set(assets)
+        except (ValueError, OSError) as exc:
+            self._tokenizer_assets_error = str(exc)
         self._chat_template_assets_error = None
         try:
             result.update(_named_chat_template_assets(self.directory))
@@ -222,6 +217,9 @@ class ResearchRuntime:
 
     def _check_provenance(self):
         signature = self._metadata_signature()
+        tokenizer_error = self._tokenizer_assets_error or self._initial_tokenizer_assets_error
+        if tokenizer_error is not None:
+            raise ValueError(f"Invalid declared tokenizer assets: {tokenizer_error}; reopen after correcting them")
         assets_error = self._chat_template_assets_error or self._initial_chat_template_assets_error
         if assets_error is not None:
             raise ValueError(f"Invalid local named chat template assets: {assets_error}; reopen after correcting them")
@@ -235,13 +233,16 @@ class ResearchRuntime:
             entries = []
             for name, signature in self._metadata.items():
                 digest = hashlib.sha256()
+                declared_digest = None
                 if name.startswith("additional_chat_templates/"):
                     digest.update(_read_named_chat_template(self.directory, name, signature))
+                elif name in self._declared_tokenizer_files:
+                    declared_digest = _hash_declared_tokenizer_asset(self.directory, name, signature).hex()
                 else:
                     with (self.directory / name).open("rb") as stream:
                         for chunk in iter(lambda: stream.read(1_048_576), b""):
                             digest.update(chunk)
-                entries.append({"name": name, "bytes": signature[2], "sha256": digest.hexdigest()})
+                entries.append({"name": name, "bytes": signature[2], "sha256": declared_digest or digest.hexdigest()})
             self._check_provenance()
             self._metadata_hashes = entries
         return {"backend": self._backend or self.info().get("backend"), "compute_dtype": self._execution_dtype_name,
@@ -363,7 +364,11 @@ class ResearchRuntime:
                 self.model = _tiny_model(self._config).to(device=device, dtype=execution_dtype)
             else:
                 from transformers import AutoModelForCausalLM, AutoTokenizer
-                self.tokenizer = AutoTokenizer.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False)
+                _assets, declared = _declared_tokenizer_assets(self.directory)
+                tokenizer_files = {key: str(self.directory / name) for key, name in declared.items()}
+                self.tokenizer = AutoTokenizer.from_pretrained(str(self.directory), local_files_only=True,
+                                                              trust_remote_code=False, **tokenizer_files)
+                self._check_provenance()
                 model, loading = AutoModelForCausalLM.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False,
                                                                      use_safetensors=True, torch_dtype=execution_dtype, output_loading_info=True, return_dict=True)
                 if loading.get("missing_keys") or loading.get("mismatched_keys") or loading.get("error_msgs"):
@@ -407,6 +412,7 @@ class ResearchRuntime:
             self._cancel(cancel_check)
             if self.revision != sync_revision:
                 raise ValueError("Workspace revision changed during executable model synchronization")
+            self._check_provenance()
             self._loaded_revision = self.revision
             self._execution_check = None
             self._last_load_error = None

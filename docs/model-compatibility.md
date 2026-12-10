@@ -103,8 +103,11 @@ application path used for user checkpoints:
 | OPT | `OPTForCausalLM` | `model.decoder.final_layer_norm.weight` |
 | GPT-NeoX | `GPTNeoXForCausalLM` | `gpt_neox.final_layer_norm.weight` |
 | Phi-3 | `Phi3ForCausalLM` | `model.norm.weight` |
+| Mixtral | `MixtralForCausalLM` | `model.norm.weight`, routed and unrouted expert `w2.weight` |
+| Qwen2 MoE | `Qwen2MoeForCausalLM` | `model.norm.weight`, routed and unrouted expert `down_proj.weight` |
+| Qwen3 MoE | `Qwen3MoeForCausalLM` | `model.norm.weight`, routed and unrouted expert `down_proj.weight` |
 
-The 39 focused compatibility/runtime-readiness tests include the eight-family
+The 45 focused compatibility/runtime-readiness tests include the eleven-family
 matrix and rejection, state restoration and configuration boundaries. Separate
 streaming tests cover chunk bounds, scalar/empty tensors, exact dtype conversion,
 noncontiguous writes, tied storage, source/revision changes and interrupted loads. Every
@@ -119,8 +122,51 @@ shard for execution.
 These CPU float32 fixtures validate software integration. They do not measure
 pretrained model ability, production-scale memory, GPU behavior, every parameter
 in the family, or every architecture variant. In particular, the Qwen3 test
-covers the dense `qwen3` type, not all MoE or hybrid Qwen variants. See the
-release's public-model validation records for separate pretrained evidence.
+covers the dense `qwen3` type; dedicated `qwen2_moe` and `qwen3_moe` fixtures
+add bounded conditional expert checks, not all Qwen hybrid variants. For each
+MoE fixture, an independently loaded native model identifies the active expert
+for one fixed input. Its edited output projection has a measured nonzero effect;
+an expert not routed for that same input has zero gradient and zero measured
+effect. Both changes synchronize, undo and restore exact model values, scores,
+gradient buffers, flags, random states and source bytes. The Qwen3 MoE expert
+case uses a sharded checkpoint. An inactive expert for one prompt is not
+globally irrelevant; these small configurations do not validate production MoE
+checkpoints or expert routing across arbitrary inputs. See the release's
+public-model validation records for separate pretrained evidence.
+
+## Explicit tokenizer data and portable exports
+
+The native tokenizer configuration can declare `tokenizer_file`, `vocab_file`,
+`merges_file`, or versioned `fast_tokenizer_files`. These declarations affect
+which vocabulary is actually executed. They now belong to the checkpoint
+identity and to directory exports, including custom filenames.
+
+- Declared data must be regular files directly beside `tokenizer_config.json`.
+  Use a basename such as `custom-tokenizer.json`, not an absolute path, a URL,
+  a subdirectory or a symlink. Windows drive paths and backslash-separated
+  paths are rejected on every platform. Checkpoint inspection remains available
+  when such a declaration blocks execution.
+- Data extensions are `.json`, `.txt`, `.model`, `.tiktoken`, `.bpe` and
+  `.vocab`; serialized and versioned tokenizer files require `.json`. Each
+  declared asset has a 128 MiB limit; at most 64 versioned candidates may be
+  listed. Configuration retains the 1 MiB bound. No vocabulary bytes are read
+  by the metadata check.
+- The runtime resolves declared basenames against the checkpoint directory
+  explicitly. A file with the same name in the process working directory
+  cannot silently change token IDs. Declared files enter metadata signatures
+  and SHA-256 provenance; changed assets invalidate execution identity.
+- Directory export preserves the exact declaration and data bytes, verifies
+  their identities again before publication, and refuses an incomplete or
+  changing asset set. A failed export leaves no partially published directory.
+  A standalone `.safetensors` export still contains weights only.
+
+This repairs an observed failure in which Transformers followed an absolute
+`tokenizer_file` outside the checkpoint, while the workbench's provenance and
+export described only the local tokenizer. Actual regression tests use two
+different vocabularies and reload the exported checkpoint to verify identical
+token IDs and scores. They also cover version-selected native files and
+changes during loading or export. This contract concerns explicitly declared
+tokenizer data; it does not add custom remote tokenizer execution.
 
 ## Precision, formatting and model state
 
@@ -194,6 +240,9 @@ revision, memory and artifact requirements.
 - [Transformers model loading](https://huggingface.co/docs/transformers/v4.57.1/main_classes/model): SafeTensors, local files and loading diagnostics.
 - [Qwen3 native implementation](https://huggingface.co/docs/transformers/v4.57.1/model_doc/qwen3): causal forward arguments and outputs.
 - [Gemma 2 implementation](https://huggingface.co/docs/transformers/v4.57.1/model_doc/gemma2): native causal architecture and configuration.
+- [Qwen3 MoE native implementation](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_moe/modeling_qwen3_moe.py): explicit conditional expert routing and causal outputs.
+- [Mixtral native implementation](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/mixtral/modeling_mixtral.py): expert projections and router output contract.
+- [Native tokenizer loading](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/tokenization_utils_base.py): configuration and explicit keyword precedence, versioned tokenizer selection, and resolved vocabulary files.
 
 The installed 4.57.6 implementations and actual execution tests are the
 implementation authority for this release; documentation URLs are supporting

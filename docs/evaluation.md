@@ -57,6 +57,49 @@ Answer matching and token overlap are common evaluation approaches also used in 
 
 Generation is greedy, with a default maximum of 32 tokens and newline as the default stop string. The stop string is removed from the returned answer, and the report records whether generation ended at EOS or the length limit. Outputs are not cut to the reference length to inflate answer accuracy. Examples that exceed model limits are rejected rather than silently truncated. Different generation lengths, stop strings, normalization policies or library versions define different protocols. Greedy means no sampling; it does not guarantee bitwise reproducibility across devices or library versions.
 
+### Read answer matching and termination together
+
+The generated answer is the entire returned string under the declared decoding
+budget. A string can exactly match a reference on the final allowed token even
+though no EOS or declared stop has been observed. The model's later output is
+then unknown. Conversely, a declared newline stop may terminate an answer that
+is factually wrong. Neither stopping nor a higher target likelihood establishes
+answer correctness.
+
+Version 0.8 adds descriptive `generation_diagnostics` without changing the
+existing answer metrics, normalization, dataset fingerprints or task weighting:
+
+| Recorded observation | Meaning |
+|---|---|
+| `eos` | One of the effective native EOS token IDs was generated |
+| `stop_sequence` | A declared stop string was observed and removed from the returned string |
+| `length` | The token budget ended before either recorded stop condition |
+| `unknown` | A legacy record has missing or unrecognized termination metadata |
+
+Each baseline/current condition counts these reasons and separates matching
+answers with an observed stop from matching strings at the token limit or with
+unknown termination. The paired diagnostic records the full stop-reason
+transition table, observed-stop-to-limit changes, limit-to-observed-stop changes,
+exact and normalized returned-string changes, and examples whose target
+likelihood rises while normalized answer matching regresses. Pairing uses
+explicit example IDs, not row position. These are descriptive counts; no extra
+model calls, new acceptance gate or additional independent samples are introduced.
+
+In **Compare effects**, **How generation ended** shows these counts and
+**Review measured answers** opens exact original/current strings, their stop
+reasons, generated-token counts, measured prompt and accepted reference strings.
+The same review appears inside each task of a suite. Missing sides of an
+incomplete comparison remain **Not measured**, and old records with missing
+termination metadata remain **Unknown**. Spaces and line breaks remain visible;
+prompt/reference records are escaped as text rather than interpreted as HTML.
+
+Completed suites also count all answer observations beside their unchanged
+equal-task score. A linked suite still reports its case count separately, and
+these observation counts do not replace its case-level uncertainty. An
+incomplete suite has no overall generation diagnostic. Available task-level
+records remain visible; compact failure records retain diagnostic summaries
+when individual strings exceed the evidence budget.
+
 The report's `versions` records Python, NumPy and PyTorch versions. Only the Hugging Face backend also records the installed Transformers and Tokenizers distribution versions; a missing distribution metadata record is shown as `null`. The demo backend does not query these two optional packages' versions.
 
 ## Baseline restoration and failure handling
@@ -73,7 +116,7 @@ Execution time, generated-token count, target-token count and forward-call count
 
 Before/after values are paired by example, and those **pairs are resampled together with replacement** to calculate a 95% percentile interval for the mean difference. The seed is used only for this bootstrap. This applies the paired bootstrap approach of [Koehn (2004)](https://aclanthology.org/W04-3250/) to simple means of per-example metrics.
 
-A group with only one example receives `insufficient_examples` instead of an interval. Samples smaller than 20 examples and degenerate intervals in which all differences are equal receive separate explanations. Resampling examples independently may underestimate uncertainty when examples are strongly related, such as those derived from the same conversation or document. This version does not implement cluster bootstrap, multiple-comparison correction or formal global-preservation tests. A 95% interval does not guarantee safety or intelligence improvement for every unseen input.
+A group with only one example receives `insufficient_examples` instead of an interval. Samples smaller than 20 examples and degenerate intervals in which all differences are equal receive separate explanations. Resampling examples independently may underestimate uncertainty when examples are strongly related, such as those derived from the same conversation or document. The single-dataset path resamples individual examples; [linked suites](linked-evaluation.md) instead resample complete explicitly declared cases. Neither implements multiple-comparison correction or formal global-preservation tests. A 95% interval does not guarantee safety or intelligence improvement for every unseen input.
 
 Alongside the overall mean, the report provides group means, per-example results, worst changes for each metric and counts of improved/deteriorated examples. It does not hide individual deterioration behind an increased mean.
 

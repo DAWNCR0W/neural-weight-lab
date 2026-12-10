@@ -50,7 +50,7 @@ const state = {
   server:null, models:[], tensors:[], tensor:null, view:null, selection:null,
   tab:'start', analysis:'sensitivity', query:'', numeric:false, row:0,col:0,rows:16,cols:16,
   modelPath:'',modelPreview:null,modelCheckError:'',pathPreview:null,pathError:'',compatibility:null,lastError:'',savedRevision:null,savedSession:null,
-  history:[],experiments:[],results:{},resultMeta:{},busy:false,menu:false,exportPath:'',
+  history:[],experiments:[],results:{},resultMeta:{},drafts:{},busy:false,menu:false,exportPath:'',
   fields:{relativePath:'',prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
 const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit,refreshState:loadState,prepareTensor:prepareEditTensor,runAction:action});
@@ -80,11 +80,13 @@ async function action(label, fn) {
 async function loadState() {state.server=await api('/state');state.compatibility=state.server.compatibility||state.server.runtime?.compatibility||null;}
 async function loadModels() {const result=await api('/models');state.models=result.models||[];}
 async function loadTensors() {const result=await api('/tensors');state.tensors=result.tensors||[];}
-async function loadView(reset=false) {
-  if (!state.tensor) return;
-  if(reset){state.row=0;state.col=0;state.selection=null;}
-  state.view=await api('/tensor?'+new URLSearchParams({name:state.tensor,row:state.row,col:state.col,rows:state.rows,cols:state.cols}));
-  state.row=state.view.row??state.row;state.col=state.view.col??state.col;
+async function loadView(reset=false,requested={}) {
+  const tensor=requested.tensor??state.tensor;if(!tensor)return;
+  const row=reset?0:requested.row??state.row,col=reset?0:requested.col??state.col;
+  const view=await api('/tensor?'+new URLSearchParams({name:tensor,row,col,rows:state.rows,cols:state.cols}));
+  if(reset||tensor!==state.tensor)state.selection=null;
+  state.tensor=tensor;state.view=view;
+  state.row=view.row??row;state.col=view.col??col;
   const values=state.view.values||[];
   if(!state.selection || !visibleSelection()) {if(values[0]?.length) selectCell(0,0,false);else state.selection=null;}
   else selectCell(state.selection.row-state.row,state.selection.col-state.col,false);
@@ -99,6 +101,41 @@ function selectCell(r,c,paint=true) {
   state.selection={row,col,indices:indicesFor(row,col),value:state.view.values[r][c],original:state.view.original_values?.[r]?.[c]??state.view.values[r][c]};
   if(paint)render();
 }
+function editorDraft(kind) {
+  const scope=[state.server?.session_id,state.server?.model?.revision,state.tensor];
+  let values;
+  if(kind==='edit') {scope.push(state.selection?.indices);values={value:String(state.selection?.value??'')};}
+  else {
+    scope.push(state.row,state.col,state.view?.values?.length,state.view?.values?.[0]?.length);
+    values=kind==='window'?{row:String(state.row),col:String(state.col)}:{operation:'scale',value:'1.1'};
+  }
+  const key=JSON.stringify(scope);
+  if(state.drafts[kind]?.key!==key)state.drafts[kind]={key,values};
+  return state.drafts[kind].values;
+}
+function rememberEditorInput(element) {
+  const kind=element.closest?.('[data-form]')?.dataset.form;
+  if(element.dataset.editorField&&['edit','window','transform'].includes(kind))editorDraft(kind)[element.dataset.editorField]=element.value;
+}
+function focusSnapshot() {
+  const element=document.activeElement;if(!element||element===document.body)return null;
+  const form=element.closest?.('form'),disclosure=element.tagName==='SUMMARY'?element.parentElement?.dataset.disclosure:null;
+  return {tag:element.tagName,id:element.id,data:Object.entries(element.dataset||{}),label:element.getAttribute('aria-label'),name:element.getAttribute('name'),type:element.getAttribute('type'),form:form?.dataset.form,researchForm:form?.dataset.researchForm,disclosure,start:element.selectionStart,end:element.selectionEnd};
+}
+function restoreFocus(saved) {
+  if(!saved)return;
+  const candidates=Array.from(document.getElementsByTagName(saved.tag));
+  const next=candidates.find(element=>{
+    const form=element.closest?.('form');
+    if((saved.form||saved.researchForm)&&(form?.dataset.form!==saved.form||form?.dataset.researchForm!==saved.researchForm))return false;
+    if(saved.label&&element.getAttribute('aria-label')!==saved.label)return false;
+    if(saved.id)return element.id===saved.id;
+    if(saved.disclosure)return element.parentElement?.dataset.disclosure===saved.disclosure;
+    if(saved.data.length)return saved.data.every(([key,value])=>element.dataset[key]===value);
+    return (saved.form||saved.researchForm)&&form?.dataset.form===saved.form&&form?.dataset.researchForm===saved.researchForm&&element.getAttribute('name')===saved.name&&element.getAttribute('type')===saved.type;
+  });
+  if(next){next.focus({preventScroll:true});if(typeof saved.start==='number'&&typeof next.setSelectionRange==='function'){try{next.setSelectionRange(saved.start,saved.end);}catch{}}}
+}
 async function openModel(path,demo=false) {
   const edits=Number(state.server?.model?.edits||0);
   if(edits&&(state.savedRevision!==state.server.model.revision||state.savedSession!==state.server.session_id)&&!window.confirm(`Opening a checkpoint resets this session and discards ${edits} current value changes. Any edits you have not exported will be lost. Cancel to export first. Continue?`))return;
@@ -106,11 +143,16 @@ async function openModel(path,demo=false) {
   state.compatibility=state.server.compatibility||state.server.runtime?.compatibility||null;
   state.query='';state.modelPath=demo?'tiny-demo':path;state.modelPreview=null;state.modelCheckError='';state.pathPreview=null;state.pathError='';state.lastError='';state.savedRevision=null;state.savedSession=null;
   research.reset();
-  state.results={};state.resultMeta={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
+  state.results={};state.resultMeta={};state.drafts={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
   await loadTensors();await loadModels();state.tensor=state.tensors.find(t=>t.editable!==false && t.shape?.length===2)?.name || state.tensors[0]?.name || null;
   await loadView(true);if(!state.models.some(model=>model.path===state.modelPath))state.modelPath='';state.tab='start';state.menu=false;render();toast(demo?'Opened the executable demo checkpoint.':'Opened the checkpoint. Source files remain read-only.');
 }
-async function refreshAfterEdit() {await loadState();await loadView();const h=await api('/history');state.history=h.history||[];render();}
+async function refreshAfterEdit() {
+  state.drafts={};
+  try{await loadState();await loadView();}
+  catch(error){state.view=null;state.selection=null;throw new Error('The model action completed, but current values could not be refreshed. Select a tensor to reload its values. '+error.message);}
+  const h=await api('/history');state.history=h.history||[];render();
+}
 function modelSummary(){const m=state.server.model;return `<div class="model-summary">
   <div class="metric"><div class="metric-label">STORED SCALARS ${icon('cpu')}</div><div class="metric-value">${compact(m.parameters)}</div><div class="metric-desc">${count(m.parameters)} elements · weights and buffers</div></div>
   <div class="metric"><div class="metric-label">TENSORS ${icon('layers')}</div><div class="metric-value">${count(typeof m.tensors==='number'?m.tensors:state.tensors.length)}</div><div class="metric-desc">${esc(m.format||'SafeTensors')} · ${bytes(m.bytes)}</div></div>
@@ -138,9 +180,7 @@ function taskCards(){return `<div class="task-grid">${[['explorer','grid','Inspe
 function startView(){return `<div class="workspace-overview"><div><h2>${esc(state.server.model.name)}</h2><p>${count(state.server.model.parameters)} stored values · ${count(state.tensors.length)} tensors · revision ${state.server.model.revision}</p></div><span class="badge neutral">${count(state.server.model.edits)} changed values</span></div>${readinessCard()}${research.checkView()}${taskCards()}<div class="start-secondary"><button class="ghost" data-action="tab" data-tab="analysis">Test a selected weight</button><button class="ghost" data-action="tab" data-tab="research">Explore advanced tools</button><button class="ghost" data-action="tab" data-tab="experiments">Review saved results</button></div>${modelPicker()}`;}
 function render() {
   if(!state.server||!$('#app'))return;
-  const active=document.activeElement;
-  const focusKey=active?.id?`#${active.id}`:active?.dataset?.researchField?`[data-research-field="${active.dataset.researchField}"]`:active?.dataset?.exampleSet?`[data-example-set="${active.dataset.exampleSet}"][data-example-index="${active.dataset.exampleIndex}"][data-example-field="${active.dataset.exampleField}"]`:active?.dataset?.datasetField?`[data-dataset-index="${active.dataset.datasetIndex}"][data-dataset-field="${active.dataset.datasetField}"]${active.dataset.datasetAnswerIndex!==undefined?`[data-dataset-answer-index="${active.dataset.datasetAnswerIndex}"]`:""}`:active?.dataset?.suiteField||active?.dataset?.suiteFormat||active?.dataset?.suiteExample||active?.dataset?.suiteCase||active?.dataset?.suiteSampling?Object.entries(active.dataset).filter(([key])=>key.startsWith("suite")).map(([key,value])=>`[data-${key.replace(/[A-Z]/g,letter=>"-"+letter.toLowerCase())}="${value}"]`).join(""):null;
-  const selectionStart=active?.selectionStart,selectionEnd=active?.selectionEnd;
+  const focused=focusSnapshot();
   state.disclosures ||= {};
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{state.disclosures[node.dataset.disclosure]=node.open;});
   const m=state.server.model;
@@ -150,13 +190,14 @@ function render() {
   const tensorVisible=['explorer','analysis','edit'].includes(state.tab);
   $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}"><aside class="sidebar" aria-label="Workspace navigation"><a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL MODEL WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button><nav class="side-nav" aria-label="Main menu">${nav.map(([id,i,label])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}" ${!m&&id!=='start'?'disabled title="Open a checkpoint first."':''}>${icon(i)}${label}</button>`).join('')}</nav><div class="tensor-navigation ${tensorVisible?'':'collapsed'}"><div class="side-section-head"><span>MODEL TENSORS</span><span class="tensor-count">${count(state.tensors.length)}</span></div><div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="Find a tensor" value="${esc(state.query)}" aria-label="Search tensors" autocomplete="off"></div><div class="tensor-list" id="tensor-list">${tensorList()}</div></div>${!tensorVisible?'<div class="sidebar-note">Start with a task. Advanced tools keep the full research protocols available.</div>':''}<div class="sidebar-footer"><span class="live-dot"></span>Running locally<span class="version">v${esc(state.server.version||'0.6.0')}</span></div></aside><div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="current">${esc(m?.name||'No model open')}</span>${m?`<span class="badge neutral">r${m.revision??0}</span>`:''}</div><div class="topbar-right">${m?`<button class="small" data-action="tab" data-tab="start">Change model</button><button class="small ghost" data-action="tab" data-tab="history">${icon('down')}Export</button>`:`<button class="small" data-action="demo">${icon('play')}Try demo</button>`}</div></header><main id="main" tabindex="-1">${state.lastError?`<div class="callout warning workspace-error" role="alert"><div><strong>That action could not be completed.</strong><p>${esc(state.lastError)}</p></div><button class="small ghost" data-action="dismiss-error" aria-label="Dismiss error">${icon('cross')}</button></div>`:''}${!m?emptyView():`<div class="page-head"><div><h1>${page[0]}</h1><p>${page[1]}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="compare">Compare effects${icon('arrow')}</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:''}</div></div>${state.tab==='start'?startView():state.tab==='explorer'?`<details class="checkpoint-details" data-disclosure="checkpoint-details"><summary>Checkpoint details</summary>${modelSummary()}</details>`+explorer():state.tab==='analysis'?analysisView():['research','compare','edit'].includes(state.tab)?research.view(state.tab):state.tab==='experiments'?experimentsView():historyView()}`}<div class="evidence-footer">${icon('shield')}<span>Measurements apply to the tested inputs and model revision. Broader abilities need separate evaluation.</span></div></main></div></div>`;
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{node.open=Boolean(state.disclosures[node.dataset.disclosure]);});
-  if(focusKey){const next=$(focusKey);if(next){next.focus({preventScroll:true});if(typeof selectionStart==='number'&&typeof next.setSelectionRange==='function'){try{next.setSelectionRange(selectionStart,selectionEnd);}catch{}}}}
+  restoreFocus(focused);
 }
 function modelOptions(){return `<option value="">Select a checkpoint</option>${state.models.map(m=>`<option value="${esc(m.path)}" ${m.path===state.modelPath?'selected':''}>${esc(m.name||m.path)}</option>`).join('')}`;}
 function emptyView(){return `<section class="welcome-start"><div class="page-kicker">LOCAL WEIGHTS. MEASURABLE CHANGES.</div><h1>Understand what your<br>weight edits actually change.</h1><p>Open a checkpoint, make a small edit, and compare the model before and after. Keep the original files and the evidence.</p><button class="primary" data-action="demo">${icon('play')}Try the built-in demo</button><p class="caption">No model download or API key needed. The demo trains a small model locally.</p></section>${modelPicker()}<div class="welcome-steps"><span><strong>1</strong> Open a model</span><span><strong>2</strong> Inspect or propose an edit</span><span><strong>3</strong> Compare and export</span></div>`;}
 function explorer(){
   if(!state.view)return `<div class="panel"><div class="history-empty">Select a tensor from the sidebar.</div></div>`;
   const v=state.view,selected=state.selection,values=v.values||[],ncols=values[0]?.length||0;
+  const windowDraft=editorDraft('window'),transformDraft=editorDraft('transform');
   const dims=v.matrix_shape||[values.length,ncols],stats=v.stats||{};
   let max=Math.max(...values.flat().filter(Number.isFinite).map(Math.abs),.000001);
   const cells=[];cells.push('<span class="matrix-label"></span>');
@@ -167,15 +208,15 @@ function explorer(){
     cells.push(`<button class="cell ${current?'selected':''} ${changed?'changed':''}" style="--cell-color:rgb(${color.join(',')})" tabindex="${current?0:-1}" data-action="cell" data-row="${r}" data-col="${c}" title="[${indicesFor(r+state.row,c+state.col).join(', ')}] = ${esc(value)}${changed?' (modified)':''}" aria-label="Weight ${indicesFor(r+state.row,c+state.col).join(', ')}: ${esc(value)}" aria-pressed="${current}">${state.numeric?esc(number(value,3)):''}</button>`);
   });});
   return `<div class="explorer-grid"><section class="panel"><div class="panel-head"><div><div class="tensor-title">${esc(v.name)}</div><div class="tensor-meta"><span class="badge">${esc(v.shape?.length?v.shape.join(' × '):'scalar')}</span><span class="badge">${esc(state.tensors.find(t=>t.name===state.tensor)?.dtype||'')}</span><span class="badge neutral">LIVE VALUES</span></div></div><div class="toggle-group" aria-label="Weight display mode"><button class="${state.numeric?'':'active'}" data-action="display" data-mode="heatmap" aria-label="Show heatmap" aria-pressed="${!state.numeric}">${icon('grid')}</button><button class="${state.numeric?'active':''}" data-action="display" data-mode="numeric" aria-label="Show numeric matrix" aria-pressed="${state.numeric}">123</button></div></div>
-  <form class="matrix-toolbar" data-form="window"><div class="matrix-coordinates"><label>ROW <input type="number" name="row" value="${state.row}" min="0" max="${Math.max(0,dims[0]-1)}" aria-label="Starting row"></label><label>COL <input type="number" name="col" value="${state.col}" min="0" max="${Math.max(0,dims[1]-1)}" aria-label="Starting column"></label><button type="submit">Go</button></div><span class="caption mono">${values.length} × ${ncols} window</span></form>
+  <form class="matrix-toolbar" data-form="window"><div class="matrix-coordinates"><label>ROW <input type="number" name="row" data-editor-field="row" value="${esc(windowDraft.row)}" min="0" max="${Math.max(0,dims[0]-1)}" aria-label="Starting row"></label><label>COL <input type="number" name="col" data-editor-field="col" value="${esc(windowDraft.col)}" min="0" max="${Math.max(0,dims[1]-1)}" aria-label="Starting column"></label><button type="submit">Go</button></div><span class="caption mono">${values.length} × ${ncols} window</span></form>
   <div class="matrix-wrapper"><div class="matrix ${state.numeric?'numeric':''}" style="grid-template-columns:25px repeat(${Math.max(1,ncols)}, minmax(0, 1fr))" role="group" aria-label="Actual weight matrix">${cells.join('')}</div></div>
   <div class="matrix-caption"><span>Select a cell or use arrow keys to inspect its exact value.</span><span class="legend"><span>−${number(max,2)}</span><span class="legend-scale"></span><span>+${number(max,2)}</span></span></div>
   <div class="page-controls"><span class="mono">${state.row}–${state.row+values.length-1} / ${count(dims[0])} rows</span><div class="page-control-group"><button class="small ghost" data-action="page" data-axis="row" data-step="-1" ${state.row===0?'disabled':''}>↑ Previous rows</button><button class="small ghost" data-action="page" data-axis="row" data-step="1" ${state.row+values.length>=dims[0]?'disabled':''}>↓ Next rows</button><button class="small ghost" data-action="page" data-axis="col" data-step="-1" ${state.col===0?'disabled':''}>←</button><button class="small ghost" data-action="page" data-axis="col" data-step="1" ${state.col+ncols>=dims[1]?'disabled':''}>→</button></div></div>
   <div class="stats-grid">${[['MIN',stats.min],['MAX',stats.max],['MEAN',stats.mean],['STD',stats.std]].map(([label,val])=>`<div><div class="stat-label">${label}</div><div class="stat-number">${number(val,5)}</div></div>`).join('')}</div><div class="caption" style="padding:0 20px 12px;background:#12191c">Statistics scope: ${esc(stats.scope||'Current window')} · Colors show relative magnitude within the current window.</div>
-  </section><div class="right-stack">${editorPanel()}<section class="panel"><div class="panel-head"><h3>${icon('sliders')}Edit the visible window</h3></div><div class="panel-body"><form class="form-stack" data-form="transform"><label>Operation<select name="operation"><option value="scale">Scale · multiply values</option><option value="add">Add · offset values</option><option value="zero">Zero · set values to 0</option></select></label><label>Operation value<input name="value" type="number" value="1.1" step="any" required></label><button type="submit" ${editable()?'':'disabled'}>Apply to ${values.length*ncols} displayed values</button></form><p class="hint">Only the current window is changed. The edit is recorded as one undoable operation.</p></div></section><div class="callout">${icon('info')}<p>Weight magnitude and color do not establish meaning or importance. Use <strong>Analyze this weight</strong> to measure effects on selected inputs.</p></div></div></div>`;
+  </section><div class="right-stack">${editorPanel()}<section class="panel"><div class="panel-head"><h3>${icon('sliders')}Edit the visible window</h3></div><div class="panel-body"><form class="form-stack" data-form="transform"><label>Operation<select name="operation" data-editor-field="operation"><option value="scale" ${transformDraft.operation==='scale'?'selected':''}>Scale · multiply values</option><option value="add" ${transformDraft.operation==='add'?'selected':''}>Add · offset values</option><option value="zero" ${transformDraft.operation==='zero'?'selected':''}>Zero · set values to 0</option></select></label><label>Operation value<input name="value" data-editor-field="value" type="number" value="${esc(transformDraft.value)}" step="any" required></label><button type="submit" ${editable()?'':'disabled'}>Apply to ${values.length*ncols} displayed values</button></form><p class="hint">Only the current window is changed. The edit is recorded as one undoable operation.</p></div></section><div class="callout">${icon('info')}<p>Weight magnitude and color do not establish meaning or importance. Use <strong>Analyze this weight</strong> to measure effects on selected inputs.</p></div></div></div>`;
 }
 function editable(){return state.tensors.find(t=>t.name===state.tensor)?.editable!==false;}
-function editorPanel(){const s=state.selection;if(!s)return'';return `<section class="panel"><div class="panel-head"><h3>${icon('target')}Selected weight</h3><span class="badge ${s.value!==s.original?'accent':''}">${s.value!==s.original?'MODIFIED':'ORIGINAL'}</span></div><div class="panel-body"><div class="selection-index"><span class="muted">PARAMETER INDEX</span>W[${s.indices.join(', ')}]</div><div class="value-pair"><div><div class="label">Original</div><div class="value muted" title="${esc(s.original)}">${number(s.original,6)}</div></div><div><div class="label">Current</div><div class="value" title="${esc(s.value)}">${number(s.value,6)}</div></div></div><form class="form-stack" data-form="edit"><label>New weight value<input name="value" type="number" step="any" value="${esc(s.value)}" required ${editable()?'':'disabled'} aria-label="New weight value"></label><button class="primary form-action" type="submit" ${editable()?'':'disabled'}>${icon('check')}Apply edit</button></form><button class="ghost form-action" data-action="analyze-selection">${icon('flask')}Analyze this weight</button><p class="hint">${editable()?'The applied value is rounded to the storage dtype.':'This dtype is read-only.'} Source files are unchanged.</p></div></section>`;}
+function editorPanel(){const s=state.selection;if(!s)return'';const draft=editorDraft('edit');return `<section class="panel"><div class="panel-head"><h3>${icon('target')}Selected weight</h3><span class="badge ${s.value!==s.original?'accent':''}">${s.value!==s.original?'MODIFIED':'ORIGINAL'}</span></div><div class="panel-body"><div class="selection-index"><span class="muted">PARAMETER INDEX</span>W[${s.indices.join(', ')}]</div><div class="value-pair"><div><div class="label">Original</div><div class="value muted" title="${esc(s.original)}">${number(s.original,6)}</div></div><div><div class="label">Current</div><div class="value" title="${esc(s.value)}">${number(s.value,6)}</div></div></div><form class="form-stack" data-form="edit"><label>New weight value<input name="value" data-editor-field="value" type="number" step="any" value="${esc(draft.value)}" required ${editable()?'':'disabled'} aria-label="New weight value"></label><button class="primary form-action" type="submit" ${editable()?'':'disabled'}>${icon('check')}Apply edit</button></form><button class="ghost form-action" data-action="analyze-selection">${icon('flask')}Analyze this weight</button><p class="hint">${editable()?'The applied value is rounded to the storage dtype.':'This dtype is read-only.'} Source files are unchanged.</p></div></section>`;}
 function analysisView(){
   const runtime=state.server.runtime||{},available=runtime.available!==false;
   const kinds=[['sensitivity','Sensitivity'],['evaluate','Evaluation'],['rank','Find candidates'],['ablate','Ablation'],['decompose','SVD'],['optimize','Constrained editing'],['predict','Generation'],['activations','Activations']];
@@ -243,7 +284,7 @@ async function prepareEditTensor(){
   const limit=compatibilityReport()?.resources?.limits?.gradient_tensor_elements;
   const choice=window.NWLWorkflow.chooseGradientTensor(state.tensors,state.tensor,limit);
   state.tensorChoiceNote='';
-  if(choice&&choice.name!==state.tensor){state.tensor=choice.name;await loadView(true);state.tensorChoiceNote=`Selected ${choice.name} because it fits the ${count(limit)}-value gradient limit. This is a resource choice, not a claim about the tensor's meaning or usefulness.`;}
+  if(choice&&choice.name!==state.tensor){await loadView(true,{tensor:choice.name});state.tensorChoiceNote=`Selected ${choice.name} because it fits the ${count(limit)}-value gradient limit. This is a resource choice, not a claim about the tensor's meaning or usefulness.`;}
 }
 async function setTab(tab){
   if(!state.server.model){state.tab=tab;state.menu=false;render();return;}
@@ -271,6 +312,7 @@ async function runAnalysis(){
 async function download(path,filename){const result=await api(path);const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.addEventListener('input',event=>{
   research.input(event);
+  rememberEditorInput(event.target);
   const el=event.target;if(el.id==='tensor-search'){state.query=el.value;$('#tensor-list').innerHTML=tensorList();}
   if(el.dataset.field)state.fields[el.dataset.field]=el.value;
   if(el.dataset.field==='relativePath'){state.pathPreview=null;state.pathError='';const preview=$('#relative-path-preview');if(preview)preview.innerHTML='';}
@@ -290,10 +332,10 @@ document.addEventListener('click',event=>{
     if(act==='demo')await openModel('',true);
     else if(act==='tab')await setTab(button.dataset.tab);
     else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
-    else if(act==='tensor'){state.tensor=button.dataset.name;state.results={};state.resultMeta={};await loadView(true);if(!['analysis','edit'].includes(state.tab))state.tab='explorer';state.menu=false;render();}
+    else if(act==='tensor'){await loadView(true,{tensor:button.dataset.name});state.results={};state.resultMeta={};if(!['analysis','edit'].includes(state.tab))state.tab='explorer';state.menu=false;render();}
     else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('Run an edit proposal first.');const outcome=await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;state.server.model=outcome.model;toast(outcome.journal_warning?'The edit was applied, but experiment journal persistence could not be confirmed. Export the patch to keep a copy.':'Applied the measured edit proposal. You can undo this operation.',Boolean(outcome.journal_warning));try{await refreshAfterEdit();}catch(error){render();throw new Error('The edit was applied, but the display could not be refreshed. Reconnect. '+error.message);}}
     else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'Undid the latest edit.':'Reapplied the edit.');}
-    else if(act==='page'){const axis=button.dataset.axis;state[axis]=Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols));await loadView();render();}
+    else if(act==='page'){const axis=button.dataset.axis;await loadView(false,{[axis]:Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols))});render();}
     else if(act==='refresh-models'){await loadModels();render();toast(`${state.models.length} checkpoints found.`);}
     else if(act==='refresh-compatibility'){state.compatibility=await api('/compatibility');render();}
     else if(act==='check-model'||act==='check-model-path'){const manual=act==='check-model-path',path=manual?state.fields.relativePath:state.modelPath;if(!path)throw new Error('Select a checkpoint or enter its relative path first.');if(manual){state.pathPreview=null;state.pathError='';}else{state.modelPreview=null;state.modelCheckError='';}try{const result=(await api('/models/check',{path})).compatibility;if((manual?state.fields.relativePath:state.modelPath)===path){if(manual)state.pathPreview=result;else state.modelPreview=result;}}catch(error){if((manual?state.fields.relativePath:state.modelPath)===path){if(manual)state.pathError=error.message;else state.modelCheckError=error.message;}}render();}
@@ -304,7 +346,7 @@ document.addEventListener('click',event=>{
     else if(act==='refresh-experiments'){state.experiments=(await api('/experiments')).experiments||[];render();}
     else if(act==='candidate'){
       const indices=JSON.parse(button.dataset.indices);const shape=state.view.shape;let row=0;for(let i=0;i<indices.length-1;i++)row=row*shape[i]+indices[i];const col=indices.at(-1)??0;
-      state.row=Math.floor(row/state.rows)*state.rows;state.col=Math.floor(col/state.cols)*state.cols;await loadView();selectCell(row-state.row,col-state.col,false);state.analysis='sensitivity';render();toast(`W[${indices.join(', ')}] selected.`);
+      await loadView(false,{row:Math.floor(row/state.rows)*state.rows,col:Math.floor(col/state.cols)*state.cols});selectCell(row-state.row,col-state.col,false);state.analysis='sensitivity';render();toast(`W[${indices.join(', ')}] selected.`);
     }
   });
 });
@@ -314,7 +356,7 @@ document.addEventListener('submit',event=>{
   action(kind==='analysis'?'Running the model and measuring effects…':kind==='export'?'Saving edits to a new checkpoint…':'Processing…',async()=>{
     if(kind==='open')await openModel(String(data.get('path')));
     if(kind==='open-path')await openModel(String(data.get('relative_path')));
-    if(kind==='window'){state.row=Number(data.get('row'));state.col=Number(data.get('col'));await loadView();render();}
+    if(kind==='window'){await loadView(false,{row:Number(data.get('row')),col:Number(data.get('col'))});delete state.drafts.window;render();}
     if(kind==='edit'){if(!state.selection)throw new Error('Select a weight.');const value=Number(data.get('value'));if(!Number.isFinite(value))throw new Error('Enter a finite number.');await api('/edit',{tensor:state.tensor,indices:state.selection.indices,value,revision:state.server.model.revision});await refreshAfterEdit();toast('Updated the selected weight. Source files are preserved.');}
     if(kind==='transform'){await api('/transform',{tensor:state.tensor,operation:data.get('operation'),value:Number(data.get('value')),row:state.row,col:state.col,rows:state.view.values.length,cols:state.view.values[0]?.length||0,revision:state.server.model.revision});await refreshAfterEdit();toast('Applied the operation to the current window.');}
     if(kind==='analysis')await runAnalysis();
@@ -323,7 +365,8 @@ document.addEventListener('submit',event=>{
 });
 document.addEventListener('change',event=>{
   research.change(event);
-  if(event.target.hasAttribute('data-edit-tensor')){const name=event.target.value;action('Reading the selected tensor…',async()=>{state.tensor=name;await loadView(true);render();});return;}
+  rememberEditorInput(event.target);
+  if(event.target.hasAttribute('data-edit-tensor')){const name=event.target.value;action('Reading the selected tensor…',async()=>{await loadView(true,{tensor:name});render();});return;}
   if(event.target.id==='model-select'){state.modelPath=event.target.value;state.modelPreview=null;state.modelCheckError='';render();$('#model-select')?.focus();return;}
   if(event.target.id!=='patch-file')return;const file=event.target.files?.[0];if(!file)return;
   action('Validating the source and applying the patch…',async()=>{
