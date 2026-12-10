@@ -122,3 +122,36 @@ distinction explicit. All 45 model execution sources remain byte-identical.
 Publication helpers, archival checks and documentation add no new inference
 observations and do not relabel earlier local or historical runs.
 <!-- nwl-v09-hosted-reference-48478663439:end -->
+
+## First PR Windows check and deterministic fixture correction
+
+The [first PR verification run](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48482174929)
+passed Ubuntu, framework alignment, evaluation-adapter and Chromium gates.
+Windows recorded **1 failure, 1,268 passes and 19 skips**: the configuration-change
+test expected an unavailable catalog with the configuration_changed issue, but
+received an ambiguous catalog. That failed execution remains in the PR history.
+
+The authored fixture immediately rewrote hidden_size from 4 to 8 with the same
+JSON byte length. The runtime's existing configuration guard compares filesystem
+signatures: device, inode, size, modification time and creation/change time.
+[Python 3.11 documents](https://docs.python.org/3.11/library/os.html#os.stat_result)
+that Windows creation time does not identify content rewrites, and nanosecond
+timestamp fields do not guarantee nanosecond filesystem precision. The Windows
+log did not record the before/after signatures; a timing collision is inferred
+from the accepted signature and later conflicting-shape path, not directly
+measured by that log.
+
+The corrected fixture explicitly advances modification time by two seconds and
+asserts that the signature changed before requiring the original unavailable
+status and configuration_changed issue. A separate regression performs a real
+same-length content rewrite while making the catalog observe the original
+signature. It requires ambiguous status, the shape_mismatch issue, an empty
+layer list, no layout or selected layer, and no edit or model allocation.
+
+These tests preserve the strict changed-signature gate and separately cover the
+closed response to conflicting content when signature changes are unobservable.
+They leave production detection unchanged and do not establish detection of
+arbitrary content changes that preserve the complete filesystem signature.
+All 45 frozen model execution sources remain unchanged; this correction changes
+only the test and this validation note. Updated CI results remain separately
+observable in the PR checks.

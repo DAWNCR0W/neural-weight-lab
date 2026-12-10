@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -204,7 +205,14 @@ def test_dense_demo_missing_unknown_changed_config_are_distinct(tmp_path):
     path = write_expert_checkpoint(tmp_path / "model", "mixtral")
     with TensorWorkspace(path) as workspace:
         runtime = ResearchRuntime(workspace)
+        config_path = path / "config.json"
+        before = config_path.stat()
+        before_signature = _stat_signature(before)
         change_config(path, hidden_size=8)
+        # Force an observable signature change without relying on filesystem timestamp precision.
+        assert config_path.stat().st_size == before.st_size
+        os.utime(config_path, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
+        assert _stat_signature(config_path.stat()) != before_signature
         result = inspect_expert_catalog(runtime)
         assert result["status"] == "unavailable" and result["layers"] == []
         assert result["issues"][0]["code"] == "configuration_changed"
@@ -212,6 +220,28 @@ def test_dense_demo_missing_unknown_changed_config_are_distinct(tmp_path):
     assert catalog(path)["issues"][0]["code"] == "missing_configuration"
     (path / "config.json").write_text('{"model_type":"unknown"}', encoding="utf-8")
     assert catalog(path)["status"] == "unsupported"
+
+
+def test_same_signature_conflicting_config_has_no_expert_targets(tmp_path, monkeypatch):
+    path = write_expert_checkpoint(tmp_path / "model", "mixtral")
+    config_path = path / "config.json"
+    original = config_path.read_bytes()
+    with TensorWorkspace(path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        original_signature = runtime._metadata["config.json"]
+        change_config(path, hidden_size=8)
+        modified = config_path.read_bytes()
+        assert modified != original and len(modified) == len(original)
+        # Emulate a filesystem that reports the original signature for the changed bytes.
+        monkeypatch.setattr("neural_weight_lab.expert_catalog._stat_signature",
+                            lambda _info: original_signature)
+        result = inspect_expert_catalog(runtime)
+        assert result["status"] == "ambiguous"
+        assert result["issues"][0]["code"] == "shape_mismatch"
+        assert result["layers"] == [] and result["layout"] is None
+        assert result["loaded_layer"] is None and result["component_count"] is None
+        assert workspace.revision == 0 and workspace.history() == []
+        assert runtime.model is None and runtime.tokenizer is None
 
 
 @pytest.mark.parametrize("kind", ["duplicate", "oversize", "symlink", "multiple"])
