@@ -103,14 +103,34 @@ def main() -> None:
                 workspace.apply_patch(json.loads(_text(args.patch, 16 * 1024 * 1024)))
             from .prompting import prepare_prompt_dataset
             runtime = ResearchRuntime(workspace)
+            manifest = None
             try:
                 effective, manifest = prepare_prompt_dataset(runtime, dataset,
                     {"mode": args.prompt_format, "system": args.system_prompt,
                      "template_name": args.chat_template, "enable_thinking": args.enable_thinking})
                 result = compare_evaluation(runtime, effective, split=args.split,
                     max_new_tokens=args.max_new_tokens, bootstrap_samples=args.bootstrap_samples, seed=args.seed)
-            except (OSError, ValueError, RuntimeError) as exc:
-                parser.error(str(exc))
+            except BaseException as exc:
+                from .jobs import partial_evidence
+                partial = partial_evidence(exc)
+                if partial is None:
+                    if isinstance(exc, (OSError, ValueError, RuntimeError)):
+                        parser.error(str(exc))
+                    raise
+                partial.update(app_version=__version__, source_dataset_sha256=dataset["dataset_sha256"])
+                if manifest is not None:
+                    partial["prompt_manifest"] = manifest
+                from .evaluation import _partial_result
+                partial = _partial_result(partial, partial.get("phase", "comparison"), exc)
+                try:
+                    from .cli_research import _write_json
+                    _write_json(output, partial)
+                except Exception as write_error:
+                    parser.exit(status=1, message=json.dumps({"status": partial["status"], "aggregate": None,
+                        "report_status": "unconfirmed", "report_path": str(output.absolute()),
+                        "error": str(exc), "report_error": str(write_error), "partial_result": partial},
+                        ensure_ascii=False, allow_nan=False, indent=2) + "\n")
+                parser.exit(status=1, message=f"{exc}\nIncomplete evidence saved to {output.resolve()}; no complete comparison was produced.\n")
             result.update(app_version=__version__, source_dataset_sha256=dataset["dataset_sha256"],
                           prompt_manifest=manifest)
             try:

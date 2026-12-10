@@ -2,7 +2,7 @@ name: Publish verified v0.9 reference records
 
 on:
   push:
-    branches: [ux/expert-workbench-v09]
+    branches: [ux/expert-workbench-v09-publication2]
 
 permissions:
   contents: read
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'DAWNCR0W/neural-weight-lab' && github.ref == 'refs/heads/ux/expert-workbench-v09'
+    if: github.repository == 'DAWNCR0W/neural-weight-lab' && github.ref == 'refs/heads/ux/expert-workbench-v09-publication2'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -57,7 +57,6 @@ jobs:
             docs/evidence/v0.9.0-runtime-gpt2.json \
             docs/evidence/v0.9.0-runtime-smollm2.json \
             docs/evidence/v0.9.0-runtime-qwen2.5.json \
-            docs/evidence/v0.9.0-runtime-source-recovery.json \
             docs/evidence/v0.9.0-workflow-artifacts.json \
             docs/evidence/v0.9.0-browser-report.json \
             docs/evidence/v0.9.0-browser-artifact.json \
@@ -115,7 +114,6 @@ jobs:
               "docs/evidence/v0.9.0-runtime-gpt2.json",
               "docs/evidence/v0.9.0-runtime-smollm2.json",
               "docs/evidence/v0.9.0-runtime-qwen2.5.json",
-              "docs/evidence/v0.9.0-runtime-source-recovery.json",
               "docs/evidence/v0.9.0-workflow-artifacts.json",
               "docs/evidence/v0.9.0-browser-report.json",
               "docs/evidence/v0.9.0-browser-artifact.json",
@@ -128,7 +126,7 @@ jobs:
           if subprocess.check_output(["git", "diff", "--name-only", "-z"]):
               raise SystemExit("An unstaged tracked change exists after publication verification")
           PY
-          branch='ux/expert-workbench-v09'
+          branch='ux/expert-workbench-v09-publication2'
           local_head="$(git rev-parse HEAD)"
           remote_head="$(gh api "repos/DAWNCR0W/neural-weight-lab/git/ref/heads/$branch" --jq '.object.sha')"
           if [[ "$local_head" != "$NWL_EXPECTED_HEAD" || "$remote_head" != "$NWL_EXPECTED_HEAD" ]]; then

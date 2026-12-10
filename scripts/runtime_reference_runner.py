@@ -52,7 +52,7 @@ class RuntimeReferenceRunner:
 
     def execute(self, cache, output, plan):
         import torch
-        from neural_weight_lab.evaluation import compare_evaluation
+        from neural_weight_lab.evaluation import _partial_json, _partial_result, compare_evaluation
         from neural_weight_lab.evaluation_suites import compare_suite
         from neural_weight_lab.runtime import ResearchRuntime
         from neural_weight_lab.tensors import TensorWorkspace
@@ -70,12 +70,16 @@ class RuntimeReferenceRunner:
         self.write(output / "execution-started.json", {"plan_sha256": record["plan_sha256"]})
         workspace = runtime = source_state = None
         edit_active = False
+        phase = "initialization"
         try:
             workspace = TensorWorkspace(cache / self.legacy.MODELS[key]["directory"])
             runtime = ResearchRuntime(workspace)
+            phase = "execution_check"
             record["execution_check"] = runtime.verify()
+            phase = "integration"
             record["integration"] = self.legacy.integration(runtime, {"protocol": plan["integration"], "model": plan["model"]})
             self.write(output / "integration.json", record["integration"])
+            phase = "diagnostic_edit"
             source_state = self.legacy.loaded_state(runtime)
             name = plan["model"]["tensor"]
             original = float(runtime._executable_parameter(name)[0].detach())
@@ -83,10 +87,13 @@ class RuntimeReferenceRunner:
             edit_active = True
             runtime._ensure_model()
             loaded_before, workspace_before, rng_before = self.legacy.loaded_state(runtime), self.legacy.workspace_state(runtime), self.rng_state()
+            phase = "single_dataset"
             record["single_dataset"] = compare_evaluation(runtime, plan["dataset"], **plan["generation"])
             self.write(output / "single-dataset.json", record["single_dataset"])
+            phase = "linked_suite"
             record["linked_suite"] = compare_suite(runtime, plan["suite"], bootstrap_samples=100, seed=1729)
             self.write(output / "linked-suite.json", record["linked_suite"])
+            phase = "restoration"
             record["checks"].update(comparisons_restore_loaded_state=self.legacy.loaded_state(runtime) == loaded_before,
                                     comparisons_preserve_workspace=self.legacy.workspace_state(runtime) == workspace_before,
                                     comparisons_preserve_rng=self.rng_state() == rng_before)
@@ -97,9 +104,14 @@ class RuntimeReferenceRunner:
                                     overlay_empty_after_undo=not workspace.patch()["edits"])
             record["status"] = "completed"
         except BaseException as exc:
-            record.update(status="failed", error={"type": type(exc).__name__, "message": str(exc)[:2048]})
+            record.update(status="failed", failure_phase=phase,
+                          error={"type": type(exc).__name__, "message": str(exc)[:2048]})
             if getattr(exc, "partial_result", None) is not None:
-                record["partial_result"] = exc.partial_result
+                try:
+                    record["partial_result"] = _partial_json(exc.partial_result)
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    record["partial_result"] = _partial_result({"schema": "nwl-runtime-partial-v1",
+                        "observations": exc.partial_result}, phase, exc)
             cleanup = {"edit_cleanup_required": edit_active, "restoration_verified": None}
             try:
                 if edit_active:
@@ -110,6 +122,12 @@ class RuntimeReferenceRunner:
             except BaseException as cleanup_error:
                 cleanup["error"] = {"type": type(cleanup_error).__name__, "message": str(cleanup_error)[:2048]}
             record["failure_cleanup"] = cleanup
+            if "partial_result" in record:
+                try:
+                    self.write(output / "partial-result.json", record["partial_result"])
+                except BaseException as publication_error:
+                    record["partial_publication_error"] = {"type": type(publication_error).__name__,
+                                                          "message": str(publication_error)[:2048]}
             raise
         finally:
             try:

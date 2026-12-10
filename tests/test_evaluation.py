@@ -238,6 +238,182 @@ def test_cancellation_during_baseline_generation_restores(runtime):
     assert np.array_equal(runtime.model.head.bias.detach().cpu().numpy(), active.cpu().numpy())
 
 
+@pytest.mark.parametrize("condition,fail_at", [("baseline", 2), ("current", 5)])
+@pytest.mark.parametrize("error_type,status", [(RuntimeError, "failed"), (KeyboardInterrupt, "cancelled")])
+def test_interrupted_comparison_retains_actual_rows_and_completed_baseline(
+        runtime, monkeypatch, condition, fail_at, error_type, status):
+    baseline = evaluate_dataset(runtime, dataset(), max_new_tokens=2, stop=[])["current"]
+    runtime.workspace.edit("head.bias", [4], 12, expected_revision=0)
+    current = evaluate_dataset(runtime, dataset(), max_new_tokens=2, stop=[])["current"]
+    before = {name: value.detach().clone() for name, value in runtime._checkpoint_state().items()}
+    history, revision = runtime.workspace.history(), runtime.revision
+    real_score, calls = runtime._score, 0
+    error = error_type("injected interruption after an observed answer")
+
+    def fail_later(*args):
+        nonlocal calls
+        calls += 1
+        if calls == fail_at:
+            raise error
+        return real_score(*args)
+
+    monkeypatch.setattr(runtime, "_score", fail_later)
+    with pytest.raises(error_type) as caught:
+        compare_evaluation(runtime, dataset(), max_new_tokens=2, stop=[], bootstrap_samples=100)
+    assert caught.value is error and calls == fail_at
+    partial = caught.value.partial_result
+    assert partial["schema"] == "nwl-evaluation-report-v1"
+    assert partial["status"] == status and partial["phase"] == condition
+    assert partial["aggregate"] is None and "difference" not in partial
+    observed = partial[condition]
+    expected = baseline if condition == "baseline" else current
+    assert observed["examples"] == expected["examples"][:1]
+    assert observed["completed_examples"] == 1 and observed["planned_examples"] == 3
+    assert observed["aggregate"] is None and observed["groups"] is None
+    assert observed["incomplete_example"]["id"] == "holdout-2"
+    if condition == "current":
+        assert partial["baseline"]["examples"] == baseline["examples"]
+        assert partial["baseline"]["aggregate"] == baseline["aggregate"]
+    else:
+        assert "current" not in partial
+    assert partial["restoration"]["baseline_coordinates"]["restored"] is True
+    assert runtime.revision == revision and runtime.workspace.history() == history
+    assert all(np.array_equal(value.detach().cpu().numpy(), before[name].cpu().numpy())
+               for name, value in runtime._checkpoint_state().items())
+    json.dumps(partial, allow_nan=False)
+
+
+def test_cancel_between_passes_keeps_every_baseline_answer(runtime, monkeypatch):
+    from neural_weight_lab import evaluation
+    original, requested = evaluation._run, False
+    completed = []
+
+    def finish_baseline(*args, **kwargs):
+        nonlocal requested
+        result = original(*args, **kwargs)
+        completed.append(result)
+        requested = True
+        return result
+
+    def cancel():
+        if requested:
+            raise KeyboardInterrupt("cancelled before the current pass")
+
+    monkeypatch.setattr(evaluation, "_run", finish_baseline)
+    with pytest.raises(KeyboardInterrupt) as caught:
+        compare_evaluation(runtime, dataset(), max_new_tokens=2, stop=[], bootstrap_samples=100, check_cancel=cancel)
+    report = caught.value.partial_result
+    assert len(completed) == 1 and report["baseline"] == completed[0]
+    assert report["phase"] == "current" and report["status"] == "cancelled"
+    assert "current" not in report and "difference" not in report and report["aggregate"] is None
+    assert report["restoration"]["baseline_coordinates"]["restored"] is True
+
+
+def test_cleanup_failure_preserves_the_primary_error_and_earlier_answer_rows(runtime, monkeypatch):
+    import torch
+    runtime.workspace.edit("head.bias", [4], 12, expected_revision=0)
+    runtime._ensure_model()
+    parameter = runtime._checkpoint_state()["head.bias"]
+    storage = parameter.untyped_storage().data_ptr()
+    original_score, calls = runtime._score, 0
+    original_write = torch.Tensor.__setitem__
+    error = RuntimeError("original scoring interruption")
+
+    def fail_score(*args):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise error
+        return original_score(*args)
+
+    def fail_restore(value, index, replacement):
+        if (value.untyped_storage().data_ptr() == storage and isinstance(replacement, torch.Tensor)
+                and replacement.numel() == 1 and float(replacement.reshape(-1)[0]) == 12):
+            raise OSError("restoration write failed")
+        return original_write(value, index, replacement)
+
+    monkeypatch.setattr(runtime, "_score", fail_score)
+    monkeypatch.setattr(torch.Tensor, "__setitem__", fail_restore)
+    with pytest.raises(RuntimeError) as caught:
+        compare_evaluation(runtime, dataset(), max_new_tokens=2, stop=[], bootstrap_samples=100)
+    assert caught.value is error
+    report = error.partial_result
+    assert len(report["baseline"]["examples"]) == 1 and report["aggregate"] is None
+    restoration = report["restoration"]["baseline_coordinates"]
+    assert restoration["restored"] is False
+    assert restoration["error"] == {"type": "OSError", "message": "restoration write failed"}
+    assert error.baseline_restoration_error == restoration["error"]
+
+
+def test_generation_interruption_retains_only_the_observed_unterminated_prefix(runtime, monkeypatch):
+    expected = greedy_generate(runtime, "hello", max_new_tokens=1, stop=[])
+    original, calls = runtime._logits, 0
+    error = KeyboardInterrupt("interrupted before the second generated token")
+
+    def fail_second(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise error
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "_logits", fail_second)
+    with pytest.raises(KeyboardInterrupt) as caught:
+        greedy_generate(runtime, "hello", max_new_tokens=4, stop=[])
+    assert caught.value is error
+    partial = caught.value.partial_result
+    assert partial["completion"] == expected["completion"]
+    assert len(partial["generated_token_ids"]) == partial["generated_tokens"] == partial["decoded_tokens"] == 1
+    assert partial["stop_reason"] is None and partial["matched_stop"] is None
+    assert partial["status"] == "cancelled" and partial["aggregate"] is None
+
+
+def test_generation_failure_keeps_preceding_rows_and_the_interrupted_rows_observed_score(runtime, monkeypatch):
+    from neural_weight_lab import evaluation
+    original, calls = evaluation.greedy_generate, 0
+    error = RuntimeError("later generation failed")
+    expected = evaluate_dataset(runtime, dataset(), max_new_tokens=2, stop=[])["current"]
+
+    def fail_later(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise error
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(evaluation, "greedy_generate", fail_later)
+    with pytest.raises(RuntimeError) as caught:
+        evaluate_dataset(runtime, dataset(), max_new_tokens=2, stop=[])
+    partial = caught.value.partial_result
+    current = partial["current"]
+    assert current["examples"] == expected["examples"][:1]
+    pending = current["incomplete_example"]
+    assert pending["id"] == expected["examples"][1]["id"]
+    assert pending["mean_target_logprob"] == expected["examples"][1]["metrics"]["mean_target_logprob"]
+    assert pending["target_tokens"] == expected["examples"][1]["target_tokens"]
+    assert "completion" not in pending and "metrics" not in pending
+    assert partial["status"] == current["status"] == "failed"
+    assert partial["aggregate"] is None and current["aggregate"] is None
+
+
+def test_partial_evidence_budget_retains_whole_rows_and_discloses_omissions(monkeypatch):
+    from neural_weight_lab import evaluation
+    monkeypatch.setattr(evaluation, "MAX_PARTIAL_RESULT_BYTES", 4096)
+    rows = [{"id": str(index), "completion": "observed answer " * 80} for index in range(20)]
+    original = {"schema": "nwl-evaluation-report-v1", "baseline": {"examples": rows, "aggregate": {"examples": 20}},
+                "current": {"examples": [], "aggregate": None}, "invalid": float("nan")}
+    report = evaluation._partial_result(original, "current", RuntimeError("bounded failure"))
+    encoded = json.dumps(report, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+    assert len(encoded) <= 4096 and report["partial_result_truncated"] is True
+    assert report["status"] == "failed" and report["aggregate"] is None
+    retained = report["baseline"]
+    assert 0 < len(retained["examples"]) < len(rows)
+    assert retained["examples"] == rows[:len(retained["examples"])]
+    assert retained["omitted_example_count"] == len(rows) - len(retained["examples"])
+    assert retained["aggregate"] is None and "invalid" in report["omitted_fields"]
+    assert len(original["baseline"]["examples"]) == 20
+
+
 def test_baseline_shared_storage_aliases_and_buffer_restore():
     torch = pytest.importorskip("torch")
     class Shared(torch.nn.Module):

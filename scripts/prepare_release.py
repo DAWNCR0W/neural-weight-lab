@@ -35,6 +35,7 @@ sys.path.insert(0, _SCRIPT_DIRECTORY)
 try:
     import v08_reference_contract as _V08_CONTRACT
     import v09_reference_contract as _V09_CONTRACT
+    from runtime_reference_contract import RuntimeReferenceContract
 
     _LINKED_SPEC = importlib.util.spec_from_file_location(
         "nwl_release_linked_evidence", Path(__file__).with_name("publish_linked_evidence.py"))
@@ -50,27 +51,27 @@ V08_SOURCE_ARCHIVE_BYTES = 940_864
 V08_SOURCE_PART_BYTES = 128_000
 
 
-def read_v08_source_archive(root):
+def _read_source_archive(root, manifest_path, version, source_ref, expected_bytes, expected_hash):
     """Reconstruct the exact historical archive from bounded transport parts."""
     root = Path(root)
-    manifest = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / V08_SOURCE_ARCHIVE, 16_384))
+    manifest = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / manifest_path, 16_384))
     if (not isinstance(manifest, dict) or manifest.get("schema") != "nwl-source-archive-transport-v1"
-            or manifest.get("version") != "0.8.0" or manifest.get("source_ref") != "v0.8.0"
+            or manifest.get("version") != version or manifest.get("source_ref") != source_ref
             or manifest.get("encoding") != "gzip-base64-parts"
-            or manifest.get("archive") != {"bytes": V08_SOURCE_ARCHIVE_BYTES, "sha256": V08_SOURCE_ARCHIVE_SHA256}):
-        raise ValueError("The immutable v0.8 source archive identity changed")
+            or manifest.get("archive") != {"bytes": expected_bytes, "sha256": expected_hash}):
+        raise ValueError(f"The immutable v{version} source archive identity changed")
     entries, compressed = manifest.get("parts"), bytearray()
     if not isinstance(entries, list) or not 1 <= len(entries) <= 16:
         raise ValueError("Historical source transport requires bounded ordered parts")
-    required = {V08_SOURCE_ARCHIVE}
+    required = {manifest_path}
     for index, entry in enumerate(entries, 1):
-        expected_name = f"docs/evidence/v0.8.0-runtime-source-archive.part{index:02d}.json"
+        expected_name = manifest_path.removesuffix(".json") + f".part{index:02d}.json"
         if (not isinstance(entry, dict) or entry.get("path") != expected_name
                 or type(entry.get("bytes")) is not int or not 1 <= entry["bytes"] <= V08_SOURCE_PART_BYTES):
             raise ValueError("Invalid historical source transport part")
         content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, expected_name), V08_SOURCE_PART_BYTES)
         if len(content) != entry["bytes"] or _BUNDLE_MODULE.digest(content) != entry.get("sha256"):
-            raise ValueError("An immutable v0.8 source archive part changed")
+            raise ValueError(f"An immutable v{version} source archive part changed")
         part = _BUNDLE_MODULE._json(content)
         if (not isinstance(part, dict) or part.get("schema") != "nwl-source-archive-gzip-part-v1"
                 or type(part.get("index")) is not int or part["index"] != index
@@ -88,14 +89,64 @@ def read_v08_source_archive(root):
         raise ValueError("Historical source transport compressed identity changed")
     decoder = zlib.decompressobj(wbits=31)
     try:
-        archive_bytes = decoder.decompress(compressed, V08_SOURCE_ARCHIVE_BYTES + 1)
+        archive_bytes = decoder.decompress(compressed, expected_bytes + 1)
     except zlib.error as exc:
         raise ValueError("Invalid historical source transport gzip") from exc
-    if (len(archive_bytes) != V08_SOURCE_ARCHIVE_BYTES or not decoder.eof
+    if (len(archive_bytes) != expected_bytes or not decoder.eof
             or decoder.unconsumed_tail or decoder.unused_data
-            or _BUNDLE_MODULE.digest(archive_bytes) != V08_SOURCE_ARCHIVE_SHA256):
-        raise ValueError("The immutable v0.8 source archive changed")
+            or _BUNDLE_MODULE.digest(archive_bytes) != expected_hash):
+        raise ValueError(f"The immutable v{version} source archive changed")
     return archive_bytes, required
+
+
+
+def read_v08_source_archive(root):
+    return _read_source_archive(root, V08_SOURCE_ARCHIVE, "0.8.0", "v0.8.0",
+                                V08_SOURCE_ARCHIVE_BYTES, V08_SOURCE_ARCHIVE_SHA256)
+
+
+V09_ATTEMPT01_ARCHIVE = "docs/evidence/v0.9.0-attempt01-source-archive.json"
+V09_ATTEMPT01_COMMIT = "8bf3b2125268f0a3b0a5d3fe9a1af65660454804"
+V09_ATTEMPT01_BYTES = 1_020_407
+V09_ATTEMPT01_SHA256 = "9908057f56539fdf5a603f6720926282ac166a7acfa870386b443740f1db7a92"
+
+
+def verify_v09_attempt01_history(root):
+    """Verify the exact earlier source freeze and immutable observed records."""
+    root = Path(root)
+    content, required = _read_source_archive(root, V09_ATTEMPT01_ARCHIVE, "0.9.0",
+        V09_ATTEMPT01_COMMIT, V09_ATTEMPT01_BYTES, V09_ATTEMPT01_SHA256)
+    archive = _BUNDLE_MODULE._json(content)
+    if (archive.get("schema") != "nwl-retained-runtime-source-v1"
+            or archive.get("version") != "0.9.0" or archive.get("source_ref") != V09_ATTEMPT01_COMMIT):
+        raise ValueError("Historical v0.9 attempt01 source identity is invalid")
+    for name, expected in archive["records"].items():
+        retained = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
+        if len(retained) != expected["bytes"] or _BUNDLE_MODULE.digest(retained) != expected["sha256"]:
+            raise ValueError("An immutable v0.9 attempt01 observation changed: " + name)
+        required.add(name)
+    sources = {}
+    for name, entry in archive["files"].items():
+        value = entry["content"].encode("utf-8")
+        if len(value) != entry["bytes"] or _BUNDLE_MODULE.digest(value) != entry["sha256"]:
+            raise ValueError("A retained v0.9 attempt01 source changed: " + name)
+        sources[name] = entry["sha256"]
+    if len(sources) != 45:
+        raise ValueError("The complete v0.9 attempt01 inventory must remain available")
+    historical = RuntimeReferenceContract("0.9.0", "v09",
+        str(root / "docs/evidence/v0.9.0-attempt01-runtime-predeclaration.json"), _V09_CONTRACT.SCRIPT_FILES,
+        attempt="runtime-reference-attempt01")
+    for model in _V09_CONTRACT.MODELS:
+        name = f"docs/evidence/v0.9.0-attempt01-runtime-{model}.json"
+        record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
+        if record.get("model_key") != model or record.get("plan", {}).get("source_code_sha256") != sources:
+            raise ValueError("A historical v0.9 record differs from its original complete source freeze")
+        historical.verify_record(record, None)
+    manifest, _ = _ARCHIVE_MODULE.validate_manifest(
+        root / "docs/evidence/v0.9.0-attempt01-workflow-artifacts.json", "0.9.0")
+    _ARCHIVE_MODULE.validate_source_recovery(
+        root / "docs/evidence/v0.9.0-attempt01-runtime-source-recovery.json", manifest, sources)
+    return required
 
 
 def verify_v08_history(root, *, archived=False):
@@ -281,6 +332,7 @@ def main():
             "docs/evidence/v0.8.0-local-attempt01-source-differences.json"))
         required.update(prefix + name for name in verify_v08_history(root, archived=version == "0.9.0"))
     if version == "0.9.0":
+        required.update(prefix + name for name in verify_v09_attempt01_history(root))
         required.update(prefix + name for name in (
             "docs/evidence/v0.9.0-runtime-predeclaration.json", "docs/validation-v0.9.md",
             "docs/v0.9-runtime-reference.md", "scripts/v09_reference_contract.py",
@@ -297,9 +349,8 @@ def main():
             required.add(prefix + name)
         runtime_manifest, _ = _ARCHIVE_MODULE.validate_manifest(
             evidence_root / "v0.9.0-workflow-artifacts.json", version)
-        _ARCHIVE_MODULE.validate_source_recovery(
-            root / _ARCHIVE_MODULE.V09_SOURCE_RECOVERY, runtime_manifest, _V09_CONTRACT.source_identity(root))
-        required.add(prefix + _ARCHIVE_MODULE.V09_SOURCE_RECOVERY)
+        if runtime_manifest["run_id"] == _ARCHIVE_MODULE.V09_RECOVERY_RUN:
+            raise ValueError("Current v0.9 packaging requires the new attempt02 source reference")
     try:
         payload, evidence_files = _BUNDLE_MODULE.verify_bundle(evidence_root / "v0.6.0-generation-suite-summary.json")
         declaration_bytes = _BUNDLE_MODULE.read_regular(root / _BUNDLE_MODULE.HOSTED_DECLARATION)

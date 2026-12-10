@@ -13,7 +13,8 @@ SCRIPT_FILES = (
     "scripts/validate_arc_reference.py", "scripts/validate_external_sae_reference.py",
     ".github/workflows/runtime-reference-v09.yml",
 )
-CONTRACT = RuntimeReferenceContract(VERSION, "v09", DECLARATION, SCRIPT_FILES)
+CONTRACT = RuntimeReferenceContract(VERSION, "v09", DECLARATION, SCRIPT_FILES,
+                                    attempt="runtime-reference-attempt02")
 SCHEMA, PLAN_SCHEMA, ATTEMPT = CONTRACT.schema, CONTRACT.plan_schema, CONTRACT.attempt
 MODELS, METRICS, EOS = common.MODELS, common.METRICS, common.EOS
 RESTORATION_CHECKS, INTEGRATION_CHECKS = common.RESTORATION_CHECKS, common.INTEGRATION_CHECKS

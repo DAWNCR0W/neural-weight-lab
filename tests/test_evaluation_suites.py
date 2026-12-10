@@ -364,6 +364,42 @@ def test_cancellation_keeps_previous_task_and_exact_state(runtime):
     _assert_restored(runtime, before)
 
 
+@pytest.mark.parametrize("error_type,status", [(RuntimeError, "failed"), (KeyboardInterrupt, "cancelled")])
+def test_suite_retains_completed_rows_inside_the_interrupted_condition(runtime, monkeypatch, error_type, status):
+    _bias_edit(runtime)
+    before = _snapshot(runtime)
+    original, calls = runtime._score, 0
+    error = error_type("interrupted current pass after one answer")
+    definition = suite()
+    first_count = sum(row["split"] == "holdout" for row in definition["tasks"][0]["dataset"]["examples"])
+    assert first_count >= 2
+
+    def fail_later(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == first_count + 2:
+            raise error
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "_score", fail_later)
+    expected_error = suites.SuiteCancelled if status == "cancelled" else suites.SuiteError
+    with pytest.raises(expected_error) as caught:
+        suites.compare_suite(runtime, definition, bootstrap_samples=100)
+    partial = caught.value.partial_result
+    assert partial["status"] == status and partial["aggregate"] is None
+    task = partial["tasks"][0]
+    assert task["status"] == status and task["phase"] == "current"
+    assert len(task["comparison"]["baseline"]["examples"]) == first_count
+    observed = task["comparison"]["current"]
+    assert observed["completed_examples"] == len(observed["examples"]) == 1
+    assert observed["aggregate"] is None and observed["incomplete_example"] is not None
+    assert "difference" not in task["comparison"]
+    assert partial["tasks"][1]["status"] == "pending"
+    assert partial["restoration"]["restored"] is True
+    _assert_restored(runtime, before)
+    json.dumps(partial, allow_nan=False)
+
+
 def test_late_cancellation_preserves_all_completed_observations(runtime, monkeypatch):
     actual, calls, requested = suites._run, 0, False
 

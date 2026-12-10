@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Publish existing, pinned v0.9 observations without running model inference.
 
-The source-bound original Actions ZIPs remain unchanged. The only recovered
-member is the frozen workflow omitted by upload-artifact's hidden-file default.
+The current source-bound original Actions ZIPs contain all frozen source files.
+Earlier attempt01 ZIPs and their single-file recovery remain separate history.
 An existing retained observation may be reused only when its bytes are identical.
 """
 from __future__ import annotations
@@ -14,7 +14,6 @@ import math
 import os
 from pathlib import Path, PurePosixPath
 import stat
-import subprocess
 import tempfile
 import zipfile
 
@@ -31,13 +30,6 @@ SOURCE_PATH = ".github/workflows/runtime-reference-v09.yml"
 INVENTORY_SHA256 = "a2f3cbf834cc9f3e3cddaaf916ab22c368389c2eeb786e100bd7a6747c75ff11"
 RUN_URL = f"https://github.com/{REPOSITORY}/actions/runs/{RUN_ID}"
 SOURCE_URL = f"https://raw.githubusercontent.com/{REPOSITORY}/{SOURCE_COMMIT}/{SOURCE_PATH}"
-REASON = (
-    "The original actions/upload-artifact@v4 upload omitted the nested .github directory "
-    "because include-hidden-files was not enabled. Exactly one declared source file is "
-    "absent from each original model ZIP. Its exact UTF-8 bytes were recovered from the "
-    "frozen source commit, checked against all three pre-forward plans and the current "
-    "45-file source inventory, and retained separately. Original ZIP bytes were not changed."
-)
 ARTIFACTS = {
     "gpt2": {
         "id": 16368718575, "name": "v09-runtime-attempt01-integration-gpt2-48478663439",
@@ -59,8 +51,8 @@ ARTIFACTS = {
 MAX_MEMBER_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 32 * 1024 * 1024
 EVIDENCE = "docs/evidence/"
-MARKER_START = "<!-- nwl-v09-hosted-reference-48478663439:start -->"
-MARKER_END = "<!-- nwl-v09-hosted-reference-48478663439:end -->"
+MARKER_START = f"<!-- nwl-v09-hosted-reference-{RUN_ID}:start -->"
+MARKER_END = f"<!-- nwl-v09-hosted-reference-{RUN_ID}:end -->"
 
 
 def require(condition, message):
@@ -138,24 +130,7 @@ def json_member(members, name):
     return result
 
 
-def frozen_workflow(sources):
-    result = subprocess.run(["git", "show", f"{SOURCE_COMMIT}:{SOURCE_PATH}"], cwd=ROOT,
-                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
-    content = result.stdout
-    require(0 < len(content) <= 65536 and contract.digest(content) == sources[SOURCE_PATH]
-            and content == archive_tools.read_regular(ROOT / SOURCE_PATH, 65536),
-            "Recovered workflow does not match the frozen plan and current source")
-    text = content.decode("utf-8")
-    require("\x00" not in text, "Recovered workflow must be UTF-8 text")
-    return {
-        "schema": "nwl-runtime-source-recovery-v1", "version": VERSION,
-        "repository": REPOSITORY, "run_id": RUN_ID, "source_commit": SOURCE_COMMIT,
-        "path": SOURCE_PATH, "bytes": len(content), "sha256": contract.digest(content),
-        "content": text, "source_url": SOURCE_URL, "reason": REASON,
-    }
-
-
-def model_record(model, members, sources, recovered):
+def model_record(model, members, sources):
     prefix = f"integration/{model}/"
     summary = prefix + "summary.json"
     record = json_member(members, summary)
@@ -164,20 +139,18 @@ def model_record(model, members, sources, recovered):
     plan = json_member(members, prefix + "frozen-plan.json")
     require(plan == record["plan"] and plan["source_code_sha256"] == sources,
             "Archived pre-forward plan differs from the validated summary")
-    require(plan["source_code_sha256"][SOURCE_PATH] == recovered["sha256"],
-            "Recovered workflow differs from a frozen model plan")
     present = {name.removeprefix(prefix + "sources/"): value for name, value in members.items()
                if name.startswith(prefix + "sources/")}
-    require(set(present) == set(sources) - {SOURCE_PATH},
-            "Only the known hidden workflow omission may be recovered")
+    require(set(present) == set(sources),
+            "Every current declared source, including hidden workflows, must be archived")
     for name, content in present.items():
         require(contract.digest(content) == sources[name], "Archived source differs: " + name)
     observation = json_member(members, "workflow-job-observation.json")
     expected = {
-        "schema": "nwl-v09-hosted-job-observation-v1", "attempt": "runtime-reference-attempt01",
+        "schema": "nwl-v09-hosted-job-observation-v1", "attempt": "runtime-reference-attempt02",
         "repository": REPOSITORY, "run_id": RUN_ID, "source_commit": SOURCE_COMMIT,
         "run_attempt": "1", "job": "integration",
-        "ref": "refs/heads/research/v09-runtime-reference-attempt01", "job_status": "success",
+        "ref": "refs/heads/research/v09-runtime-reference-attempt02", "job_status": "success",
         "steps": {"dependencies": "success", "scientific": "success"},
     }
     require(observation == expected, "Original model job did not complete under the pinned run/source")
@@ -254,109 +227,65 @@ def append_section(name, body):
     return original, original + ("" if content.endswith("\n\n") else "\n" if content.endswith("\n") else "\n\n").encode() + section.encode()
 
 
-def documentation(metrics, browser, recovery):
+def documentation(metrics, browser):
     lines = [
-        "## Observed hosted reference",
-        "",
-        f"[Original workflow run {RUN_ID}]({RUN_URL}) completed the three pinned dense-model references",
-        f"and rendered browser checks at source commit [{SOURCE_COMMIT[:12]}]"
+        "## Observed hosted reference", "",
+        f"[Attempt02 workflow run {RUN_ID}]({RUN_URL}) completed all three pinned model jobs",
+        f"and rendered Chromium at [source {SOURCE_COMMIT[:12]}]"
         f"(https://github.com/{REPOSITORY}/commit/{SOURCE_COMMIT}).",
-        "The retained JSON files copy the original summary bytes. All 45 current source hashes",
-        f"match the pre-forward inventories (canonical SHA-256: {INVENTORY_SHA256}).",
-        "",
-        "| Model | Integration checks | Restoration/source checks | Observed runtime (seconds) |",
+        "All 45 frozen source files are present in every model ZIP and match the current checkout",
+        f"(canonical inventory SHA-256: {INVENTORY_SHA256}). No source recovery is used for this run.",
+        "Summary files retain their exact original bytes. Earlier attempt01 records remain separate.", "",
+        "| Model | Integration checks | Restoration/source checks | Runtime (seconds) |",
         "| --- | ---: | ---: | ---: |",
     ]
     for model, values in metrics.items():
         lines.append(f"| {model} | {values['integration_checks']} | {values['restoration_checks']} | {values['elapsed_seconds']:.3f} |")
-    lines += [
-        "",
-        "The following counts and deltas are recomputed from the retained per-answer rows.",
-        "Exact/normalized matches and length limits show baseline to edited counts; each",
-        "comparison contains two fixed authored answer pairs. Single and linked/raw reuse",
-        "the same inputs, and linked/raw and linked/instruction share two cases. They are",
-        "repeated software observations, not independent samples or a population estimate.",
-        "",
-        "| Model | Comparison | Changed strings | Exact matches | Normalized matches | Length limits | Mean target log-probability delta |",
-        "| --- | --- | ---: | --- | --- | --- | ---: |",
-    ]
+    lines += ["", "Counts and deltas below are recomputed from retained paired answer rows.",
+        "Each scope has two fixed authored pairs. Single and linked/raw reuse the same inputs;",
+        "linked/raw and linked/instruction share two cases. Repeated execution after engineering",
+        "corrections is not independent model-quality data and does not replace the prior outcomes.", "",
+        "| Model | Scope | Changed strings | Exact matches | Normalized matches | Length limits | Mean target log-probability delta |",
+        "| --- | --- | ---: | --- | --- | --- | ---: |"]
     for model, values in metrics.items():
         for scope, measured in values["comparisons"].items():
             before, after = measured["baseline"], measured["current"]
-            lines.append(
-                f"| {model} | {scope} | {measured['changed_strings']}/{measured['answer_pairs']} "
+            lines.append(f"| {model} | {scope} | {measured['changed_strings']}/{measured['answer_pairs']} "
                 f"| {before['exact_matches']} to {after['exact_matches']} "
                 f"| {before['normalized_matches']} to {after['normalized_matches']} "
                 f"| {before['length_limit_count']} to {after['length_limit_count']} "
-                f"| {measured['mean_target_logprob_delta']:+.9f} |"
-            )
-    lines += [
-        "",
-        "Every unchanged string, negative score delta and length-limited answer remains in",
-        "the original records. Eight-token prefixes do not establish natural completion,",
-        "broad preservation, pretrained MoE execution or improved model ability.",
-        "",
-        "### Original artifact transport and one-file recovery",
-        "",
-        REASON,
-        "",
-        f"The recovered file is [{SOURCE_PATH}]({SOURCE_URL}), {recovery['bytes']} bytes,",
-        f"SHA-256 {recovery['sha256']}. The",
-        "[source-recovery supplement](evidence/v0.9.0-runtime-source-recovery.json) includes",
-        "those exact bytes and provenance; the release evidence ZIP retains it separately",
-        "from the three unchanged original inner ZIPs. Each inner ZIP contains the other",
-        "44 declared sources, checked against its own frozen plan. No additional source",
-        "omission, substitution or model rerun is accepted by this publication step.",
-        "",
-        "The [artifact manifest](evidence/v0.9.0-workflow-artifacts.json) binds the original",
-        "three model ZIPs by artifact ID, exact byte length, SHA-256, run and source commit.",
-        "The original notices and failed historical attempts remain unchanged.",
-    ]
-    runtime_text = "\n".join(lines)
-    validation_text = "\n".join([
-        "## Observed hosted execution",
-        "",
-        f"[Hosted run {RUN_ID}]({RUN_URL}) completed all three source-frozen model jobs.",
-        "The [hosted reference results](v0.9-runtime-reference.md#observed-hosted-reference)",
-        "retain the actual paired counts, scores, unchanged answers and source identities.",
-        "Publication does not run model inference or convert repeated fixtures into an",
-        "independent model-quality study.",
-        "",
-        "The [hosted Chromium report](evidence/v0.9.0-browser-report.json) passed",
-        f"**{len(browser['checks'])} functional groups and {len(browser['viewports'])} route/viewport checks**",
-        f"in Chrome {browser['browser']} with Playwright {browser['playwright']}",
-        f"in {browser['elapsed_seconds']:.3f} seconds. All {len(browser['screenshots'])} original screenshot",
-        "SHA-256 values match the retained report. The",
-        "[browser artifact identity](evidence/v0.9.0-browser-artifact.json) binds the original",
-        "ZIP, report digest, reference run and source commit.",
-        "",
-        "The rendered expert checks cover actual layer/expert selection, preview scope,",
-        "the exact applied window, an untouched neighboring expert, comparison, Undo and",
-        "single-cell editing on the untrained native fixture. These remain bounded",
-        "Chromium checks rather than pretrained quality or all-device certification.",
-        "",
-        "### Disclosed source transport recovery",
-        "",
-        REASON,
-        "",
-        "The [recovery supplement](evidence/v0.9.0-runtime-source-recovery.json) and",
-        "[original artifact manifest](evidence/v0.9.0-workflow-artifacts.json) make this",
-        "distinction explicit. All 45 model execution sources remain byte-identical.",
-        "Publication helpers, archival checks and documentation add no new inference",
-        "observations and do not relabel earlier local or historical runs.",
-    ])
-    return {"docs/v0.9-runtime-reference.md": runtime_text, "docs/validation-v0.9.md": validation_text}
+                f"| {measured['mean_target_logprob_delta']:+.9f} |")
+    lines += ["", "Negative deltas, unchanged strings and length-limited answers remain visible.",
+        "These eight-token observations do not establish natural completion, broad preservation,",
+        "pretrained MoE execution or improved model ability.", "",
+        "The [current artifact manifest](evidence/v0.9.0-workflow-artifacts.json) binds the three",
+        "model ZIPs by exact ID, size and SHA-256. The durable release archive also retains the",
+        "original attempt01 model ZIPs and their separate hidden-workflow recovery under",
+        "history/v0.9.0-attempt01/. Neither run is relabelled or pooled.", "",
+        "Browser ZIPs and all eleven screenshots are temporary Actions artifacts. Their reports",
+        "and hashes are retained, but the durable model evidence ZIP does not contain the browser ZIP."]
+    validation = ["## Observed hosted review-corrected execution", "",
+        f"[Attempt02 run {RUN_ID}]({RUN_URL}) passed all three source-frozen model jobs and the browser job.",
+        "All 45 source files are present and verified in each current original model ZIP.",
+        "The [current reference](v0.9-runtime-reference.md#observed-hosted-reference) retains actual paired scores",
+        "and unchanged/negative outcomes separately from attempt01.", "",
+        f"The [current browser report](evidence/v0.9.0-browser-report.json) passed **{len(browser['checks'])} functional groups**",
+        f"and **{len(browser['viewports'])} route/viewport checks** in {browser['elapsed_seconds']:.3f} seconds",
+        f"using Chrome {browser['browser']} and Playwright {browser['playwright']}.",
+        f"All {len(browser['screenshots'])} original screenshot hashes were verified. This is bounded Chromium",
+        "verification with an untrained native MoE fixture, not pretrained quality or all-device certification.",
+        "The browser ZIP has finite Actions retention and is excluded from the durable model evidence ZIP."]
+    return {"docs/v0.9-runtime-reference.md": "\n".join(lines), "docs/validation-v0.9.md": "\n".join(validation)}
 
 
 def publish(directory, download):
     require(os.environ.get("GITHUB_REPOSITORY", REPOSITORY) == REPOSITORY,
             "Publication belongs to a different repository")
     sources = current_sources()
-    recovery = frozen_workflow(sources)
     pending, metrics = {}, {}
     for model in contract.MODELS:
         members = zip_members(original_zip(directory, ARTIFACTS[model], download))
-        record, summary = model_record(model, members, sources, recovery)
+        record, summary = model_record(model, members, sources)
         pending[EVIDENCE + f"v{VERSION}-runtime-{model}.json"] = summary
         metrics[model] = model_metrics(record)
     browser, browser_bytes = browser_record(zip_members(original_zip(directory, ARTIFACTS["browser"], download)))
@@ -366,7 +295,6 @@ def publish(directory, download):
         "artifact_set_complete": True, "current_run_verified": True,
         "artifacts": sorted((ARTIFACTS[model] for model in contract.MODELS), key=lambda item: item["name"]),
     }
-    pending[EVIDENCE + f"v{VERSION}-runtime-source-recovery.json"] = encoded(recovery)
     pending[EVIDENCE + f"v{VERSION}-workflow-artifacts.json"] = encoded(manifest)
     pending[EVIDENCE + f"v{VERSION}-browser-report.json"] = browser_bytes
     pending[EVIDENCE + f"v{VERSION}-browser-artifact.json"] = encoded({
@@ -374,7 +302,7 @@ def publish(directory, download):
         "run_id": RUN_ID, "source_commit": SOURCE_COMMIT, **ARTIFACTS["browser"],
         "report_sha256": contract.digest(browser_bytes), "screenshots_verified": len(browser["screenshots"]),
     })
-    docs = {name: append_section(name, body) for name, body in documentation(metrics, browser, recovery).items()}
+    docs = {name: append_section(name, body) for name, body in documentation(metrics, browser).items()}
     for name, content in pending.items():
         path = ROOT / name
         if path.exists() or path.is_symlink():
@@ -389,11 +317,18 @@ def publish(directory, download):
             with path.open("xb") as stream:
                 stream.write(content)
             created.append(name)
-    recovery_path = ROOT / EVIDENCE / f"v{VERSION}-runtime-source-recovery.json"
-    validated_recovery, _ = archive_tools.validate_source_recovery(recovery_path, manifest, sources)
     for model in contract.MODELS:
         entry = ARTIFACTS[model]
-        archive_tools.validate_zip(directory / (entry["name"] + ".zip"), entry, manifest, validated_recovery)
+        archive_tools.validate_zip(directory / (entry["name"] + ".zip"), entry, manifest)
+    prior, _ = archive_tools.validate_manifest(ROOT / EVIDENCE / "v0.9.0-attempt01-workflow-artifacts.json", VERSION)
+    require(prior["run_id"] == archive_tools.V09_RECOVERY_RUN
+            and prior["source_commit"] == archive_tools.V09_RECOVERY_COMMIT,
+            "Historical artifact manifest is not the original attempt01")
+    prior_recovery, _ = archive_tools.validate_source_recovery(
+        ROOT / EVIDENCE / "v0.9.0-attempt01-runtime-source-recovery.json", prior)
+    for entry in prior["artifacts"]:
+        original_zip(directory, entry, download)
+        archive_tools.validate_zip(directory / (entry["name"] + ".zip"), entry, prior, prior_recovery, True)
     changed_docs = []
     for name, (original, content) in docs.items():
         if original == content:
@@ -413,7 +348,7 @@ def publish(directory, download):
     return {
         "status": "verified", "source_file_count": len(sources),
         "source_inventory_sha256": INVENTORY_SHA256, "original_archives_unchanged": True,
-        "artifacts": ARTIFACTS, "recovery": {key: value for key, value in recovery.items() if key != "content"},
+        "artifacts": ARTIFACTS, "historical_artifacts": prior["artifacts"], "current_source_recovery_used": False,
         "models": metrics, "browser": {
             "status": browser["status"], "checks": len(browser["checks"]),
             "viewports": len(browser["viewports"]), "screenshots_verified": len(browser["screenshots"]),

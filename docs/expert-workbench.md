@@ -27,7 +27,7 @@ and exact numerical scope, not language quality or semantic expert identities.
    one coordinate, enter its requested new value.
 5. Choose **Preview change**. The server computes the actual dtype-rounded
    values without changing the workspace. Review the exact scope, changed-value
-   count, and current/stored values. The main table shows three exact samples;
+   count, and current/stored values. The main table shows up to three exact samples;
    the disclosure retains up to eight current/requested/stored samples. The
    count describes the complete selected window.
 6. Choose **Apply**. The preview is bound to the model session, revision, tensor,
@@ -117,7 +117,15 @@ An unchanged invalid tokenizer can make execution unavailable while numeric
 inspection and editing remain usable. It does not weaken inference provenance
 checks or allow a changed checkpoint to reuse a preview.
 
-The existing **Guided edit** flow keeps your selected tensor. If it exceeds a
+For a supported MoE catalog, **Guided edit** keeps your selected tensor. If it exceeds a
 gradient-analysis limit, the interface explains that limit and lets you choose
 another tensor explicitly; it does not silently substitute an unrelated small
 tensor for the expert you chose.
+
+## Finite-value preview scope
+
+The reviewed preview flow requires finite current values. It does not preview
+repairs of NaN or infinity. The advanced direct single-value editor can replace
+such a value with a finite number, and the existing Undo history remains
+available. Arithmetic preview operations do not silently reinterpret non-finite
+values. No new whole-expert multiplier or semantic expert labels are added.

@@ -752,6 +752,11 @@ def _compare_suite(runtime, suite, bootstrap_samples, seed, check_cancel, progre
         status = "cancelled" if cancelled else "failed"
         if active is not None and active["status"] != "completed":
             active["status"] = status
+            observed = getattr(exc, "partial_result", None)
+            condition = active["phase"]
+            if (condition in {"baseline", "current"} and isinstance(observed, dict)
+                    and observed.get("schema") == "nwl-evaluation-pass-partial-v1"):
+                active["comparison"][condition] = observed
         result["restoration"] = state.restore() if state is not None else {"initialized": False, "restored": True}
         result["elapsed_seconds"] = time.perf_counter() - started
         partial = _partial(result, status, result["phase"], exc)

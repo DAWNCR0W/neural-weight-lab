@@ -80,6 +80,12 @@ Its complete/current-run assertions refer to the named workflow run, not to the
 later release job's commit or job ID. No authentication token or download URL is
 included in this archive. See ATTRIBUTION.md and the original notices for terms.
 
+The history/v0.9.0-attempt01/ subtree, when present, retains the earlier
+source-bound model ZIPs separately from the current run. Its records are never
+pooled or relabelled as current-code observations. Browser ZIPs are not included
+in this asset; their reports and ZIP identities are retained in the source
+distribution, while temporary Actions artifacts retain the original screenshots.
+
 When runtime-source-recovery.json is present, the named original v0.9 artifacts
 lack exactly one hidden workflow source because Actions omitted hidden files.
 The supplement and recovered-sources/ retain its exact bytes from the frozen
@@ -179,6 +185,10 @@ def _directory(path):
     return path
 
 
+def runtime_attempt(version, run_id):
+    return "01" if version == "0.8.0" or run_id == V09_RECOVERY_RUN else "02"
+
+
 def expected_artifacts(version, run_id):
     if version == "0.6.0":
         prefix = "v06-attempt03-"
@@ -188,7 +198,7 @@ def expected_artifacts(version, run_id):
         prefix = "v07-linked-attempt01-"
         roles = ("shared-freeze", "generation-smollm2", "generation-qwen2.5")
     elif version in RUNTIME_RELEASES:
-        prefix = RUNTIME_RELEASES[version] + "-runtime-attempt01-"
+        prefix = RUNTIME_RELEASES[version] + "-runtime-attempt" + runtime_attempt(version, run_id) + "-"
         roles = ("integration-gpt2", "integration-smollm2", "integration-qwen2.5")
     else:
         raise ValueError("Raw archival requires an explicitly supported release protocol")
@@ -278,7 +288,7 @@ def validate_source_recovery(path, manifest, source_hashes=None):
     return value, content
 
 
-def verify_runtime_source_members(records, source_members, manifest, model, recovery):
+def verify_runtime_source_members(records, source_members, manifest, model, recovery, historical=False):
     """Check all 45 v0.9 frozen sources; allow only the declared absent workflow."""
     if set(records) != {"plan", "summary"}:
         raise ValueError("The v0.9 original artifact must retain its frozen plan and summary")
@@ -290,7 +300,8 @@ def verify_runtime_source_members(records, source_members, manifest, model, reco
             or summary.get("status") != "completed" or summary.get("plan") != plan
             or summary.get("plan_sha256") != digest(canonical(plan))):
         raise ValueError("The original v0.9 source plan differs from its completed summary")
-    retained = _json(read_regular(ROOT / f"docs/evidence/v0.9.0-runtime-{model}.json", MAX_MEMBER_BYTES))
+    prefix = "v0.9.0-attempt01-runtime-" if historical else "v0.9.0-runtime-"
+    retained = _json(read_regular(ROOT / f"docs/evidence/{prefix}{model}.json", MAX_MEMBER_BYTES))
     if retained != summary:
         raise ValueError("The retained v0.9 model record differs from its original artifact")
     declared = plan.get("source_code_sha256")
@@ -323,14 +334,15 @@ def verify_runtime_source_members(records, source_members, manifest, model, reco
             "all_source_hashes_verified": True, "plan_sha256": summary["plan_sha256"],
             "source_inventory_sha256": digest(canonical(declared))}
 
-def validate_zip(path, entry, manifest, recovery=None):
+def validate_zip(path, entry, manifest, recovery=None, historical=False):
     if entry["name"] not in expected_artifacts(manifest["version"], manifest["run_id"]):
         raise ValueError("Original artifact name does not identify a declared workflow role")
     if manifest["version"] == "0.6.0":
         prefix, expected_ref = "v06-attempt03-", "refs/heads/research/v06-recovery-attempt03"
     elif manifest["version"] in RUNTIME_RELEASES:
         slug = RUNTIME_RELEASES[manifest["version"]]
-        prefix, expected_ref = slug + "-runtime-attempt01-", f"refs/heads/research/{slug}-runtime-reference-attempt01"
+        attempt = runtime_attempt(manifest["version"], manifest["run_id"])
+        prefix, expected_ref = slug + f"-runtime-attempt{attempt}-", f"refs/heads/research/{slug}-runtime-reference-attempt{attempt}"
     else:
         prefix, expected_ref = "v07-linked-attempt01-", "refs/heads/research/v07-linked-reference-attempt01"
     role = entry["name"].removeprefix(prefix).removesuffix("-" + manifest["run_id"])
@@ -402,7 +414,7 @@ def validate_zip(path, entry, manifest, recovery=None):
     expected_attempt = "recovery-attempt03" if manifest["version"] == "0.6.0" else "linked-reference-attempt01"
     if manifest["version"] in RUNTIME_RELEASES:
         expected_schema = f"nwl-{RUNTIME_RELEASES[manifest['version']]}-hosted-job-observation-v1"
-        expected_attempt = "runtime-reference-attempt01"
+        expected_attempt = "runtime-reference-attempt" + runtime_attempt(manifest["version"], manifest["run_id"])
     if (observation.get("schema") != expected_schema or observation.get("attempt") != expected_attempt
             or any(observation.get(field) != manifest[field] for field in ("repository", "run_id", "source_commit"))
             or observation.get("run_attempt") != "1" or observation.get("job") != expected_job
@@ -421,7 +433,7 @@ def validate_zip(path, entry, manifest, recovery=None):
               "files": sorted(members, key=lambda item: item["path"])}
     if manifest["version"] == "0.9.0":
         result["source_verification"] = verify_runtime_source_members(
-            runtime_records, runtime_sources, manifest, expected_model, recovery)
+            runtime_records, runtime_sources, manifest, expected_model, recovery, historical)
     return result
 
 
@@ -531,6 +543,37 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
             metadata["archive-verification.json"] = canonical(verification) + b"\n"
             metadata["runtime-source-recovery.json"] = original_recovery
             metadata["recovered-sources/" + V09_RECOVERY_PATH] = recovery["content"].encode("utf-8")
+        historical_manifest_path = ROOT / "docs/evidence/v0.9.0-attempt01-workflow-artifacts.json"
+        historical_inputs, historical_records = {}, []
+        if version == "0.9.0" and manifest["run_id"] != V09_RECOVERY_RUN and historical_manifest_path.exists():
+            prior, prior_bytes = validate_manifest(historical_manifest_path, version)
+            if prior["run_id"] != V09_RECOVERY_RUN or prior["source_commit"] != V09_RECOVERY_COMMIT:
+                raise ValueError("Historical v0.9 artifact identities do not match the retained first attempt")
+            prior_recovery_path = ROOT / "docs/evidence/v0.9.0-attempt01-runtime-source-recovery.json"
+            prior_recovery, prior_recovery_bytes = validate_source_recovery(prior_recovery_path, prior)
+            historical_inputs = {historical_manifest_path: prior_bytes, prior_recovery_path: prior_recovery_bytes}
+            historical_prefix = "history/v0.9.0-attempt01/"
+            metadata[historical_prefix + "workflow-artifacts.json"] = prior_bytes
+            metadata[historical_prefix + "runtime-source-recovery.json"] = prior_recovery_bytes
+            metadata[historical_prefix + "recovered-sources/" + V09_RECOVERY_PATH] = prior_recovery["content"].encode("utf-8")
+            for entry in sorted(prior["artifacts"], key=lambda item: item["name"]):
+                name = entry["name"] + ".zip"
+                destination = temporary / name
+                if local_artifacts is None:
+                    download_artifact(entry, prior["repository"], destination)
+                else:
+                    with destination.open("xb") as stream:
+                        stream.write(read_regular(local_artifacts / name))
+                historical_records.append(validate_zip(destination, entry, prior, prior_recovery, True))
+                originals[historical_prefix + "artifacts/" + name] = destination
+            if len({item["source_verification"]["source_inventory_sha256"] for item in historical_records}) != 1:
+                raise ValueError("Historical v0.9 original artifacts disagree on their complete source inventory")
+            verification["historical_runs"] = [{"run_id": prior["run_id"], "source_commit": prior["source_commit"],
+                "prefix": historical_prefix, "original_manifest_sha256": digest(prior_bytes),
+                "original_archives_unchanged": True, "artifacts": historical_records}]
+            metadata["archive-verification.json"] = canonical(verification) + b"\n"
+        if sum(path.stat().st_size for path in originals.values()) > MAX_TOTAL_ARTIFACT_BYTES:
+            raise ValueError("Combined current and historical artifacts exceed the archive budget")
         with zipfile.ZipFile(ready, "x", compression=zipfile.ZIP_STORED, allowZip64=False) as archive:
             for name in sorted(set(metadata) | set(originals)):
                 content = metadata[name] if name in metadata else read_regular(originals[name])
@@ -538,8 +581,10 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
         with zipfile.ZipFile(ready) as archive:
             if set(archive.namelist()) != set(metadata) | set(originals):
                 raise ValueError("Outer evidence archive membership changed during construction")
-            for entry in manifest["artifacts"]:
-                original = archive.read("artifacts/" + entry["name"] + ".zip")
+            entries = {item["name"] + ".zip": item for item in records + historical_records}
+            for name in originals:
+                original = archive.read(name)
+                entry = entries[PurePosixPath(name).name]
                 if len(original) != entry["bytes"] or digest(original) != entry["sha256"]:
                     raise ValueError("The outer archive changed an original Actions ZIP")
             if any(archive.read(name) != value for name, value in metadata.items()):
@@ -548,6 +593,8 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
             raise ValueError("Release inputs changed during raw archive preparation")
         if recovery is not None and read_regular(ROOT / V09_SOURCE_RECOVERY, MAX_MANIFEST_BYTES) != original_recovery:
             raise ValueError("Source recovery supplement changed during raw archive preparation")
+        if any(read_regular(path, MAX_MANIFEST_BYTES) != content for path, content in historical_inputs.items()):
+            raise ValueError("Historical evidence metadata changed during archival preparation")
         outer_hash = digest(read_regular(ready, MAX_TOTAL_ARTIFACT_BYTES + 16 * 1024 * 1024))
         new_checksums = temporary / "SHA256SUMS.txt"
         new_checksums.write_bytes(checksums + f"{outer_hash}  {output.name}\n".encode())
@@ -560,6 +607,7 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
             output.unlink()
             raise
     return {"status": "archived", "asset": output.name, "sha256": outer_hash, "artifacts": len(records),
+            "historical_artifacts": len(historical_records),
             "original_archives_unchanged": True, "inference_executed": False}
 
 

@@ -244,6 +244,50 @@ def test_same_signature_conflicting_config_has_no_expert_targets(tmp_path, monke
         assert runtime.model is None and runtime.tokenizer is None
 
 
+def test_deeply_nested_configuration_returns_a_closed_invalid_metadata_report(tmp_path):
+    path = write_expert_checkpoint(tmp_path / "model", "mixtral")
+    nested = '{"model_type":"mixtral","nested":' + "[" * 10000 + "0" + "]" * 10000 + "}"
+    (path / "config.json").write_text(nested, encoding="utf-8")
+    result = catalog(path)
+    assert result["status"] == "unavailable" and result["issues"][0]["code"] == "invalid_metadata"
+    assert result["layers"] == [] and result["layout"] is None and result["component_count"] is None
+
+
+@pytest.mark.parametrize("same_signature,reorder_only", [(False, False), (True, False), (True, True)])
+def test_configuration_identity_is_rechecked_after_layout_planning(tmp_path, monkeypatch,
+                                                                 same_signature, reorder_only):
+    import neural_weight_lab.expert_catalog as module
+
+    path = write_expert_checkpoint(tmp_path / "model", "mixtral")
+    config_path = path / "config.json"
+    original_bytes = config_path.read_bytes()
+    with TensorWorkspace(path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        signature = runtime._metadata["config.json"]
+        if same_signature:
+            monkeypatch.setattr(module, "_stat_signature", lambda _info: signature)
+        layout = module._layout
+
+        def change_after_layout(*args, **kwargs):
+            result = layout(*args, **kwargs)
+            config = json.loads(original_bytes)
+            if not reorder_only:
+                config["hidden_size"] = 8
+            config_path.write_text(json.dumps(config, sort_keys=reorder_only), encoding="utf-8")
+            assert config_path.read_bytes() != original_bytes
+            assert config_path.stat().st_size == len(original_bytes)
+            if not same_signature:
+                info = config_path.stat()
+                os.utime(config_path, ns=(info.st_atime_ns, signature[3] + 2_000_000_000))
+            return result
+
+        monkeypatch.setattr(module, "_layout", change_after_layout)
+        result = inspect_expert_catalog(runtime)
+        assert result["status"] == "unavailable" and result["issues"][0]["code"] == "configuration_changed"
+        assert result["layers"] == [] and result["layout"] is None and result["component_count"] is None
+        assert runtime.model is None and workspace.revision == 0 and workspace.history() == []
+
+
 @pytest.mark.parametrize("kind", ["duplicate", "oversize", "symlink", "multiple"])
 def test_invalid_config_is_not_followed_or_guessed(tmp_path, kind):
     path = write_expert_checkpoint(tmp_path / "model", "mixtral")

@@ -6,6 +6,7 @@ token routing, expert meanings or model quality. No weight values are read.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
@@ -68,7 +69,7 @@ def _configuration(runtime):
     config = _json(raw)
     if not isinstance(config, dict):
         _problem("ambiguous", "invalid_configuration", "Model configuration must contain a JSON object.")
-    return name, config
+    return name, config, hashlib.sha256(raw).digest()
 
 
 def _integer(config, key, *, minimum=1, maximum=2**31 - 1, default=None):
@@ -193,7 +194,7 @@ def inspect_expert_catalog(runtime, layer=None):
         metadata = runtime._tensor_meta
         if len(metadata) > MAX_CATALOG_TENSORS or any(len(name) > 1024 for name in metadata):
             _problem("unsupported", "catalog_limit", "Checkpoint metadata exceeds the bounded expert catalog. Use tensor inspection.")
-        config_name, config = _configuration(runtime)
+        config_name, config, config_identity = _configuration(runtime)
         model_type = "tiny-char-mlp" if config_name == "nwl_model.json" else config.get("model_type")
         if not isinstance(model_type, str):
             _problem("ambiguous", "missing_model_type", "config.json must declare a model_type before experts can be identified.")
@@ -223,12 +224,15 @@ def inspect_expert_catalog(runtime, layer=None):
             else:
                 result.update(status="no_experts", message="This configuration uses dense MLP layers and contains no routed experts.")
         runtime.workspace._ensure_unchanged()
+        final_name, _final_config, final_identity = _configuration(runtime)
+        if final_name != config_name or final_identity != config_identity:
+            _problem("unavailable", "configuration_changed", "Model configuration changed while identifying experts. Reopen the checkpoint.")
     except _InvalidLayer:
         raise
     except _CatalogProblem as exc:
         result.update(status=exc.status, layers=[], layout=None, message=str(exc), issues=[{"code": exc.code, "message": str(exc)}])
         result.update({field: None for field in COUNT_FIELDS})
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         message = f"Expert metadata is unavailable: {exc}"
         result.update(status="unavailable", layers=[], layout=None, message=message,
                       issues=[{"code": "invalid_metadata", "message": message}])

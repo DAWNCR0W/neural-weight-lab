@@ -41,7 +41,7 @@ def _zip(path, entries, compression=zipfile.ZIP_DEFLATED):
                 archive.writestr(name, value)
 
 
-def _fixture(module, monkeypatch, root, version="0.6.0", *, source_recovery=False):
+def _fixture(module, monkeypatch, root, version="0.6.0", *, source_recovery=False, source_note=""):
     root.mkdir()
     monkeypatch.setattr(module, "ROOT", root)
     (root / "pyproject.toml").write_text(f'[project]\nname = "neural-weight-lab"\nversion = "{version}"\n', encoding="utf-8")
@@ -60,12 +60,13 @@ def _fixture(module, monkeypatch, root, version="0.6.0", *, source_recovery=Fals
            "job_status": "success", "fixture_scope": "Authored offline archive verification only."}
     if version in {"0.8.0", "0.9.0"}:
         slug = "v08" if version == "0.8.0" else "v09"
-        job.update(schema=f"nwl-{slug}-hosted-job-observation-v1", attempt="runtime-reference-attempt01",
-                   ref=f"refs/heads/research/{slug}-runtime-reference-attempt01")
+        attempt = module.runtime_attempt(version, run_id)
+        job.update(schema=f"nwl-{slug}-hosted-job-observation-v1", attempt="runtime-reference-attempt" + attempt,
+                   ref=f"refs/heads/research/{slug}-runtime-reference-attempt{attempt}")
     if version == "0.9.0":
-        frozen_sources = {f"neural_weight_lab/frozen_{index:02d}.py": f"# Authored frozen source {index}.\n".encode()
+        frozen_sources = {f"neural_weight_lab/frozen_{index:02d}.py": f"# Authored frozen source {index}{source_note}.\n".encode()
                           for index in range(44)}
-        frozen_sources[module.V09_RECOVERY_PATH] = b"# Authored hidden workflow fixture; no workflow executed.\n"
+        frozen_sources[module.V09_RECOVERY_PATH] = f"# Authored hidden workflow fixture{source_note}; no workflow executed.\n".encode()
     for index, name in enumerate(sorted(module.expected_artifacts(version, run_id)), 1):
         artifact = local / (name + ".zip")
         job_name = "shared-freeze" if "-shared-freeze-" in name else "generation" if "-generation-" in name else "integration"
@@ -658,3 +659,148 @@ def test_v09_hidden_omission_is_not_repaired_for_another_workflow_run(archival, 
     with pytest.raises(ValueError, match="missing without the declared recovery"):
         archival.archive_artifacts(path, "0.9.0", output, local)
     assert not output.exists()
+
+
+def _v09_two_attempt_fixture(module, monkeypatch, temporary):
+    prior_root, current_root = temporary / "prior", temporary / "current"
+    prior_path, prior_local, _, prior = _fixture(module, monkeypatch, prior_root, "0.9.0",
+                                               source_recovery=True, source_note=" from attempt01")
+    path, local, output, manifest = _fixture(module, monkeypatch, current_root, "0.9.0",
+                                           source_note=" from attempt02")
+    for source in (prior_root / "docs/evidence").iterdir():
+        target = current_root / "docs/evidence" / source.name.replace("v0.9.0-", "v0.9.0-attempt01-", 1)
+        shutil.copyfile(source, target)
+    for source in prior_local.iterdir():
+        shutil.copyfile(source, local / source.name)
+    prior_path = current_root / "docs/evidence/v0.9.0-attempt01-workflow-artifacts.json"
+    return path, local, output, manifest, prior_path, prior
+
+
+def test_v09_current_and_historical_original_zips_keep_their_distinct_source_freezes(archival, monkeypatch, tmp_path):
+    path, local, output, current, prior_path, prior = _v09_two_attempt_fixture(archival, monkeypatch, tmp_path)
+    prefix = "history/v0.9.0-attempt01/"
+    checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    originals = {item["name"] + ".zip": (local / (item["name"] + ".zip")).read_bytes()
+                 for item in current["artifacts"] + prior["artifacts"]}
+    assert all(item["name"].startswith("v09-runtime-attempt02-") for item in current["artifacts"])
+    assert all(item["name"].startswith("v09-runtime-attempt01-") for item in prior["artifacts"])
+    monkeypatch.setattr(archival, "download_artifact", lambda *_args: pytest.fail("Local archival must remain offline"))
+    monkeypatch.setattr(zipfile.ZipFile, "extract", lambda *_args, **_kwargs: pytest.fail("Original ZIPs must not be extracted"))
+    monkeypatch.setattr(zipfile.ZipFile, "extractall", lambda *_args, **_kwargs: pytest.fail("Original ZIPs must not be extracted"))
+    result = archival.archive_artifacts(path, "0.9.0", output, local)
+    assert result["artifacts"] == 3 and result["historical_artifacts"] == 3
+    assert result["original_archives_unchanged"] is True and result["inference_executed"] is False
+    with zipfile.ZipFile(output) as archive:
+        expected = {"README.md", "ATTRIBUTION.md", "workflow-artifacts.json", "archive-verification.json",
+                    prefix + "workflow-artifacts.json", prefix + "runtime-source-recovery.json",
+                    prefix + "recovered-sources/" + archival.V09_RECOVERY_PATH}
+        for manifest, outer_prefix in ((current, ""), (prior, prefix)):
+            for entry in manifest["artifacts"]:
+                name = entry["name"] + ".zip"
+                expected.add(outer_prefix + "artifacts/" + name)
+                assert archive.read(outer_prefix + "artifacts/" + name) == originals[name]
+                assert (local / name).read_bytes() == originals[name]
+        assert set(archive.namelist()) == expected
+        assert archive.read("workflow-artifacts.json") == path.read_bytes()
+        assert archive.read(prefix + "workflow-artifacts.json") == prior_path.read_bytes()
+        recovery_path = archival.ROOT / "docs/evidence/v0.9.0-attempt01-runtime-source-recovery.json"
+        assert archive.read(prefix + "runtime-source-recovery.json") == recovery_path.read_bytes()
+        assert archive.read(prefix + "recovered-sources/" + archival.V09_RECOVERY_PATH) == json.loads(recovery_path.read_bytes())["content"].encode()
+        verification = json.loads(archive.read("archive-verification.json"))
+    historical = verification["historical_runs"]
+    assert len(historical) == 1 and historical[0]["run_id"] == archival.V09_RECOVERY_RUN
+    assert historical[0]["source_commit"] == archival.V09_RECOVERY_COMMIT
+    assert historical[0]["original_manifest_sha256"] == archival.digest(prior_path.read_bytes())
+    assert historical[0]["original_archives_unchanged"] is True
+    current_sources = [item["source_verification"] for item in verification["artifacts"]]
+    prior_sources = [item["source_verification"] for item in historical[0]["artifacts"]]
+    assert all(item["declared_files"] == item["original_files"] == 45 and item["recovered_files"] == [] for item in current_sources)
+    assert all(item["declared_files"] == 45 and item["original_files"] == 44 and len(item["recovered_files"]) == 1 for item in prior_sources)
+    current_identity = {item["source_inventory_sha256"] for item in current_sources}
+    prior_identity = {item["source_inventory_sha256"] for item in prior_sources}
+    assert len(current_identity) == len(prior_identity) == 1 and current_identity != prior_identity
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == checksums + f"{result['sha256']}  {output.name}\n".encode()
+
+
+@pytest.mark.parametrize("change", ["current_zip", "historical_zip", "current_source", "historical_source",
+                                    "historical_record", "historical_inventory", "historical_recovery",
+                                    "missing_historical_zip", "historical_manifest_identity"])
+def test_v09_either_attempt_tampering_blocks_archive_and_checksum_publication(archival, monkeypatch, tmp_path, change):
+    path, local, output, current, prior_path, prior = _v09_two_attempt_fixture(archival, monkeypatch, tmp_path)
+    manifest = current if change.startswith("current_") else prior
+    manifest_path = path if change.startswith("current_") else prior_path
+    entry = manifest["artifacts"][0]
+    original = local / (entry["name"] + ".zip")
+    if change in {"current_zip", "historical_zip"}:
+        original.write_bytes(original.read_bytes() + b"\n")
+    elif change == "missing_historical_zip":
+        original.unlink()
+    elif change == "historical_manifest_identity":
+        prior["source_commit"] = "0" * 40
+        _write_json(prior_path, prior)
+    elif change == "historical_recovery":
+        recovery_path = archival.ROOT / "docs/evidence/v0.9.0-attempt01-runtime-source-recovery.json"
+        recovery = json.loads(recovery_path.read_bytes())
+        recovery["content"] += "# Rewritten recovery.\n"
+        _write_json(recovery_path, recovery)
+    elif change == "historical_record":
+        retained_path = archival.ROOT / "docs/evidence/v0.9.0-attempt01-runtime-gpt2.json"
+        retained = json.loads(retained_path.read_bytes())
+        retained["relabelled_as_current"] = True
+        _write_json(retained_path, retained)
+    else:
+        with zipfile.ZipFile(original) as archive:
+            entries = [(name, archive.read(name)) for name in archive.namelist()]
+        model = next(key for key in ("gpt2", "smollm2", "qwen2.5") if f"-{key}-" in entry["name"])
+        prefix = f"integration/{model}/"
+        source_name = prefix + "sources/neural_weight_lab/frozen_00.py"
+        replacement = b"# Consistently rewritten source from only one model.\n"
+        replacements = {source_name: replacement}
+        if change == "historical_inventory":
+            plan = json.loads(dict(entries)[prefix + "frozen-plan.json"])
+            plan["source_code_sha256"]["neural_weight_lab/frozen_00.py"] = archival.digest(replacement)
+            summary = json.loads(dict(entries)[prefix + "summary.json"])
+            summary.update(plan=plan, plan_sha256=archival.digest(archival.canonical(plan)))
+            replacements.update({prefix + "frozen-plan.json": archival.canonical(plan),
+                                 prefix + "summary.json": archival.canonical(summary)})
+            _write_json(archival.ROOT / f"docs/evidence/v0.9.0-attempt01-runtime-{model}.json", summary)
+        _rewrite_artifact(archival, manifest_path, local, manifest,
+                          [(name, replacements.get(name, value)) for name, value in entries])
+    checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    with pytest.raises((ValueError, FileNotFoundError)):
+        archival.archive_artifacts(path, "0.9.0", output, local)
+    assert not output.exists()
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == checksums
+
+
+def test_v09_combined_history_budget_applies_even_when_each_run_individually_fits(archival, monkeypatch, tmp_path):
+    path, local, output, current, _, prior = _v09_two_attempt_fixture(archival, monkeypatch, tmp_path)
+    individual = max(sum(item["bytes"] for item in manifest["artifacts"]) for manifest in (current, prior))
+    monkeypatch.setattr(archival, "MAX_TOTAL_ARTIFACT_BYTES", individual + 1)
+    checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    with pytest.raises(ValueError, match="Combined current and historical artifacts exceed"):
+        archival.archive_artifacts(path, "0.9.0", output, local)
+    assert not output.exists() and (output.parent / "SHA256SUMS.txt").read_bytes() == checksums
+
+
+@pytest.mark.parametrize("name", ["workflow-artifacts", "runtime-source-recovery"])
+def test_v09_historical_metadata_changes_during_construction_are_rejected(archival, monkeypatch, tmp_path, name):
+    path, local, output, _, _, _ = _v09_two_attempt_fixture(archival, monkeypatch, tmp_path)
+    original_validate = archival.validate_zip
+    changed = False
+
+    def validate_then_change_metadata(*args, **kwargs):
+        nonlocal changed
+        result = original_validate(*args, **kwargs)
+        if len(args) > 4 and args[4] and not changed:
+            target = archival.ROOT / f"docs/evidence/v0.9.0-attempt01-{name}.json"
+            target.write_bytes(target.read_bytes() + b" ")
+            changed = True
+        return result
+
+    monkeypatch.setattr(archival, "validate_zip", validate_then_change_metadata)
+    checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    with pytest.raises(ValueError, match="Historical evidence metadata changed"):
+        archival.archive_artifacts(path, "0.9.0", output, local)
+    assert changed and not output.exists()
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == checksums

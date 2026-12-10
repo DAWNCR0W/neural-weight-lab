@@ -66,6 +66,46 @@ def test_benchmark_queue_persists_exact_model_evidence(client):
     assert client.get("/api/patch").json()["edits"] == []
 
 
+@pytest.mark.parametrize("error_type,status", [(RuntimeError, "failed"), (KeyboardInterrupt, "cancelled")])
+def test_benchmark_failure_journals_completed_baseline_and_partial_current_answers(client, monkeypatch, error_type, status):
+    runtime = client.app.state.lab.runtime
+    original, calls = runtime._score, 0
+
+    def fail_later(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 4:
+            raise error_type("current pass interrupted after one observed answer")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(runtime, "_score", fail_later)
+    data = [{**example(), "id": "a", "split": "holdout"},
+            {**example("good", " morning"), "id": "b", "split": "holdout"}]
+    started = submit(client, "benchmark", {"dataset": data, "max_new_tokens": 2, "bootstrap_samples": 100})
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{started['id']}").json()
+        if job["status"] not in {"queued", "running"}:
+            break
+        time.sleep(0.01)
+    else:
+        raise AssertionError("Interrupted benchmark did not finish")
+    assert job["status"] == status and calls == 4
+    report = job["result"]
+    assert report["status"] == status and report["aggregate"] is None and "difference" not in report
+    assert len(report["baseline"]["examples"]) == 2 and len(report["current"]["examples"]) == 1
+    assert report["current"]["aggregate"] is None and report["restoration"]["baseline_coordinates"]["restored"]
+    assert report["source_dataset_sha256"] and report["prompt_manifest"]
+    assert report["journal_status"] == "recorded"
+    records = client.get("/api/experiments").json()["experiments"]
+    retained = next(item for item in records if item["id"] == report["experiment_id"])
+    assert retained["result"]["status"] == status
+    assert retained["result"]["baseline"]["examples"] == report["baseline"]["examples"]
+    assert retained["result"]["aggregate"] is None
+    assert client.get("/api/state").json()["model"]["revision"] == 0
+    assert client.get("/api/patch").json()["edits"] == []
+
+
 def test_new_interventions_are_real_and_restore_model(client):
     modules = client.get("/api/modules").json()["modules"]
     assert any(row["name"] == "head" for row in modules)

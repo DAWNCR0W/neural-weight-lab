@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import os
 import struct
 
 import numpy as np
@@ -113,6 +114,38 @@ def test_intervening_edit_and_undo_cannot_replay_an_old_preview(checkpoint):
         assert work.summary()["edits"] == 0 and work.revision == 2
 
 
+@pytest.mark.parametrize("change", ["source", "revision"])
+def test_before_commit_changes_are_rechecked_before_preview_mutation(checkpoint, change):
+    with TensorWorkspace(checkpoint) as work:
+        result = preview(work, request(work))
+        expected = {}
+
+        def before_commit():
+            if change == "source":
+                timestamp = checkpoint.stat()
+                with checkpoint.open("r+b") as stream:
+                    stream.seek(-1, os.SEEK_END)
+                    last = stream.read(1)
+                    stream.seek(-1, os.SEEK_END)
+                    stream.write(bytes([last[0] ^ 1]))
+                os.utime(checkpoint, ns=(timestamp.st_atime_ns, timestamp.st_mtime_ns + 2_000_000_000))
+            else:
+                work.edit("matrix", [0, 0, 0], 0.2)
+            expected.update(revision=work.revision, overlay=copy.deepcopy(work._overlay),
+                            transactions=copy.deepcopy(work._transactions), cursor=work._cursor,
+                            source=checkpoint.read_bytes())
+
+        with pytest.raises(ValueError, match="Source checkpoint changed" if change == "source" else "Stale revision"):
+            apply_weight_change(work, {**result["request"], "preview_id": result["preview_id"]},
+                                session_id="session-a", before_commit=before_commit)
+        assert expected
+        assert work.revision == expected["revision"]
+        assert work._overlay == expected["overlay"]
+        assert work._transactions == expected["transactions"]
+        assert work._cursor == expected["cursor"]
+        assert checkpoint.read_bytes() == expected["source"]
+
+
 @pytest.mark.parametrize("change", [
     {"value": float("nan")}, {"value": float("inf")}, {"value": True}, {"value": "1.1"},
     {"value": 10**1000}, {"row": -1}, {"row": 6}, {"rows": 257}, {"operation": "set"},
@@ -147,3 +180,27 @@ def test_existing_sparse_capacity_is_checked_before_preview(monkeypatch, checkpo
         with pytest.raises(ValueError, match="edit budget"):
             preview(work, request(work))
         assert work.revision == 0 and work.summary()["edits"] == 0
+
+
+@pytest.mark.parametrize("operation", ["set", "scale", "add"])
+def test_numeric_operations_require_an_explicit_operand(checkpoint, operation):
+    with TensorWorkspace(checkpoint) as work:
+        payload = request(work, scope="cell", indices=[0, 0, 0], operation=operation)
+        del payload["value"]
+        with pytest.raises(ValueError, match="explicit numeric value"):
+            preview(work, payload)
+        assert work.revision == 0 and work.history() == []
+
+
+@pytest.mark.parametrize("before", [float("nan"), float("inf"), -float("inf")])
+@pytest.mark.parametrize("operation", ["set", "zero"])
+def test_nonfinite_selection_remains_an_explicit_preview_limit(tmp_path, before, operation):
+    path = tmp_path / "nonfinite.safetensors"
+    save_file({"matrix": np.array([before, 1.0], dtype=np.float32)}, str(path))
+    original_bytes = path.read_bytes()
+    with TensorWorkspace(path) as work:
+        payload = request(work, scope="cell", indices=[0], operation=operation, value=0)
+        with pytest.raises(ValueError, match="preview requires finite weights"):
+            preview(work, payload)
+        assert work.revision == 0 and work.history() == [] and work.summary()["edits"] == 0
+    assert path.read_bytes() == original_bytes

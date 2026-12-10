@@ -34,6 +34,8 @@ def _plan(workspace, payload, session_id):
         raise ValueError("Choose a selected weight or a displayed window.")
     if not isinstance(operation, str) or operation not in {"set", "scale", "add", "zero"} or (scope == "window" and operation == "set"):
         raise ValueError("A window supports scale, add or zero; setting a value requires one selected weight.")
+    if operation != "zero" and "value" not in payload:
+        raise ValueError("Set, scale and add require an explicit numeric value.")
     value = payload.get("value", 0)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError("The requested change must be a finite number.")
@@ -115,7 +117,7 @@ def preview_weight_change(workspace, payload, *, session_id):
     return result
 
 
-def apply_weight_change(workspace, payload, *, session_id):
+def apply_weight_change(workspace, payload, *, session_id, before_commit=None):
     """Recompute a preview under the caller's mutation lock before one transaction."""
     supplied = payload.get("preview_id") if isinstance(payload, dict) else None
     if not isinstance(supplied, str) or len(supplied) != 64 or any(char not in "0123456789abcdef" for char in supplied):
@@ -125,7 +127,11 @@ def apply_weight_change(workspace, payload, *, session_id):
         raise ValueError("The preview no longer matches this change. Preview it again before applying.")
     workspace._ensure_unchanged()
     workspace._check_revision(preview["revision"])
+    if before_commit is not None:
+        before_commit()
+        workspace._ensure_unchanged()
+        workspace._check_revision(preview["revision"])
     result = workspace._commit(
         f"{preview['operation'].capitalize()} {preview['tensor']} {preview['scope']} (reviewed preview)", proposals)
-    return {**result, "applied_preview_id": preview["preview_id"], "tensor": preview["tensor"],
+    return {**result, "session_id": session_id, "applied_preview_id": preview["preview_id"], "tensor": preview["tensor"],
             "scope": preview["scope"], "count": preview["count"]}

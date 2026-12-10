@@ -40,20 +40,126 @@ def history(tmp_path):
     return release, tmp_path, names
 
 
-def replace_transport(release, root, compressed):
+def replace_transport(release, root, compressed, manifest_name=None):
     """Rewrite all transport hashes so the original payload pin is challenged."""
-    path = root / release.V08_SOURCE_ARCHIVE
+    manifest_name = manifest_name or release.V08_SOURCE_ARCHIVE
+    path = root / manifest_name
     manifest = json.loads(path.read_bytes())
     manifest["compressed"] = {"bytes": len(compressed), "sha256": hashlib.sha256(compressed).hexdigest()}
     manifest["parts"] = []
     for index, start in enumerate(range(0, len(compressed), 90_000), 1):
-        name = f"docs/evidence/v0.8.0-runtime-source-archive.part{index:02d}.json"
+        name = manifest_name.removesuffix(".json") + f".part{index:02d}.json"
         part = {"schema": "nwl-source-archive-gzip-part-v1", "index": index,
                 "data": base64.b64encode(compressed[start:start + 90_000]).decode("ascii")}
         content = (json.dumps(part, separators=(",", ":")) + "\n").encode()
         (root / name).write_bytes(content)
         manifest["parts"].append({"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()})
     path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def read_v09_attempt01_archive(release, root):
+    return release._read_source_archive(root, release.V09_ATTEMPT01_ARCHIVE, "0.9.0",
+        release.V09_ATTEMPT01_COMMIT, release.V09_ATTEMPT01_BYTES, release.V09_ATTEMPT01_SHA256)
+
+
+@pytest.fixture
+def v09_history(tmp_path):
+    release = load_script("prepare_release")
+    archive_bytes, transport = read_v09_attempt01_archive(release, ROOT)
+    archive = json.loads(archive_bytes)
+    names = set(archive["records"]) | transport
+    for name in names:
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    return release, tmp_path, names
+
+
+def test_v09_attempt01_transport_retains_all_exact_sources_and_observation_records(v09_history):
+    release, root, names = v09_history
+    content, transport = read_v09_attempt01_archive(release, root)
+    assert len(content) == 1_020_407
+    assert hashlib.sha256(content).hexdigest() == "9908057f56539fdf5a603f6720926282ac166a7acfa870386b443740f1db7a92"
+    archive = json.loads(content)
+    assert len(archive["files"]) == 45 and len(archive["records"]) == 10
+    assert len(transport) == 4
+    assert all(len(base64.b64encode((root / name).read_bytes())) < 200_000 for name in transport)
+    assert release.verify_v09_attempt01_history(root) == names
+
+
+def test_v09_attempt01_verification_uses_its_own_declaration_and_sources(v09_history):
+    release, root, names = v09_history
+    source = root / "neural_weight_lab/static/app.js"
+    source.parent.mkdir(parents=True)
+    source.write_text("// A different current implementation.\n", encoding="utf-8")
+    current = root / "docs/evidence/v0.9.0-runtime-gpt2.json"
+    current.write_text('{"attempt":"runtime-reference-attempt02","status":"not-yet-observed"}\n', encoding="utf-8")
+    assert release.verify_v09_attempt01_history(root) == names
+
+
+@pytest.mark.parametrize("name", [
+    "docs/evidence/v0.9.0-attempt01-browser-artifact.json",
+    "docs/evidence/v0.9.0-attempt01-browser-report.json",
+    "docs/evidence/v0.9.0-attempt01-runtime-gpt2.json",
+    "docs/evidence/v0.9.0-attempt01-runtime-smollm2.json",
+    "docs/evidence/v0.9.0-attempt01-runtime-qwen2.5.json",
+    "docs/evidence/v0.9.0-attempt01-runtime-predeclaration.json",
+    "docs/evidence/v0.9.0-attempt01-runtime-source-recovery.json",
+    "docs/evidence/v0.9.0-attempt01-workflow-artifacts.json",
+    "docs/v0.9-attempt01-runtime-reference.md",
+    "docs/validation-v0.9-attempt01.md",
+])
+def test_v09_attempt01_observations_cannot_be_rewritten(v09_history, name):
+    release, root, _ = v09_history
+    path = root / name
+    path.write_bytes(path.read_bytes() + b"\nRewritten historical observation.\n")
+    with pytest.raises(ValueError, match="immutable v0.9 attempt01 observation changed"):
+        release.verify_v09_attempt01_history(root)
+
+
+@pytest.mark.parametrize("change", ["source", "record"])
+def test_v09_attempt01_original_pin_rejects_rewritten_sources_and_record_hashes(v09_history, change):
+    release, root, _ = v09_history
+    archive = json.loads(read_v09_attempt01_archive(release, root)[0])
+    if change == "source":
+        entry = archive["files"]["neural_weight_lab/static/app.js"]
+        content = "// Replaced historical source.\n"
+        entry.update(content=content, bytes=len(content.encode()), sha256=hashlib.sha256(content.encode()).hexdigest())
+    else:
+        name = "docs/evidence/v0.9.0-attempt01-runtime-gpt2.json"
+        content = (root / name).read_bytes() + b" "
+        (root / name).write_bytes(content)
+        archive["records"][name].update(bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
+    replace_transport(release, root, gzip.compress(json.dumps(archive).encode(), mtime=0), release.V09_ATTEMPT01_ARCHIVE)
+    with pytest.raises(ValueError, match="immutable v0.9.0 source archive changed"):
+        release.verify_v09_attempt01_history(root)
+
+
+@pytest.mark.parametrize("index", [1, 2, 3])
+def test_v09_attempt01_requires_every_original_transport_part(v09_history, index):
+    release, root, _ = v09_history
+    (root / f"docs/evidence/v0.9.0-attempt01-source-archive.part{index:02d}.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        release.verify_v09_attempt01_history(root)
+
+
+def test_v09_attempt01_rejects_changed_transport_parts(v09_history):
+    release, root, _ = v09_history
+    path = root / "docs/evidence/v0.9.0-attempt01-source-archive.part01.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="archive part changed"):
+        release.verify_v09_attempt01_history(root)
+
+
+@pytest.mark.parametrize("change", ["oversized", "trailing"])
+def test_v09_attempt01_decompression_stays_bounded_and_single_stream(v09_history, change):
+    release, root, _ = v09_history
+    original = read_v09_attempt01_archive(release, root)[0]
+    compressed = (gzip.compress(b"x" * (release.V09_ATTEMPT01_BYTES + 100_000), mtime=0) if change == "oversized"
+                  else gzip.compress(original, mtime=0) + gzip.compress(b"second stream", mtime=0))
+    replace_transport(release, root, compressed, release.V09_ATTEMPT01_ARCHIVE)
+    with pytest.raises(ValueError, match="archive changed"):
+        release.verify_v09_attempt01_history(root)
 
 
 def test_transport_reconstructs_exact_historical_bytes_below_publication_chunk_limit(history):
@@ -97,7 +203,7 @@ def test_historical_source_archive_is_immutable_even_if_internal_hashes_are_rewr
     entry["bytes"] = len(entry["content"].encode())
     entry["sha256"] = release._BUNDLE_MODULE.digest(entry["content"].encode())
     replace_transport(release, root, gzip.compress(json.dumps(value).encode(), mtime=0))
-    with pytest.raises(ValueError, match="immutable v0.8 source archive changed"):
+    with pytest.raises(ValueError, match="immutable v0.8.0 source archive changed"):
         release.verify_v08_history(root, archived=True)
 
 
@@ -195,10 +301,10 @@ def test_current_source_identity_automatically_includes_new_package_and_static_f
     assert contract.source_identity(tmp_path) != identities
 
 
-def test_v08_observations_cannot_be_promoted_by_changing_version_labels():
+def test_v08_observations_cannot_be_promoted_by_changing_version_and_attempt_labels():
     contract = load_script("v09_reference_contract")
     record = json.loads((ROOT / "docs/evidence/v0.8.0-runtime-gpt2.json").read_bytes())
-    record.update(schema=contract.SCHEMA, version=contract.VERSION)
+    record.update(schema=contract.SCHEMA, version=contract.VERSION, attempt=contract.ATTEMPT)
     record["plan"].update(schema=contract.PLAN_SCHEMA, version=contract.VERSION,
                           declaration=json.loads((ROOT / contract.DECLARATION).read_bytes()))
     record["plan_sha256"] = contract.digest(contract.canonical(record["plan"]))

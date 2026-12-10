@@ -92,7 +92,7 @@ def lifecycle(tmp_path, monkeypatch, request):
     monkeypatch.setattr(evaluation_suites, "compare_suite", lambda *_args, **_kwargs: {"retained": "linked"})
     plan = {"model_key": "gpt2", "model": {"tensor": "weight"}, "assets": assets,
             "source_code_sha256": identities, "integration": {}, "dataset": {}, "suite": {}, "generation": {}}
-    return SimpleNamespace(runner=runner, plan=plan, cache=tmp_path / "cache", output=tmp_path / "evidence",
+    return SimpleNamespace(runner=runner, release=request.param, plan=plan, cache=tmp_path / "cache", output=tmp_path / "evidence",
                            source=source, events=events, workspaces=workspaces, runtimes=runtimes,
                            workspace_type=Workspace, runtime_type=Runtime,
                            evaluation=evaluation, suites=evaluation_suites, runtime_module=runtime,
@@ -146,6 +146,9 @@ def test_comparison_failure_retains_partial_evidence_and_restores_source(lifecyc
     assert caught.value is failure
     record = read_record(state.output / "summary.json")
     assert record["status"] == "failed" and record["partial_result"] == partial
+    if state.release == "v09":
+        assert record["failure_phase"] == ("single_dataset" if comparison == "single" else "linked_suite")
+        assert read_record(state.output / "partial-result.json") == partial
     assert record["integration"] == read_record(state.output / "integration.json")
     assert record["failure_cleanup"] == {"edit_cleanup_required": True, "restoration_verified": True}
     assert state.events[-3:] == ["undo", "synchronized_source", "closed"]
@@ -157,6 +160,61 @@ def test_comparison_failure_retains_partial_evidence_and_restores_source(lifecyc
         assert record["single_dataset"] == read_record(state.output / "single-dataset.json")
     else:
         assert "single_dataset" not in record
+
+
+@pytest.mark.parametrize("error_type", [RuntimeError, KeyboardInterrupt])
+def test_integration_failure_retains_its_observations_without_claiming_completed_integration(lifecycle, monkeypatch, error_type):
+    state = lifecycle
+    partial = {"schema": "nwl-integration-partial-v1", "status": "failed", "aggregate": None,
+               "phase": "chat_template_generation", "generation": {"completion": "observed initial answer"},
+               "failure_cleanup": {"edit_cleanup_required": False, "restoration_verified": True}}
+    error = error_type("injected later integration generation failure")
+    error.partial_result = partial
+
+    def fail_integration(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(state.runner.legacy, "integration", fail_integration)
+    with pytest.raises(error_type) as caught:
+        state.runner.execute(state.cache, state.output, state.plan)
+    assert caught.value is error
+    record = read_record(state.output / "summary.json")
+    assert record["status"] == "failed" and record["partial_result"] == partial
+    assert "integration" not in record and "single_dataset" not in record and "linked_suite" not in record
+    assert "edit" not in state.events and state.workspaces[0].closed
+    if state.release == "v09":
+        assert record["failure_phase"] == "integration"
+        assert read_record(state.output / "partial-result.json") == partial
+
+
+@pytest.mark.parametrize("lifecycle", ["v09"], indirect=True)
+def test_partial_publication_failure_keeps_original_error_and_summary_evidence(lifecycle, monkeypatch):
+    state = lifecycle
+    partial = {"schema": "nwl-evaluation-report-v1", "status": "failed", "aggregate": None,
+               "baseline": {"examples": [{"id": "retained-before-failure"}]}}
+    error = RuntimeError("original measurement failed")
+    error.partial_result = partial
+
+    def fail_compare(*_args, **_kwargs):
+        raise error
+
+    original_write = state.runner.write
+
+    def fail_partial(path, value):
+        if path.name == "partial-result.json":
+            raise OSError("partial file could not be written")
+        original_write(path, value)
+
+    monkeypatch.setattr(state.evaluation, "compare_evaluation", fail_compare)
+    monkeypatch.setattr(state.runner, "write", fail_partial)
+    with pytest.raises(RuntimeError) as caught:
+        state.runner.execute(state.cache, state.output, state.plan)
+    assert caught.value is error
+    record = read_record(state.output / "summary.json")
+    assert record["partial_result"] == partial
+    assert record["partial_publication_error"] == {"type": "OSError", "message": "partial file could not be written"}
+    assert record["failure_cleanup"]["restoration_verified"] is True
+    assert state.workspaces[0].closed and not state.workspaces[0].active
 
 
 def test_cleanup_failure_is_retained_without_claiming_restoration(lifecycle, monkeypatch):

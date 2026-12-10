@@ -16,8 +16,8 @@ const models = path.join(temporary, 'models');
 const python = process.env.NWL_TEST_PYTHON || 'python';
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let server, window, logs = '', spawnError;
-const checks = [], requests = [], previews = [], errors = [], expectedFailures = [], pageErrors = [];
-let deferPreview = false, releasePreview;
+const checks = [], requests = [], previews = [], applies = [], confirmations = [], errors = [], expectedFailures = [], pageErrors = [];
+let deferPreview = false, releasePreview, deferApply = false, releaseApply;
 
 async function runPython(args) {
   const child = spawn(python, args, {cwd:root, env:process.env, stdio:['ignore','pipe','pipe']});
@@ -106,7 +106,24 @@ save_file(tensors,str(p/'model.safetensors'))
   const probe = net.createServer();probe.listen(0, '127.0.0.1');await once(probe, 'listening');
   const port = probe.address().port;await new Promise(resolve => probe.close(resolve));
   const origin = `http://127.0.0.1:${port}`;
-  server = spawn(python, ['-m','neural_weight_lab','serve','--models-dir',models,'--workspace',path.join(temporary,'workspace'),'--port',String(port),'--demo'], {cwd:root,env:process.env,stdio:['ignore','pipe','pipe']});
+  const summaryFailure=path.join(temporary,'fail-next-summary');
+  // A one-shot filesystem marker faults an actual backend summary read, never an HTTP response.
+  const serveWithSummaryFault=`
+import sys
+from pathlib import Path
+from neural_weight_lab.cli import main
+from neural_weight_lab.tensors import TensorWorkspace
+marker = Path(sys.argv.pop(1))
+original_summary = TensorWorkspace.summary
+def summary(workspace):
+    if marker.exists():
+        marker.unlink()
+        raise ValueError('Injected one-shot summary read failure.')
+    return original_summary(workspace)
+TensorWorkspace.summary = summary
+main()
+`;
+  server = spawn(python, ['-c',serveWithSummaryFault,summaryFailure,'serve','--models-dir',models,'--workspace',path.join(temporary,'workspace'),'--port',String(port),'--demo'], {cwd:root,env:process.env,stdio:['ignore','pipe','pipe']});
   server.stdout.on('data', bytes => { logs = (logs + bytes).slice(-14000); });
   server.stderr.on('data', bytes => { logs = (logs + bytes).slice(-14000); });
   server.on('error', error => { spawnError = error; });
@@ -118,7 +135,7 @@ save_file(tensors,str(p/'model.safetensors'))
   const originalHashes = await hashes(models);
   window = new Window({url:origin,settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});
   window.addEventListener('error', event => pageErrors.push(event.message));
-  window.confirm = () => true;
+  window.confirm = message => {confirmations.push(message);return true;};
   window.fetch = async (url, options={}) => {
     const endpoint = new URL(url, origin);
     const request = {method:options.method||'GET',path:endpoint.pathname,query:endpoint.search,payload:options.body?JSON.parse(options.body):null};
@@ -130,8 +147,11 @@ save_file(tensors,str(p/'model.safetensors'))
       if (index >= 0) expectedFailures.splice(index,1);else errors.push(`${key}: ${await response.clone().text()}`);
     }
     if (response.ok && endpoint.pathname === '/api/weight-preview') previews.push(await response.clone().json());
+    if (response.ok && endpoint.pathname === '/api/weight-apply') applies.push(await response.clone().json());
     // Delay delivery of a real response to verify that changed drafts cannot receive an old preview.
     if (deferPreview && endpoint.pathname === '/api/weight-preview') {deferPreview=false;await new Promise(resolve => {releasePreview=resolve;});}
+    // The server has applied the edit; another tab may reopen the checkpoint before this tab refreshes.
+    if (deferApply && endpoint.pathname === '/api/weight-apply') {deferApply=false;await new Promise(resolve => {releaseApply=resolve;});}
     return response;
   };
   window.document.write((await fs.readFile(path.join(root,'neural_weight_lab/static/index.html'),'utf8')).replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
@@ -161,6 +181,32 @@ save_file(tensors,str(p/'model.safetensors'))
   assert.equal($('[data-action="weight-apply"]'),null);
   assert.equal((await api('/patch')).edits.length,0);
   checks.push('real storage-rounded preview preserves weights and invalidates immediately when its draft changes');
+
+  click('[data-action="manual-percent"][data-percent="-10"]');
+  await submit('[data-form="weight-preview"]');
+  click('[data-action="cell"][data-row="0"][data-col="1"]');
+  assert.equal($('[data-manual-field="percent"]').value,'-10','Inspecting a cell must preserve the chosen window change');
+  assert.equal($('[data-scope="window"]').getAttribute('aria-pressed'),'true');
+  assert.ok(!$('.weight-preview'));
+  await submit('[data-form="weight-preview"]');
+  assert.equal(previews.at(-1).request.value,0.9);
+  checks.push('selecting a cell preserves the chosen window percentage and scope while invalidating its preview');
+
+  click('[data-action="manual-scope"][data-scope="cell"]');
+  input('[data-manual-field="cellValue"]','0.123456789123');
+  await submit('[data-form="weight-preview"]');
+  click('[data-action="cell"][data-row="0"][data-col="2"]');
+  const nextCell=await api('/tensor?'+new URLSearchParams({name:firstPreview.tensor,row:0,col:2,rows:1,cols:1}));
+  assert.equal($('[data-scope="cell"]').getAttribute('aria-pressed'),'true');
+  assert.equal($('[data-manual-field="cellValue"]').value,String(nextCell.values[0][0]));
+  assert.ok(!$('.weight-preview'));
+  await submit('[data-form="weight-preview"]');
+  assert.deepEqual(previews.at(-1).request.indices,[0,2]);
+  assert.equal(previews.at(-1).request.value,nextCell.values[0][0]);
+  click('[data-action="manual-scope"][data-scope="window"]');
+  assert.equal($('[data-manual-field="percent"]').value,'-10');
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('selecting another weight keeps cell scope but replaces its requested value and target without mutating weights');
 
   deferPreview=true;
   $('[data-form="weight-preview"]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
@@ -192,6 +238,117 @@ save_file(tensors,str(p/'model.safetensors'))
     click('[data-tab="start"]');await idle();input('[data-field="relativePath"]',name);await submit('[data-form="open-path"]');
     click('[data-tab="explorer"]');await idle();
   }
+
+  await openCheckpoint('native-qwen3');
+  await submit('[data-form="weight-preview"]');
+  const summaryPreview=previews.at(-1),summaryStart=requests.length;
+  await fs.writeFile(summaryFailure,'fail once');
+  click('[data-action="weight-apply"]');await idle();
+  const summaryApply=applies.at(-1);
+  assert.equal(summaryApply.state_refresh_required,true);assert.equal(summaryApply.model,null);
+  assert.equal(summaryApply.session_id,summaryPreview.session_id);
+  assert.equal(summaryApply.revision,summaryPreview.revision+1);
+  assert.equal($('.manual-applied').dataset.sessionId,summaryApply.session_id);
+  assert.equal($('.manual-applied').dataset.revision,String(summaryApply.revision));
+  assert.match($('.manual-applied').textContent,/Change applied/);
+  assert.ok($('.manual-applied').textContent.includes(summaryApply.warning));
+  assert.ok(!$('.workspace-error'));assert.ok(!$('[data-action="weight-apply"]'));
+  assert.ok(!$('[data-action="refresh-manual-applied"]'));
+  assert.equal($('.head-actions [data-action="undo"]').disabled,true);
+  assert.equal(requests.slice(summaryStart).filter(request=>request.path==='/api/weight-apply').length,1);
+  assert.equal(requests.slice(summaryStart).filter(request=>request.path==='/api/state').length,0);
+  assert.equal((await api('/patch')).edits.length,summaryApply.changes);
+  checks.push('a real post-commit summary failure retains the successful Apply acknowledgment and reopen warning without retrying');
+
+  await openCheckpoint('native-qwen3');
+  assert.match(confirmations.at(-1),/discards the applied changes/);
+  await submit('[data-form="weight-preview"]');
+  const refreshPreview=previews.at(-1),refreshStart=requests.length;
+  deferApply=true;click('[data-action="weight-apply"]');
+  await waitUntil(() => releaseApply,'successful apply before a failed state refresh');
+  await fs.writeFile(summaryFailure,'fail once');
+  expectedFailures.push('GET /api/state 400');
+  releaseApply();releaseApply=null;await idle();
+  const refreshApply=applies.at(-1);
+  assert.equal(refreshApply.state_refresh_required,undefined);assert.ok(refreshApply.model);
+  assert.equal($('.manual-applied').dataset.sessionId,refreshPreview.session_id);
+  assert.equal($('.manual-applied').dataset.revision,String(refreshApply.revision));
+  assert.match($('.manual-applied').textContent,/Change applied.*current weights could not be read/s);
+  assert.ok(!$('.workspace-error'));assert.ok(!$('[data-action="weight-apply"]'));
+  const acknowledgedPatch=await api('/patch');
+  click('[data-action="refresh-manual-applied"]');await idle();
+  assert.match($('.manual-applied').textContent,new RegExp(`Applied ${refreshApply.changes} stored value changes`));
+  assert.equal($('.head-actions [data-action="undo"]').disabled,false);
+  assert.equal(requests.slice(refreshStart).filter(request=>request.path==='/api/weight-apply').length,1);
+  const afterReadRetry=await api('/patch');
+  assert.equal(afterReadRetry.revision,acknowledgedPatch.revision);
+  assert.deepEqual(afterReadRetry.edits,acknowledgedPatch.edits);
+  checks.push('a failed follow-up read cannot turn successful Apply into failure, and read retry never repeats the mutation');
+
+  await openCheckpoint('native-qwen3');
+  dismissErrors();await submit('[data-form="weight-preview"]');
+  const delayedApply=previews.at(-1);
+  assert.equal(delayedApply.revision,0);
+  deferApply=true;click('[data-action="weight-apply"]');
+  await waitUntil(() => releaseApply,'deferred actual apply response');
+  const appliedBeforeRefresh=await api('/state');
+  assert.equal(appliedBeforeRefresh.session_id,delayedApply.session_id);
+  assert.equal(appliedBeforeRefresh.model.revision,1);
+  const reopened=await api('/open',{path:'native-qwen3'});
+  assert.notEqual(reopened.session_id,delayedApply.session_id);
+  await api('/edit',{tensor:delayedApply.tensor,indices:[0,0],value:0.75,revision:reopened.model.revision});
+  const replacementPatch=await api('/patch');
+  assert.equal((await api('/state')).model.revision,1,'The new session deliberately has the same revision as the completed apply');
+  releaseApply();releaseApply=null;await idle();
+  assert.ok(!$('.manual-applied'),'An old apply cannot offer Undo for a different session with the same revision');
+  assert.doesNotMatch($('#toast-region').textContent,/Undo is available/);
+  const replacementAfterRefresh=await api('/patch');
+  assert.equal(replacementAfterRefresh.revision,replacementPatch.revision);
+  assert.deepEqual(replacementAfterRefresh.edits,replacementPatch.edits);
+  checks.push('an actual apply followed by same-checkpoint reopening cannot label the new session’s revision as its own change');
+
+  await openCheckpoint('native-qwen3');
+  await submit('[data-form="weight-preview"]');
+  const undoPreview=previews.at(-1);
+  click('[data-action="weight-apply"]');await idle();
+  assert.ok($('.manual-applied [data-action="undo"]'));
+  const nextSession=await api('/open',{path:'native-qwen3'});
+  await api('/edit',{tensor:undoPreview.tensor,indices:[0,0],value:0.625,revision:nextSession.model.revision});
+  const beforeStaleSessionUndo=await api('/patch');
+  assert.equal(beforeStaleSessionUndo.revision,1);
+  expectedFailures.push('POST /api/undo 409');
+  click('.manual-applied [data-action="undo"]');await idle();
+  assert.deepEqual(requests.findLast(request=>request.path==='/api/undo').payload,{session_id:undoPreview.session_id,revision:1});
+  const afterStaleSessionUndo=await api('/patch');
+  assert.equal(afterStaleSessionUndo.revision,beforeStaleSessionUndo.revision);
+  assert.deepEqual(afterStaleSessionUndo.edits,beforeStaleSessionUndo.edits);
+  assert.ok(!$('.manual-applied'));assert.ok($('.workspace-error'));
+  dismissErrors();
+  assert.equal($('#expert-choice').value,'routed:0','Rejected Undo refreshes the current session’s catalog');
+  checks.push('Undo this change sends the original session and refuses to undo an equal revision in a reopened checkpoint');
+
+  await submit('[data-form="weight-preview"]');
+  const laterPreview=previews.at(-1);
+  click('[data-action="weight-apply"]');await idle();
+  const beforeLaterEdit=await api('/state');
+  assert.equal(beforeLaterEdit.session_id,laterPreview.session_id);
+  await api('/edit',{tensor:laterPreview.tensor,indices:[0,1],value:0.875,revision:beforeLaterEdit.model.revision});
+  const beforeStaleRevisionUndo=await api('/patch');
+  expectedFailures.push('POST /api/undo 409');
+  click('.manual-applied [data-action="undo"]');await idle();
+  assert.deepEqual(requests.findLast(request=>request.path==='/api/undo').payload,{session_id:laterPreview.session_id,revision:beforeLaterEdit.model.revision});
+  const afterStaleRevisionUndo=await api('/patch');
+  assert.equal(afterStaleRevisionUndo.revision,beforeStaleRevisionUndo.revision);
+  assert.deepEqual(afterStaleRevisionUndo.edits,beforeStaleRevisionUndo.edits);
+  assert.ok(!$('.manual-applied'));assert.ok($('.workspace-error'));dismissErrors();
+  click('.head-actions [data-action="undo"]');await idle();
+  assert.deepEqual(requests.findLast(request=>request.path==='/api/undo').payload,{session_id:laterPreview.session_id,revision:beforeStaleRevisionUndo.revision});
+  const beforeRedo=await api('/state');
+  click('.head-actions [data-action="redo"]');await idle();
+  assert.deepEqual(requests.findLast(request=>request.path==='/api/redo').payload,{session_id:laterPreview.session_id,revision:beforeRedo.model.revision});
+  assert.deepEqual((await api('/patch')).edits,beforeStaleRevisionUndo.edits);
+  checks.push('stale Undo cannot remove a later edit in the same session; refreshed general Undo and Redo use current guards');
+
   await openCheckpoint('native-qwen3');
   assert.equal($('#expert-layer').value,'0');assert.equal($('#expert-choice').value,'routed:0');assert.equal($('#expert-component').value,'down',JSON.stringify({target:$('.manual-target').textContent,tensor:$('[data-tensor-picker]').value,options:[...$('#expert-component').options].map(option=>({value:option.value,selected:option.selected}))}));
   change('#expert-layer','1');await idle();change('#expert-choice','routed:3');await idle();change('#expert-component','up');await idle();
@@ -291,6 +448,16 @@ save_file(tensors,str(p/'model.safetensors'))
   checks.push('a raw oversized expert from an uncached layer stays selected instead of switching to a small norm');
 
   await openCheckpoint('many-tensors');
+  click('[data-action="manual-percent"][data-percent="-10"]');
+  deferPreview=true;
+  $('[data-form="weight-preview"]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await waitUntil(() => releasePreview,'deferred preview before selecting an equal-valued cell');
+  click('[data-action="cell"][data-row="0"][data-col="1"]');
+  assert.equal($('[data-manual-field="percent"]').value,'-10');
+  releasePreview();releasePreview=null;await idle();
+  assert.ok(!$('.weight-preview'));
+  checks.push('a late window preview stays invalid after selecting another coordinate with the same stored value');
+
   assert.equal($('[data-disclosure="sidebar-tensors"]').open,false);
   assert.equal(window.document.querySelectorAll('.tensor-item').length,200);
   assert.equal($('[data-tensor-picker]').options.length,200);

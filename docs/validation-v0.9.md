@@ -155,3 +155,28 @@ arbitrary content changes that preserve the complete filesystem signature.
 All 45 frozen model execution sources remain unchanged; this correction changes
 only the test and this validation note. Updated CI results remain separately
 observable in the PR checks.
+
+## Review corrections before the final source freeze
+
+The initial hosted reference and local reports above remain observations of their
+own source state. The subsequent review found and reproduced two UI defects:
+choosing another cell reset a negative window percentage, and refreshing after
+a same-checkpoint session replacement could attach the prior Apply confirmation
+to the replacement session. The corrected UI preserves window settings, refreshes
+coordinate-specific values, binds confirmation to the original session, and sends
+session/revision guards with Undo and Redo. New real-response DOM tests cover both
+races and verify that rejected stale mutations leave the patch unchanged.
+
+Backend review also strengthens explicit-operand validation, tokenizer inspection
+status changes, metadata checks surrounding proposal planning/commit, and the
+acknowledgment of a committed operation if a later state read fails. Unsupported
+configuration nesting and changes during catalog construction return no targets.
+Single-dataset and integration failures retain available observations and completed
+baselines as incomplete evidence, including through supported job/CLI callers.
+
+The final current-source reference uses attempt02 and remains separate from the
+[retained first hosted source](evidence/v0.9.0-attempt01-source-archive.json). The
+[local provenance note](local-v0.9-observations.md) distinguishes reported local
+results from independently reconstructable hosted source freezes. Browser ZIPs
+are temporary Actions artifacts; the durable model-reference asset does not
+include all eleven browser screenshots.

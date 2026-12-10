@@ -185,3 +185,32 @@ def test_invalid_or_misleading_partial_evidence_is_not_published(invalid):
         assert result["status"] == "failed" and result["result"] is None
     finally:
         jobs.close()
+
+
+@pytest.mark.parametrize("error_type,status", [(RuntimeError, "failed"), (KeyboardInterrupt, "cancelled"),
+                                               (InterruptedError, "cancelled"), (SystemExit, "failed")])
+def test_incomplete_single_dataset_evidence_survives_worker_failures_and_interruptions(error_type, status):
+    jobs = ResearchJobs()
+    partial = {"schema": "nwl-evaluation-report-v1", "status": status, "phase": "current", "aggregate": None,
+               "baseline": {"examples": [{"id": "observed", "completion": "retained answer"}]}}
+    restored = []
+
+    def interrupted(_check):
+        try:
+            error = error_type("comparison interrupted after its baseline")
+            error.partial_result = partial
+            raise error
+        finally:
+            restored.append(True)
+
+    try:
+        failed = jobs.submit("benchmark", "session", 0, interrupted)
+        result = finish(jobs, failed["id"])
+        assert restored == [True] and result["status"] == status
+        assert result["result"] == partial and result["result"]["aggregate"] is None
+        partial["baseline"]["examples"].clear()
+        assert jobs.get(failed["id"])["result"]["baseline"]["examples"]
+        next_job = jobs.submit("next", "session", 0, lambda _check: {"worker_survived": True})
+        assert finish(jobs, next_job["id"])["result"] == {"worker_survived": True}
+    finally:
+        jobs.close()

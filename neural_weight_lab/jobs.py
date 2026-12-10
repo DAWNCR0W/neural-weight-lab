@@ -22,7 +22,8 @@ def partial_evidence(exc):
     """Retain bounded incomplete study evidence without calling it success."""
     value = getattr(exc, "partial_result", None)
     if (not isinstance(value, dict) or value.get("schema") not in {
-            "nwl-replication-report-v1", "nwl-evaluation-suite-report-v1", "nwl-evaluation-suite-report-v2"}
+            "nwl-replication-report-v1", "nwl-evaluation-report-v1",
+            "nwl-evaluation-suite-report-v1", "nwl-evaluation-suite-report-v2"}
             or value.get("status") not in {"failed", "cancelled"}
             or "aggregate" not in value or value["aggregate"] is not None):
         return None
@@ -127,12 +128,12 @@ class ResearchJobs:
             # The runner commits its complete evidence before returning. A late
             # cancellation must not turn a committed experiment into 'cancelled'.
             result = runner(check_cancel)
-        except JobCancelled as exc:
+        except (JobCancelled, KeyboardInterrupt, InterruptedError) as exc:
             with self._lock:
                 partial = partial_evidence(exc)
                 job.update(status="cancelled", result=partial if partial and partial["status"] == "cancelled" else None,
                            error=str(exc), finished_at=_now())
-        except Exception as exc:
+        except BaseException as exc:
             with self._lock:
                 partial = partial_evidence(exc)
                 job.update(status="failed", result=partial if partial and partial["status"] == "failed" else None,

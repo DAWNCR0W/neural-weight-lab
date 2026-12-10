@@ -1,15 +1,15 @@
-name: Declared v0.9 runtime reference attempt01
+name: Declared v0.9 runtime reference attempt02
 
 on:
   push:
-    branches: [research/v09-runtime-reference-attempt01]
+    branches: [research/v09-runtime-reference-attempt02]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: declared-v09-runtime-reference-attempt01
+  group: declared-v09-runtime-reference-attempt02
   cancel-in-progress: false
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
     uses: ./.github/workflows/browser.yml
 
   integration:
-    if: github.ref == 'refs/heads/research/v09-runtime-reference-attempt01' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/research/v09-runtime-reference-attempt02' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -63,7 +63,7 @@ jobs:
           from pathlib import Path
           output = Path(os.environ['NWL_OUTPUT'])
           output.mkdir(parents=True, exist_ok=True)
-          observation = {'schema': 'nwl-v09-hosted-job-observation-v1', 'attempt': 'runtime-reference-attempt01',
+          observation = {'schema': 'nwl-v09-hosted-job-observation-v1', 'attempt': 'runtime-reference-attempt02',
               'repository': os.environ['GITHUB_REPOSITORY'], 'run_id': os.environ['GITHUB_RUN_ID'],
               'source_commit': os.environ['GITHUB_SHA'], 'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
               'job': os.environ['GITHUB_JOB'], 'ref': os.environ['GITHUB_REF'],
@@ -86,7 +86,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v09-runtime-attempt01-integration-${{ matrix.model }}-${{ github.run_id }}
+          name: v09-runtime-attempt02-integration-${{ matrix.model }}-${{ github.run_id }}
           path: ${{ runner.temp }}/nwl-runtime-evidence/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

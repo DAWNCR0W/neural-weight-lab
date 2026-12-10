@@ -20,11 +20,11 @@ from v08_reference_contract import (
 class RuntimeReferenceContract:
     """Bind one declared release to the same fixed engineering protocol."""
 
-    def __init__(self, version, slug, declaration, script_files):
+    def __init__(self, version, slug, declaration, script_files, *, attempt="runtime-reference-attempt01"):
         self.version = version
         self.schema = f"nwl-{slug}-runtime-reference-v1"
         self.plan_schema = f"nwl-{slug}-runtime-plan-v1"
-        self.attempt = "runtime-reference-attempt01"
+        self.attempt = attempt
         self.declaration = declaration
         self.script_files = tuple(script_files)
 
