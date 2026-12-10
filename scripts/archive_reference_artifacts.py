@@ -31,6 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "DAWNCR0W/neural-weight-lab"
 SCHEMA = "nwl-workflow-artifact-archive-v1"
 RUNTIME_RELEASES = {"0.8.0": "v08", "0.9.0": "v09"}
+V09_SOURCE_RECOVERY = "docs/evidence/v0.9.0-runtime-source-recovery.json"
+V09_RECOVERY_RUN = "48478663439"
+V09_RECOVERY_COMMIT = "8bf3b2125268f0a3b0a5d3fe9a1af65660454804"
+V09_RECOVERY_PATH = ".github/workflows/runtime-reference-v09.yml"
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_ARTIFACT_BYTES = 256 * 1024 * 1024
@@ -75,6 +79,13 @@ The manifest is versioned release metadata supplied after the workflow finished.
 Its complete/current-run assertions refer to the named workflow run, not to the
 later release job's commit or job ID. No authentication token or download URL is
 included in this archive. See ATTRIBUTION.md and the original notices for terms.
+
+When runtime-source-recovery.json is present, the named original v0.9 artifacts
+lack exactly one hidden workflow source because Actions omitted hidden files.
+The supplement and recovered-sources/ retain its exact bytes from the frozen
+source commit, checked against every original frozen plan and all other stored
+source files. This separate transport repair never changes an original ZIP,
+replaces a present source, reruns inference or relabels an observation.
 """
 
 ATTRIBUTION = """# Attribution and original material terms
@@ -240,7 +251,79 @@ def _member_path(info):
     return normalized
 
 
-def validate_zip(path, entry, manifest):
+
+def validate_source_recovery(path, manifest, source_hashes=None):
+    """Validate the one declared hidden-source omission, never a generic repair."""
+    content = read_regular(path, MAX_MANIFEST_BYTES)
+    value = _json(content)
+    fields = {"schema", "version", "repository", "run_id", "source_commit", "path",
+              "bytes", "sha256", "content", "source_url", "reason"}
+    source_url = f"https://raw.githubusercontent.com/{REPOSITORY}/{V09_RECOVERY_COMMIT}/{V09_RECOVERY_PATH}"
+    if (manifest.get("version") != "0.9.0" or manifest.get("repository") != REPOSITORY
+            or manifest.get("run_id") != V09_RECOVERY_RUN or manifest.get("source_commit") != V09_RECOVERY_COMMIT
+            or not isinstance(value, dict) or set(value) != fields
+            or value.get("schema") != "nwl-runtime-source-recovery-v1"
+            or any(value.get(key) != manifest[key] for key in ("version", "repository", "run_id", "source_commit"))
+            or value.get("path") != V09_RECOVERY_PATH or value.get("source_url") != source_url
+            or type(value.get("bytes")) is not int or not 1 <= value["bytes"] <= MAX_MANIFEST_BYTES
+            or not isinstance(value.get("sha256"), str) or re.fullmatch(r"[0-9a-f]{64}", value["sha256"]) is None
+            or not isinstance(value.get("content"), str) or "\x00" in value["content"]
+            or not isinstance(value.get("reason"), str) or not 1 <= len(value["reason"].strip()) <= 4096):
+        raise ValueError("Source recovery is restricted to the declared v0.9 run, commit and single hidden workflow")
+    recovered = value["content"].encode("utf-8")
+    if len(recovered) != value["bytes"] or digest(recovered) != value["sha256"]:
+        raise ValueError("Recovered source bytes differ from their declared identity")
+    if source_hashes is not None and source_hashes.get(V09_RECOVERY_PATH) != value["sha256"]:
+        raise ValueError("Recovered source differs from the complete frozen implementation")
+    return value, content
+
+
+def verify_runtime_source_members(records, source_members, manifest, model, recovery):
+    """Check all 45 v0.9 frozen sources; allow only the declared absent workflow."""
+    if set(records) != {"plan", "summary"}:
+        raise ValueError("The v0.9 original artifact must retain its frozen plan and summary")
+    plan, summary = records["plan"], records["summary"]
+    if (not isinstance(plan, dict) or not isinstance(summary, dict)
+            or plan.get("schema") != "nwl-v09-runtime-plan-v1" or plan.get("version") != "0.9.0"
+            or plan.get("model_key") != model or summary.get("model_key") != model
+            or summary.get("schema") != "nwl-v09-runtime-reference-v1" or summary.get("version") != "0.9.0"
+            or summary.get("status") != "completed" or summary.get("plan") != plan
+            or summary.get("plan_sha256") != digest(canonical(plan))):
+        raise ValueError("The original v0.9 source plan differs from its completed summary")
+    retained = _json(read_regular(ROOT / f"docs/evidence/v0.9.0-runtime-{model}.json", MAX_MEMBER_BYTES))
+    if retained != summary:
+        raise ValueError("The retained v0.9 model record differs from its original artifact")
+    declared = plan.get("source_code_sha256")
+    if (not isinstance(declared, dict) or len(declared) != 45
+            or any(not isinstance(name, str) or re.fullmatch(r"[A-Za-z0-9_.@/-]+", name) is None
+                   or PurePosixPath(name).is_absolute() or PurePosixPath(name).as_posix() != name
+                   or any(part in {".", ".."} for part in PurePosixPath(name).parts)
+                   or not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+                   for name, value in declared.items())):
+        raise ValueError("The v0.9 frozen source inventory must contain all 45 exact source identities")
+    if set(source_members) - set(declared):
+        raise ValueError("The original artifact contains an undeclared frozen source")
+    for name, actual in source_members.items():
+        if actual["sha256"] != declared[name]:
+            raise ValueError("An original frozen source differs from its declared hash: " + name)
+    missing = set(declared) - set(source_members)
+    recovered = []
+    if recovery is not None:
+        if missing != {V09_RECOVERY_PATH}:
+            raise ValueError("Source recovery cannot replace a present file or repair another missing source")
+        if (manifest["run_id"] != V09_RECOVERY_RUN or manifest["source_commit"] != V09_RECOVERY_COMMIT
+                or recovery["path"] != V09_RECOVERY_PATH or recovery["sha256"] != declared[V09_RECOVERY_PATH]):
+            raise ValueError("The recovered workflow differs from the original frozen source plan")
+        recovered = [{"path": V09_RECOVERY_PATH, "bytes": recovery["bytes"], "sha256": recovery["sha256"],
+                      "source_commit": recovery["source_commit"], "source_url": recovery["source_url"]}]
+    elif missing:
+        raise ValueError("An original v0.9 frozen source is missing without the declared recovery")
+    return {"schema": "nwl-runtime-source-archive-verification-v1", "declared_files": len(declared),
+            "original_files": len(source_members), "recovered_files": recovered,
+            "all_source_hashes_verified": True, "plan_sha256": summary["plan_sha256"],
+            "source_inventory_sha256": digest(canonical(declared))}
+
+def validate_zip(path, entry, manifest, recovery=None):
     if entry["name"] not in expected_artifacts(manifest["version"], manifest["run_id"]):
         raise ValueError("Original artifact name does not identify a declared workflow role")
     if manifest["version"] == "0.6.0":
@@ -258,6 +341,8 @@ def validate_zip(path, entry, manifest):
         raise ValueError("Original artifact ZIP size or SHA-256 differs from its verified manifest")
     members, total, names, files, observation = [], 0, set(), set(), None
     generation_models, integration_models, integration_freezes = set(), set(), []
+    runtime_records, runtime_sources = {}, {}
+    runtime_prefix = f"integration/{expected_model}/"
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         listed = archive.infolist()
         if not 1 <= len(listed) <= MAX_MEMBERS:
@@ -290,6 +375,14 @@ def validate_zip(path, entry, manifest):
             if "\x00" in text:
                 raise ValueError("Binary content is not allowed in raw evidence text records")
             members.append({"path": info.filename, "bytes": len(value), "sha256": digest(value)})
+            if manifest["version"] == "0.9.0":
+                if name == runtime_prefix + "frozen-plan.json":
+                    runtime_records["plan"] = _json(value)
+                elif name == runtime_prefix + "summary.json":
+                    runtime_records["summary"] = _json(value)
+                elif name.startswith(runtime_prefix + "sources/"):
+                    source_name = name.removeprefix(runtime_prefix + "sources/")
+                    runtime_sources[source_name] = {"bytes": len(value), "sha256": digest(value)}
             if name == "workflow-job-observation.json":
                 observation = _json(value)
             parts = PurePosixPath(name).parts
@@ -324,8 +417,12 @@ def validate_zip(path, entry, manifest):
     # promoted by this durability operation.
     if digest(read_regular(path)) != entry["sha256"]:
         raise ValueError("Original artifact changed while its members were verified")
-    return {**entry, "member_count": len(listed), "uncompressed_bytes": total,
-            "files": sorted(members, key=lambda item: item["path"])}
+    result = {**entry, "member_count": len(listed), "uncompressed_bytes": total,
+              "files": sorted(members, key=lambda item: item["path"])}
+    if manifest["version"] == "0.9.0":
+        result["source_verification"] = verify_runtime_source_members(
+            runtime_records, runtime_sources, manifest, expected_model, recovery)
+    return result
 
 
 def download_artifact(entry, repository, destination):
@@ -400,6 +497,10 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
         raise FileExistsError("An existing raw evidence release asset cannot be overwritten")
     checksums = verify_distributions(output.parent, version)
     local_artifacts = _directory(local_artifacts) if local_artifacts is not None else None
+    recovery, original_recovery = None, None
+    if (version == "0.9.0" and manifest["run_id"] == V09_RECOVERY_RUN
+            and manifest["source_commit"] == V09_RECOVERY_COMMIT):
+        recovery, original_recovery = validate_source_recovery(ROOT / V09_SOURCE_RECOVERY, manifest)
     records, originals = [], {}
     with tempfile.TemporaryDirectory(prefix="nwl-raw-archive-", dir=output.parent) as temporary:
         temporary = Path(temporary)
@@ -412,8 +513,11 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
                 content = read_regular(local_artifacts / name)
                 with destination.open("xb") as stream:
                     stream.write(content)
-            records.append(validate_zip(destination, entry, manifest))
+            records.append(validate_zip(destination, entry, manifest, recovery) if version == "0.9.0"
+                           else validate_zip(destination, entry, manifest))
             originals["artifacts/" + name] = destination
+        if version == "0.9.0" and len({item["source_verification"]["source_inventory_sha256"] for item in records}) != 1:
+            raise ValueError("The three v0.9 original artifacts disagree on their complete frozen source inventory")
         verification = {"schema": "nwl-raw-archive-verification-v1", "version": version,
             "repository": manifest["repository"], "run_id": manifest["run_id"], "source_commit": manifest["source_commit"],
             "original_manifest_sha256": digest(original_manifest), "original_archives_unchanged": True,
@@ -421,6 +525,12 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
         ready = temporary / "release.zip"
         metadata = {"workflow-artifacts.json": original_manifest, "archive-verification.json": canonical(verification) + b"\n",
                     "README.md": README.encode(), "ATTRIBUTION.md": ATTRIBUTION.encode()}
+        if recovery is not None:
+            verification["source_recovery"] = {"path": V09_SOURCE_RECOVERY, "sha256": digest(original_recovery),
+                "recovered_path": V09_RECOVERY_PATH, "original_zip_members_unchanged": True}
+            metadata["archive-verification.json"] = canonical(verification) + b"\n"
+            metadata["runtime-source-recovery.json"] = original_recovery
+            metadata["recovered-sources/" + V09_RECOVERY_PATH] = recovery["content"].encode("utf-8")
         with zipfile.ZipFile(ready, "x", compression=zipfile.ZIP_STORED, allowZip64=False) as archive:
             for name in sorted(set(metadata) | set(originals)):
                 content = metadata[name] if name in metadata else read_regular(originals[name])
@@ -436,6 +546,8 @@ def archive_artifacts(manifest_path, version, output, local_artifacts=None):
                 raise ValueError("Outer evidence metadata differs from its verified source")
         if read_regular(manifest_path, MAX_MANIFEST_BYTES) != original_manifest or verify_distributions(output.parent, version) != checksums:
             raise ValueError("Release inputs changed during raw archive preparation")
+        if recovery is not None and read_regular(ROOT / V09_SOURCE_RECOVERY, MAX_MANIFEST_BYTES) != original_recovery:
+            raise ValueError("Source recovery supplement changed during raw archive preparation")
         outer_hash = digest(read_regular(ready, MAX_TOTAL_ARTIFACT_BYTES + 16 * 1024 * 1024))
         new_checksums = temporary / "SHA256SUMS.txt"
         new_checksums.write_bytes(checksums + f"{outer_hash}  {output.name}\n".encode())

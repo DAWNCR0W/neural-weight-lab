@@ -24,6 +24,11 @@ _BUNDLE_SPEC = importlib.util.spec_from_file_location(
 _BUNDLE_MODULE = importlib.util.module_from_spec(_BUNDLE_SPEC)
 _BUNDLE_SPEC.loader.exec_module(_BUNDLE_MODULE)
 
+_ARCHIVE_SPEC = importlib.util.spec_from_file_location(
+    "nwl_release_raw_archival", Path(__file__).with_name("archive_reference_artifacts.py"))
+_ARCHIVE_MODULE = importlib.util.module_from_spec(_ARCHIVE_SPEC)
+_ARCHIVE_SPEC.loader.exec_module(_ARCHIVE_MODULE)
+
 # Resolve sibling scripts for both direct CLI execution and isolated imports.
 _SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
 sys.path.insert(0, _SCRIPT_DIRECTORY)
@@ -281,7 +286,8 @@ def main():
             "docs/v0.9-runtime-reference.md", "scripts/v09_reference_contract.py",
             "scripts/validate_v09_reference.py", "scripts/runtime_reference_contract.py",
             "scripts/runtime_reference_runner.py", ".github/workflows/runtime-reference-v09.yml",
-            "tests/expert_fixtures.py", "tests/ui/make_expert_model.py", "tests/ui/manual-weights.mjs"))
+            "tests/expert_fixtures.py", "tests/ui/make_expert_model.py", "tests/ui/manual-weights.mjs",
+            "scripts/publish_v09_reference_records.py", ".github/workflows/publish-v09-reference.yml"))
         for model in _V09_CONTRACT.MODELS:
             name = f"docs/evidence/v0.9.0-runtime-{model}.json"
             record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
@@ -289,6 +295,11 @@ def main():
                 raise ValueError("The current reference file has a mismatched model identity")
             _V09_CONTRACT.verify_record(record, root)
             required.add(prefix + name)
+        runtime_manifest, _ = _ARCHIVE_MODULE.validate_manifest(
+            evidence_root / "v0.9.0-workflow-artifacts.json", version)
+        _ARCHIVE_MODULE.validate_source_recovery(
+            root / _ARCHIVE_MODULE.V09_SOURCE_RECOVERY, runtime_manifest, _V09_CONTRACT.source_identity(root))
+        required.add(prefix + _ARCHIVE_MODULE.V09_SOURCE_RECOVERY)
     try:
         payload, evidence_files = _BUNDLE_MODULE.verify_bundle(evidence_root / "v0.6.0-generation-suite-summary.json")
         declaration_bytes = _BUNDLE_MODULE.read_regular(root / _BUNDLE_MODULE.HOSTED_DECLARATION)

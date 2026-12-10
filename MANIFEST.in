@@ -4,6 +4,7 @@ include .github/workflows/reference-recovery.yml
 include .github/workflows/linked-reference.yml
 include .github/workflows/runtime-reference.yml
 include .github/workflows/runtime-reference-v09.yml
+include .github/workflows/publish-v09-reference.yml
 include .github/workflows/browser.yml
 recursive-include docs *.md
 recursive-include docs/images *.png
