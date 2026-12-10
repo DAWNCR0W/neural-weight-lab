@@ -89,3 +89,36 @@ Historical v0.8 source and results are preserved in an immutable source archive.
 The v0.8 protocol verifies its historical bytes; v0.9 requires a fresh complete
 source inventory. This keeps prior evidence verifiable without falsely
 relabelling it as the new implementation.
+
+<!-- nwl-v09-hosted-reference-48478663439:start -->
+## Observed hosted execution
+
+[Hosted run 48478663439](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48478663439) completed all three source-frozen model jobs.
+The [hosted reference results](v0.9-runtime-reference.md#observed-hosted-reference)
+retain the actual paired counts, scores, unchanged answers and source identities.
+Publication does not run model inference or convert repeated fixtures into an
+independent model-quality study.
+
+The [hosted Chromium report](evidence/v0.9.0-browser-report.json) passed
+**13 functional groups and 20 route/viewport checks**
+in Chrome 158.0.8127.88 with Playwright 1.65.3
+in 30.772 seconds. All 11 original screenshot
+SHA-256 values match the retained report. The
+[browser artifact identity](evidence/v0.9.0-browser-artifact.json) binds the original
+ZIP, report digest, reference run and source commit.
+
+The rendered expert checks cover actual layer/expert selection, preview scope,
+the exact applied window, an untouched neighboring expert, comparison, Undo and
+single-cell editing on the untrained native fixture. These remain bounded
+Chromium checks rather than pretrained quality or all-device certification.
+
+### Disclosed source transport recovery
+
+The original actions/upload-artifact@v4 upload omitted the nested .github directory because include-hidden-files was not enabled. Exactly one declared source file is absent from each original model ZIP. Its exact UTF-8 bytes were recovered from the frozen source commit, checked against all three pre-forward plans and the current 45-file source inventory, and retained separately. Original ZIP bytes were not changed.
+
+The [recovery supplement](evidence/v0.9.0-runtime-source-recovery.json) and
+[original artifact manifest](evidence/v0.9.0-workflow-artifacts.json) make this
+distinction explicit. All 45 model execution sources remain byte-identical.
+Publication helpers, archival checks and documentation add no new inference
+observations and do not relabel earlier local or historical runs.
+<!-- nwl-v09-hosted-reference-48478663439:end -->

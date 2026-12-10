@@ -1,0 +1,29 @@
+{
+  "artifact_set_complete": true,
+  "artifacts": [
+    {
+      "bytes": 325817,
+      "id": 16368718575,
+      "name": "v09-runtime-attempt01-integration-gpt2-48478663439",
+      "sha256": "8ec0541038e2875ce9ea6f3aa5130d1f0265e68fd0e7d3ca746d84bc6d5fc7bc"
+    },
+    {
+      "bytes": 327901,
+      "id": 16370235044,
+      "name": "v09-runtime-attempt01-integration-qwen2.5-48478663439",
+      "sha256": "c771b04206c84357a21156ec7314e59bf76fe654b5f5919f89cbeaa79919d7b0"
+    },
+    {
+      "bytes": 329376,
+      "id": 16369323951,
+      "name": "v09-runtime-attempt01-integration-smollm2-48478663439",
+      "sha256": "c33746ab948396c652abdd0449b1b5e5fe53cf183f323adbd2aa94dd8ff42e4b"
+    }
+  ],
+  "current_run_verified": true,
+  "repository": "DAWNCR0W/neural-weight-lab",
+  "run_id": "48478663439",
+  "schema": "nwl-workflow-artifact-archive-v1",
+  "source_commit": "8bf3b2125268f0a3b0a5d3fe9a1af65660454804",
+  "version": "0.9.0"
+}

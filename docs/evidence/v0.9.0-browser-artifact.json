@@ -1,0 +1,12 @@
+{
+  "bytes": 1844146,
+  "id": 16369735093,
+  "name": "rendered-browser-48478663439",
+  "report_sha256": "7e3df3707bbf4caca963c33930efdafa21d730a2290c35860f3de85c8b32f3db",
+  "repository": "DAWNCR0W/neural-weight-lab",
+  "run_id": "48478663439",
+  "schema": "nwl-observed-browser-artifact-v1",
+  "screenshots_verified": 11,
+  "sha256": "1b5e23403a315dc87f821a488f903bac979924ff31e766343295af10f3d62289",
+  "source_commit": "8bf3b2125268f0a3b0a5d3fe9a1af65660454804"
+}
