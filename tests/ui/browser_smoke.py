@@ -105,6 +105,11 @@ def main():
                     return response.json()
 
                 def screenshot(name):
+                    dismiss = page.get_by_role("button", name="Dismiss notification", exact=True)
+                    while dismiss.count():
+                        dismiss.first.click()
+                    page.evaluate("window.scrollTo(0, 0)")
+                    page.wait_for_function("window.scrollX === 0 && window.scrollY === 0")
                     path = output / name
                     page.screenshot(path=str(path), full_page=True)
                     report["screenshots"].append({"file": name, "sha256": file_hash(path)})

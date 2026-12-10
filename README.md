@@ -112,6 +112,13 @@ and [current-source public-model reference](docs/v0.8-runtime-reference.md)
 separate software checks from capability research. The release also gates on
 real Chromium common-flow and responsive verification.
 
+The frozen v0.8 implementation passes **1,058 local Python tests without skips**
+and **57 real-backend DOM groups**. The hosted browser passes **7 functional
+groups and 16 route/viewport checks**. Pinned GPT-2, SmolLM2 and Qwen2.5 each pass
+the eight native integration and seven comparison/source/restoration checks.
+Their fixed test edits do not improve or change the returned diagnostic answers;
+the complete unchanged and negative observations are retained in the reference.
+
 The advanced tool groups retain multiple-choice evaluation, cumulative edit campaigns, fixed-condition replication, sensitivity and activation interventions, SAE training/import/evaluation, semantic hypotheses and independent framework comparisons. Jobs run sequentially, can be cancelled cooperatively, and retain measured evidence with explicit persistence status.
 
 The complete v0.7 local optional environment passes **978 Python tests with no
@@ -355,11 +362,11 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 pytest
 python -m build
 ```
 
-Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eight native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.
+Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eleven native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [v0.7 validation record](docs/validation-v0.7.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM suite. Historical [v0.6](docs/validation-v0.6.md), [v0.5](docs/validation-v0.5.md), [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records retain their recorded source identities. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
+See the [v0.8 validation record](docs/validation-v0.8.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM and rendered-browser suites. Historical [v0.7](docs/validation-v0.7.md), [v0.6](docs/validation-v0.6.md), [v0.5](docs/validation-v0.5.md), [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records retain their recorded source identities. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
 
 ## Operational boundaries
 

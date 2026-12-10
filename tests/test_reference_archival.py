@@ -141,6 +141,50 @@ def test_original_archives_are_preserved_deterministically_and_checksums_extende
         archival.archive_artifacts(path, version, output, local)
 
 
+def test_v08_frozen_static_sources_are_verified_and_preserved_exactly(archival, monkeypatch, tmp_path):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", "0.8.0")
+    entry = manifest["artifacts"][0]
+    original_path = local / (entry["name"] + ".zip")
+    with zipfile.ZipFile(original_path) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    prefix = "integration/gpt2/sources/neural_weight_lab/static/"
+    sources = {prefix + "app.js": b'export const label = "Frozen source";\n',
+               prefix + "styles.css": b"body { color: #111; }\n",
+               prefix + "index.html": b"<!doctype html><title>Frozen source</title>\n",
+               prefix + "mark.svg": b'<svg xmlns="http://www.w3.org/2000/svg"><title>Frozen source</title></svg>\n'}
+    _rewrite_artifact(archival, path, local, manifest, entries + list(sources.items()))
+    original = original_path.read_bytes()
+    result = archival.archive_artifacts(path, "0.8.0", output, local)
+    assert result["original_archives_unchanged"] is True and result["inference_executed"] is False
+    with zipfile.ZipFile(output) as outer:
+        assert outer.read("artifacts/" + entry["name"] + ".zip") == original
+        verification = json.loads(outer.read("archive-verification.json"))
+    observed = next(item for item in verification["artifacts"] if item["name"] == entry["name"])
+    observed_files = {item["path"]: item for item in observed["files"]}
+    for name, value in sources.items():
+        assert observed_files[name] == {"path": name, "bytes": len(value), "sha256": archival.digest(value)}
+
+
+@pytest.mark.parametrize("suffix", [".js", ".css", ".html", ".svg"])
+@pytest.mark.parametrize("change", ["invalid_utf8", "nul", "member_size"])
+def test_v08_static_sources_still_require_bounded_utf8_text(archival, monkeypatch, tmp_path, suffix, change):
+    path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", "0.8.0")
+    entry = manifest["artifacts"][0]
+    with zipfile.ZipFile(local / (entry["name"] + ".zip")) as archive:
+        entries = [(name, archive.read(name)) for name in archive.namelist()]
+    value = {"invalid_utf8": b"source\xff", "nul": b"source\x00", "member_size": b"a" * 4097}[change]
+    if change == "member_size":
+        monkeypatch.setattr(archival, "MAX_MEMBER_BYTES", 4096)
+    name = "integration/gpt2/sources/neural_weight_lab/static/fixture" + suffix
+    _rewrite_artifact(archival, path, local, manifest, entries + [(name, value)])
+    original_checksums = (output.parent / "SHA256SUMS.txt").read_bytes()
+    reason = {"invalid_utf8": "text records", "nul": "Binary content", "member_size": "expanded size"}[change]
+    with pytest.raises(ValueError, match=reason):
+        archival.archive_artifacts(path, "0.8.0", output, local)
+    assert not output.exists()
+    assert (output.parent / "SHA256SUMS.txt").read_bytes() == original_checksums
+
+
 @pytest.mark.parametrize("version", ["0.6.0", "0.7.0", "0.8.0"])
 def test_windows_crlf_markers_preserve_original_checksum_prefix_and_artifact_bytes(archival, monkeypatch, tmp_path, version):
     path, local, output, manifest = _fixture(archival, monkeypatch, tmp_path / "fixture", version)

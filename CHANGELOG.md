@@ -13,6 +13,8 @@ three native MoE families, and expose termination-aware generated-answer evidenc
   one dataset and fixed suites. Existing scoring, fingerprints and statistics
   remain unchanged, with unknown legacy reasons kept explicit.
 - Context-bound numerical editor drafts and precise keyboard/cursor restoration.
+- Successful-read-only tensor/window navigation and explicit clearing of stale
+  numerical views after a failed post-edit refresh.
 - Real Chromium common-flow and responsive checks as an additional release gate.
 - Current-source public-model engineering records with fixed inputs and edits;
   previous benchmark observations retain their original source provenance.

@@ -20,7 +20,56 @@ termination evidence visible without changing historical scoring.
   observations retain negative and unchanged effects; no gain is required.
 - Whole-project Ruff, the repository English-language guard and whitespace.
 
-The release record below is completed from observed executions before merging.
+## Observed executions
+
+The full local suite on the frozen implementation passed **1,058 tests**, with
+no skips, in 73.50 seconds. This includes actual optional TransformerLens and
+evaluation-harness execution. The real-backend DOM runner passed **57 groups**;
+the separate generated-answer renderer checks also passed. Release-archive
+regressions added after the freeze are checked separately; these counts are not
+pooled with repetitions in other environments.
+
+[Hosted reference run 48456171628](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48456171628)
+completed successfully on attempt 1 at implementation commit
+`639b3248e1b767c8a482c2a69c712bd54fd4686a`. Each model worker froze 39
+implementation/protocol files before its first forward. The independent verifier
+checked every recorded source hash against the release checkout after download.
+
+| Pinned public checkpoint | Native integration checks | Comparison, source and restoration checks | Worker execution time |
+| --- | ---: | ---: | ---: |
+| GPT-2 | 8 / 8 | 7 / 7 | 18.652 s |
+| SmolLM2-135M-Instruct | 8 / 8 | 7 / 7 | 16.608 s |
+| Qwen2.5-0.5B-Instruct | 8 / 8 | 7 / 7 | 49.863 s |
+
+These durations describe the fixed engineering worker on its hosted CPU runner;
+they are not serving-throughput or hardware-comparison benchmarks. Exact raw
+records and the frozen protocol are linked in the
+[reference report](v0.8-runtime-reference.md#observed-hosted-results).
+
+### Rendered browser
+
+The same hosted run passed **7 functional groups** and **16 route/viewport
+checks** in Chrome 158.0.8127.107 with Playwright 1.65.3. Start, Weights, Compare
+effects and Guided edit were checked at 1440, 768, 390 and 320 CSS pixels. The
+runner observed no document-level horizontal overflow, JavaScript exceptions or
+failed requests. Actual edits, undo, preserved drafts, keyboard focus, generated
+answers and the original checkpoint hashes were checked through a running
+application.
+
+The [exact browser report](evidence/v0.8.0-browser-report.json) and
+[observed artifact identity](evidence/v0.8.0-browser-artifact.json) are retained
+in the repository and source distribution. The original eight screenshots are
+in [artifact 16359381958](https://github.com/DAWNCR0W/neural-weight-lab/actions/runs/48456171628/artifacts/16359381958),
+with 14-day Actions retention. Success notifications obscure parts of some
+original captures, so they are bounded visual evidence. The browser runner now
+dismisses those notifications through their visible controls and returns to the
+page top before later screenshot capture; the original report is not rewritten.
+
+The pull-request and main-branch workflows additionally gate the final checkout
+on Ubuntu/Windows core tests, the separately pinned optional integrations,
+rendered-browser execution, exact distribution contents and evidence archival.
+Their status remains visible in GitHub Actions; historical counts above describe
+the specific observed executions, not a sum across repeated CI jobs.
 
 ## Scope
 

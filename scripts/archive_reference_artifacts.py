@@ -38,7 +38,10 @@ MAX_UNCOMPRESSED_BYTES = 128 * 1024 * 1024
 MAX_MEMBERS = 4096
 MAX_COMPRESSION_RATIO = 1000
 DOWNLOAD_TIMEOUT_SECONDS = 60
-TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".log", ".py", ".toml", ".yml", ".yaml", ".sha256", ".in"}
+# Frozen package sources include the shipped web UI. These extensions still
+# pass the same bounded UTF-8, NUL, path and compression validation as records.
+TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".log", ".py", ".toml", ".yml", ".yaml", ".sha256", ".in",
+                 ".js", ".css", ".html", ".svg"}
 FORBIDDEN_SUFFIXES = {".safetensors", ".pt", ".pth", ".bin", ".gguf", ".onnx", ".ckpt", ".h5", ".hdf5",
                       ".npy", ".npz", ".pkl", ".pickle", ".parquet", ".arrow", ".zip", ".gz", ".tar"}
 MODEL_ASSET_NAMES = {"tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "config.json", "generation_config.json"}
