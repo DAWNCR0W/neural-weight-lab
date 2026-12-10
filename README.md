@@ -7,13 +7,27 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 | Start here | What you can do |
 |---|---|
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
-| **Weights** | Search tensors, inspect values, edit a coordinate or region, and undo changes |
+| **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
 
 Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
 
-> **Scope of v0.8.0:** Reversible edits with tracked local tokenizer inputs, tested native dense/MoE integration, and generated-answer comparisons that distinguish observed stopping from token limits. Related answers remain grouped as cases for uncertainty. These bounded checks do not establish every weight's meaning, broad model-quality gains or preservation of unmeasured abilities.
+> **Scope of v0.9.0:** Expert-oriented navigation for exact native MoE layouts and server-computed previews before numerical edits. A percentage changes the displayed weights, not an entire expert's strength or semantic ability. Generated-answer comparisons retain all current edits and distinguish observed stopping from token limits. These bounded checks do not establish broad model-quality gains or preservation of unmeasured abilities.
+
+### Choose an expert without knowing its tensor name
+
+Open **Weights**, select **Layer → Expert → Component**, and start with
+**Output weights**. Choose a percentage for the displayed window or a new value
+for one selected coordinate, then choose **Preview change → Apply**. The preview
+shows the exact scope, count and stored values. **Undo this change** and
+**Compare effects** are available immediately after applying.
+
+Native split layouts for Mixtral, Qwen2-MoE, Qwen3-MoE and Qwen3-Next have expert
+navigation. Qwen3-Next has storage/catalog coverage, not a new execution claim.
+Dense models use the same editor with a tensor selector. Unsupported layouts are
+explained without guessing expert boundaries. See the
+[complete expert workflow and scope](docs/expert-workbench.md).
 
 ## Quick start
 
@@ -103,6 +117,14 @@ Running a pretrained model requires `config.json`, tokenizer files, and the comp
 
 ## Research protocols and evidence
 
+v0.9 adds a layer/expert/component picker, a revision-bound numerical preview,
+atomic application and a direct Undo/Compare flow. Native saved-checkpoint tests
+cover exact layouts, the actual browser edits a small untrained MoE checkpoint,
+and the public-model reference repeats its fixed inputs on fresh full source
+identities. See the [v0.9 validation record](docs/validation-v0.9.md) and
+[current-source reference](docs/v0.9-runtime-reference.md). Historical evidence
+remains independently verifiable under its original source versions.
+
 v0.8 fixes a reproduced tokenizer-file override that could execute untracked
 external bytes, preserves numerical-editor drafts and focus, and exposes exact
 original/edited answers with token counts and stopping reasons. An answer that
@@ -140,6 +162,7 @@ The preserved **v0.6 hosted recovery-attempt03** verifies pinned GPT-2, SmolLM2-
 
 The original detailed v0.6 generation record remains unavailable, and local recovery-attempt02 remains incomplete after a Qwen process termination. Their disclosures and available evidence are preserved separately from completed attempt03. Recovery attempts are not pooled as independent samples.
 
+- [v0.9 release notes](docs/releases/v0.9.0.md), [validation scope](docs/validation-v0.9.md), [expert workflow](docs/expert-workbench.md), and [fixed engineering reference](docs/v0.9-runtime-reference.md).
 - [v0.8 release notes](docs/releases/v0.8.0.md), [validation scope](docs/validation-v0.8.md), [fixed engineering reference](docs/v0.8-runtime-reference.md), and [research decisions](docs/v0.8-research-sources.md).
 - [v0.7 release notes](docs/releases/v0.7.0.md), [validation scope](docs/validation-v0.7.md), [linked-case evaluation](docs/linked-evaluation.md), and [v0.7 research decisions](docs/v0.7-research-sources.md).
 - [v0.6 release notes](docs/releases/v0.6.0.md), [validation scope](docs/validation-v0.6.md), [guided UI workflows](docs/ui-workflows.md), and [generated-answer reference protocol](docs/generation-suite-reference-validation.md).
@@ -149,14 +172,14 @@ The original detailed v0.6 generation record remains unavailable, and local reco
 - [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
 - [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
 
-Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and `neural_weight_lab-0.8.0-reference-evidence.zip`. The new evidence asset retains three original hosted engineering ZIPs with exact digests and attribution. Model weights and caches are excluded. The v0.7 and v0.6 releases separately retain their original licensed research artifacts, while their immutable numerical bundles remain in the source distribution under their historical versions. See the [v0.8 protocol](docs/v0.8-runtime-reference.md), [linked-reference archive](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
+Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and `neural_weight_lab-0.9.0-reference-evidence.zip`. The evidence asset retains three original hosted engineering ZIPs with exact digests and attribution. Model weights and caches are excluded. Earlier releases separately retain their original artifacts, while their immutable numerical bundles and historical source identities remain in the source distribution. See the [v0.9 protocol](docs/v0.9-runtime-reference.md), [linked-reference archive](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
 
 Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-choice study](docs/multimodel-reference-validation.md) retain their original 23/32 unchanged result on different questions and a different scoring protocol. The [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) also remain bound to their recorded source versions. Negative outcomes stay visible; old measurements are not silently relabeled as current-code evidence.
 
 ## What the interface supports
 
-1. **Weight browsing** — Search names, inspect dtype/shape/size, and view two-dimensional slices and heatmaps. Leading axes of higher-dimensional tensors are flattened into rows. Statistics describe the currently visible window.
-2. **Numerical editing** — Set a cell value directly, or add, scale, or zero a selected region. Stored values are rounded to the actual dtype. Supports Undo/Redo per change group and revision conflict checks.
+1. **Weight browsing** — Choose actual MoE layers, experts and components for supported layouts, or browse tensors directly. Inspect dtype/shape/size and view two-dimensional slices and heatmaps. Leading axes of higher-dimensional tensors are flattened into rows. Statistics describe the current window.
+2. **Numerical editing** — Preview one value or a percentage change to the displayed window, then apply separately. Server-computed previews show actual dtype rounding and are bound to the session, revision and exact request. Undo/Redo restores a complete change group. Advanced immediate add, scale and zero controls remain available.
 3. **Sensitivity** — Specify a prompt, target output, weight coordinate, and perturbation. Compare the `gradient × effective_delta` prediction with the measured score change after intervention.
 4. **Compare** — Choose one dataset, a fixed task suite, or multiple-choice likelihood. Enter structured rows or import files; optionally set native chat formatting for generation evaluation. Related inputs can use explicit case IDs and a joint case interval. Suites show equal-task normalized exact match, regressions and uncertainty, and retain completed tasks if interrupted. Task/group names are user labels, not automatically identified coding or mathematical abilities.
 5. **Candidate search** — Find coordinates with large absolute gradients of the mean evaluation score in the selected tensor. Select a candidate to continue with a real intervention experiment.

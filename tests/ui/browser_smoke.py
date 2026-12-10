@@ -1,4 +1,4 @@
-"""Rendered Chromium checks against a temporary real server and offline demo."""
+"""Rendered Chromium checks against real demo and native MoE checkpoints."""
 
 import argparse
 import hashlib
@@ -36,7 +36,7 @@ def main():
     python = os.environ.get("NWL_TEST_PYTHON", sys.executable)
     report = {"status": "running", "checks": [], "viewports": [], "screenshots": [],
               "playwright": importlib.metadata.version("playwright"),
-              "scope": "Real Chromium, offline synthetic demo, common flows and bounded responsive checks; no screen-reader or model-quality claim."}
+              "scope": "Real Chromium, offline synthetic demo and untrained native Qwen3-MoE checkpoint; common flows, expert editing and bounded responsive checks. No screen-reader or model-quality claim."}
     checks = report["checks"]
     started = time.monotonic()
     page = None
@@ -45,6 +45,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="nwl-browser-") as temporary:
         temporary = Path(temporary)
         models, workspace = temporary / "models", temporary / "workspace"
+        subprocess.run([python, str(ROOT / "tests/ui/make_expert_model.py"),
+                        str(models / "expert-fixture")], cwd=ROOT, check=True,
+                       capture_output=True, text=True, timeout=120)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
@@ -104,6 +107,16 @@ def main():
                     assert response.ok, f"Unexpected HTTP {response.status}: {route}"
                     return response.json()
 
+                def disclosure(name, opened=True):
+                    node = page.locator(f'details[data-disclosure="{name}"]')
+                    if node.evaluate("element => element.open") != opened:
+                        node.locator(":scope > summary").click()
+
+                def tensor_values(name, size=32):
+                    from urllib.parse import urlencode
+                    return api("/tensor?" + urlencode({"name": name, "row": 0, "col": 0,
+                                                       "rows": size, "cols": size}))["values"]
+
                 def screenshot(name):
                     dismiss = page.get_by_role("button", name="Dismiss notification", exact=True)
                     while dismiss.count():
@@ -117,6 +130,10 @@ def main():
                 page.goto(origin, wait_until="networkidle")
                 page.locator(".task-grid").wait_for()
                 navigate("explorer")
+                assert page.locator("#expert-choice").count() == 0
+                assert "Dense model" in page.locator("#expert-browser").inner_text()
+                disclosure("advanced-weight-tools")
+                disclosure("matrix-address")
                 field = page.locator('[data-form="edit"] input')
                 original = float(field.input_value())
                 field.fill("1.234")
@@ -156,6 +173,8 @@ def main():
                 assert not api("/patch")["edits"]
                 assert page.locator('[data-form="transform"] select').input_value() == "scale"
                 checks.append("Native form submission applies the actual rounded edit and undo restores weights")
+                disclosure("advanced-weight-tools", False)
+                disclosure("matrix-address", False)
                 navigate("compare")
                 page.locator('[data-research-form="run"] button[type="submit"]').click()
                 page.locator("#research-result .answer-review").wait_for(timeout=90000)
@@ -187,6 +206,109 @@ def main():
                         assert page.locator(".menu-toggle").evaluate("element => element === document.activeElement")
                 checks.append("Four common routes render without document overflow at 1440, 768, 390 and 320 CSS pixels")
                 checks.append("Mobile navigation closes with Escape and returns keyboard focus to its trigger")
+
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                navigate("start")
+                page.locator("#model-select").select_option("expert-fixture")
+                page.locator('[data-form="open"] button[type="submit"]').click()
+                idle()
+                navigate("explorer")
+                assert page.locator("#expert-component").input_value() == "down"
+                page.locator("#expert-layer").select_option("1")
+                idle()
+                page.locator("#expert-choice").select_option("routed:2")
+                idle()
+                page.locator("#expert-component").select_option("up")
+                idle()
+                page.locator("#expert-component").select_option("down")
+                idle()
+                target = "model.layers.1.mlp.experts.2.down_proj.weight"
+                neighbor = "model.layers.1.mlp.experts.3.down_proj.weight"
+                assert target in page.locator('[data-disclosure="component-metadata"]').text_content()
+                assert "Expert 2" in page.locator(".manual-target").inner_text()
+                before, neighbor_before = tensor_values(target), tensor_values(neighbor)
+                revision = api("/state")["model"]["revision"]
+                assert len(before) == 32 and len(before[0]) == 32
+                checks.append("Native MoE layer, expert and component selectors resolve the exact stored tensor")
+
+                page.locator('[data-action="manual-percent"][data-percent="5"]').click()
+                page.locator('[data-form="weight-preview"] button[type="submit"]').click()
+                idle()
+                page.locator(".weight-preview").wait_for()
+                assert api("/state")["model"]["revision"] == revision
+                assert not api("/patch")["edits"]
+                assert "256" in page.locator(".weight-preview").inner_text()
+                assert "1,024" in page.locator(".manual-target").inner_text()
+                page.locator('[data-manual-field="percent"]').fill("10")
+                assert page.locator('[data-action="weight-apply"]').count() == 0
+                page.locator('[data-action="manual-percent"][data-percent="5"]').click()
+                page.locator('[data-form="weight-preview"] button[type="submit"]').click()
+                idle()
+                page.locator('[data-action="weight-apply"]').click()
+                idle()
+                page.locator(".manual-applied").wait_for()
+                after = tensor_values(target)
+                for row in range(32):
+                    for col in range(32):
+                        expected = before[row][col]
+                        if row < 16 and col < 16:
+                            expected = struct.unpack("f", struct.pack("f", expected * 1.05))[0]
+                        assert after[row][col] == expected, (row, col, after[row][col], expected)
+                assert tensor_values(neighbor) == neighbor_before
+                edits = api("/patch")["edits"]
+                assert len(edits) == 256 and all(edit["tensor"] == target for edit in edits)
+                assert api("/state")["model"]["revision"] == revision + 1
+                checks.append("Preview does not edit; changed drafts invalidate Apply; apply changes only the displayed 256-value expert window with exact storage rounding")
+
+                page.locator('.manual-applied [data-tab="compare"]').click()
+                idle()
+                for index, (prompt, answer) in enumerate([("hello", " world"), ("good", " morning")]):
+                    if index:
+                        page.locator('[data-action="research-add-dataset"]').click()
+                    page.locator(f'[data-dataset-index="{index}"][data-dataset-field="prompt"]').fill(prompt)
+                    page.locator(f'[data-dataset-index="{index}"][data-dataset-field="answer"]').fill(answer)
+                page.locator('[data-research-form="run"] button[type="submit"]').click()
+                page.locator("#research-result .answer-review").wait_for(timeout=90000)
+                assert page.locator("#research-result .generation-diagnostics").count() == 1
+                checks.append("The expert edit opens a real original-versus-edited generated-answer comparison on the untrained native MoE fixture")
+                screenshot("expert-comparison-1440.png")
+                navigate("explorer")
+                assert "all current edits" in page.locator(".compare-scope-note").inner_text()
+                page.locator('.head-actions [data-action="undo"]').click()
+                idle()
+                assert tensor_values(target) == before
+                assert tensor_values(neighbor) == neighbor_before
+                assert not api("/patch")["edits"]
+                checks.append("One Undo restores the complete expert window and preserves the neighboring expert")
+
+                page.locator('[data-action="manual-scope"][data-scope="cell"]').click()
+                cell_value = before[0][0] + 0.001
+                page.locator('[data-manual-field="cellValue"]').fill(str(cell_value))
+                page.locator('[data-form="weight-preview"] button[type="submit"]').click()
+                idle()
+                page.locator('[data-action="weight-apply"]').click()
+                idle()
+                cell_edits = api("/patch")["edits"]
+                assert len(cell_edits) == 1 and cell_edits[0]["tensor"] == target
+                assert cell_edits[0]["indices"] == [0, 0]
+                page.locator('.manual-applied [data-action="undo"]').click()
+                idle()
+                assert tensor_values(target) == before and not api("/patch")["edits"]
+                checks.append("The one-weight flow edits exactly the selected coordinate and its contextual Undo restores it")
+
+                for width in [1440, 768, 390, 320]:
+                    page.set_viewport_size({"width": width, "height": 1000})
+                    page.locator('[data-action="manual-percent"][data-percent="5"]').click()
+                    page.locator('[data-form="weight-preview"] button[type="submit"]').click()
+                    idle()
+                    dimensions = page.evaluate("({document:document.documentElement.scrollWidth,viewport:innerWidth})")
+                    assert dimensions["document"] <= dimensions["viewport"] + 1, f"Expert preview overflow at {width}px: {dimensions}"
+                    report["viewports"].append({"width": width, "tab": "expert-preview", "page_overflow": False})
+                    if width <= 700:
+                        assert page.locator(".manual-controls").bounding_box()["y"] < page.locator(".manual-matrix").bounding_box()["y"]
+                    if width in [1440, 390]:
+                        screenshot(f"expert-preview-{width}.png")
+                checks.append("Expert selection, numerical scope and exact preview remain usable without document overflow at four widths; mobile editing precedes the matrix")
                 assert not errors, errors
                 assert {str(path.relative_to(models)): file_hash(path)
                         for path in models.rglob("*.safetensors")} == source_hashes

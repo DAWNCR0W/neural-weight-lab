@@ -1,0 +1,198 @@
+name: Publish verified v0.9 reference records
+
+on:
+  push:
+    branches: [ux/expert-workbench-v09-publication2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-v09-reference
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DAWNCR0W/neural-weight-lab' && github.ref == 'refs/heads/ux/expert-workbench-v09-publication2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      PYTHONUNBUFFERED: '1'
+      GH_PROMPT_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU verification environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research,dev]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==1.26.4' 'safetensors==0.8.0'
+          python -m pip check
+      - name: Compile and lint publication helpers before use
+        id: preflight
+        run: |
+          python -m compileall -q scripts/publish_v09_reference_records.py scripts/archive_reference_artifacts.py scripts/prepare_release.py tests/test_reference_archival.py
+          ruff check .
+      - name: Verify and retain the original hosted observations
+        id: records
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/publish_v09_reference_records.py --download --artifact-dir "$RUNNER_TEMP/nwl-v09-originals"
+      - name: Stage only the verified records and observed-result documentation
+        run: |
+          git add -- \
+            docs/evidence/v0.9.0-runtime-gpt2.json \
+            docs/evidence/v0.9.0-runtime-smollm2.json \
+            docs/evidence/v0.9.0-runtime-qwen2.5.json \
+            docs/evidence/v0.9.0-workflow-artifacts.json \
+            docs/evidence/v0.9.0-browser-report.json \
+            docs/evidence/v0.9.0-browser-artifact.json \
+            docs/v0.9-runtime-reference.md \
+            docs/validation-v0.9.md
+      - name: Verify historical records, source recovery, and repository policy
+        id: checks
+        run: |
+          pytest tests/test_runtime_reference_history.py tests/test_v08_reference.py tests/test_v08_reference_failures.py tests/test_reference_archival.py
+          python scripts/check_repository_language.py
+          ruff check .
+          git diff --check
+          git diff --cached --check
+      - name: Build and verify distribution bytes
+        id: package
+        run: |
+          python -m build
+          python scripts/prepare_release.py
+      - name: Retain the unchanged original model ZIPs in the release evidence asset
+        id: archive
+        run: |
+          python scripts/archive_reference_artifacts.py \
+            --manifest docs/evidence/v0.9.0-workflow-artifacts.json \
+            --version 0.9.0 \
+            --output dist/neural_weight_lab-0.9.0-reference-evidence.zip \
+            --local-artifacts "$RUNNER_TEMP/nwl-v09-originals"
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+      - name: Commit verified evidence to the authorized review branch
+        id: commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NWL_EXPECTED_HEAD: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts")
+          import v09_reference_contract as contract
+
+          root = Path.cwd()
+          sources = contract.source_identity(root)
+          expected_hash = "3bba990025454269a9f5fe655d08f18c5d385a2e1b33ac59a7ffb79282291df3"
+          if len(sources) != 45 or contract.digest(contract.canonical(sources)) != expected_hash:
+              raise SystemExit("Frozen implementation files changed during publication verification")
+          for model in contract.MODELS:
+              record = json.loads((root / f"docs/evidence/v0.9.0-runtime-{model}.json").read_bytes())
+              contract.verify_record(record, root)
+          allowed = {
+              "docs/evidence/v0.9.0-runtime-gpt2.json",
+              "docs/evidence/v0.9.0-runtime-smollm2.json",
+              "docs/evidence/v0.9.0-runtime-qwen2.5.json",
+              "docs/evidence/v0.9.0-workflow-artifacts.json",
+              "docs/evidence/v0.9.0-browser-report.json",
+              "docs/evidence/v0.9.0-browser-artifact.json",
+              "docs/v0.9-runtime-reference.md",
+              "docs/validation-v0.9.md",
+          }
+          staged = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
+          if set(filter(None, staged)) - allowed:
+              raise SystemExit("The evidence commit contains an unexpected path")
+          if subprocess.check_output(["git", "diff", "--name-only", "-z"]):
+              raise SystemExit("An unstaged tracked change exists after publication verification")
+          PY
+          branch='ux/expert-workbench-v09-publication2'
+          local_head="$(git rev-parse HEAD)"
+          remote_head="$(gh api "repos/DAWNCR0W/neural-weight-lab/git/ref/heads/$branch" --jq '.object.sha')"
+          if [[ "$local_head" != "$NWL_EXPECTED_HEAD" || "$remote_head" != "$NWL_EXPECTED_HEAD" ]]; then
+            echo "The review branch moved during verification; refusing to publish a stale commit."
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "All verified records are already identical; no duplicate evidence commit is needed."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'docs: retain verified v0.9 hosted observations'
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push https://github.com/DAWNCR0W/neural-weight-lab.git "HEAD:refs/heads/$branch"
+      - name: Retain publication job outcomes
+        if: always()
+        env:
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_PREFLIGHT: ${{ steps.preflight.outcome }}
+          NWL_RECORDS: ${{ steps.records.outcome }}
+          NWL_CHECKS: ${{ steps.checks.outcome }}
+          NWL_PACKAGE: ${{ steps.package.outcome }}
+          NWL_ARCHIVE: ${{ steps.archive.outcome }}
+          NWL_COMMIT: ${{ steps.commit.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "nwl-v09-originals"
+          output.mkdir(parents=True, exist_ok=True)
+          value = {
+              "schema": "nwl-v09-publication-job-observation-v1",
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "workflow_source_commit": os.environ["GITHUB_SHA"],
+              "retained_reference_run_id": "48487566748",
+              "retained_reference_source_commit": "94f2ff520b6f328304b4365cb23a6fadeff1d38f",
+              "job_status_before_artifact_upload": os.environ["NWL_JOB_STATUS"],
+              "local_head": subprocess.run(["git", "rev-parse", "HEAD"], check=False,
+                  text=True, capture_output=True).stdout.strip(),
+              "steps": {name: os.environ["NWL_" + name.upper()] for name in (
+                  "dependencies", "preflight", "records", "checks", "package", "archive", "commit")},
+          }
+          (output / "publication-job-observation.json").write_text(
+              json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          PY
+      - name: Preserve publication audit and unchanged downloaded artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v09-reference-publication-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/nwl-v09-originals/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve verified publication distributions
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: v09-reference-publication-distributions-${{ github.run_id }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

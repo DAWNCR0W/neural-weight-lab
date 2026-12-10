@@ -26,9 +26,89 @@ REPORT_SCHEMA = "nwl-evaluation-report-v1"
 MAX_DATASET_EXAMPLES = 1024
 MAX_EVALUATION_EXAMPLES = 256
 MAX_DATASET_BYTES = 2 * 1024 * 1024
+MAX_PARTIAL_RESULT_BYTES = 8 * 1024 * 1024 - 64 * 1024
 SPLITS = ("edit", "validation", "holdout")
 METRICS = ("exact_match", "normalized_exact_match", "token_f1", "mean_target_logprob")
 CancelCheck = Callable[[], None] | None
+
+
+def _partial_json(value):
+    """Copy only finite JSON evidence within the job persistence budget."""
+    chunks, size = [], 0
+    encoder = json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    for chunk in encoder.iterencode(value):
+        encoded = chunk.encode("utf-8")
+        size += len(encoded)
+        if size > MAX_PARTIAL_RESULT_BYTES:
+            raise ValueError("Partial evidence exceeds the bounded retention budget")
+        chunks.append(encoded)
+    return json.loads(b"".join(chunks))
+
+
+def _partial_result(report, phase, error):
+    """Retain observed values without promoting an interrupted run to success.
+
+    The normal path preserves every supplied field. If that evidence cannot be
+    serialized within the fixed budget, retain whole fields and whole example
+    rows where possible and explicitly identify every omitted field or row.
+    """
+    from .jobs import JobCancelled
+
+    status = "cancelled" if isinstance(error, (JobCancelled, KeyboardInterrupt, InterruptedError)) else "failed"
+    header = {"schema": report["schema"], "status": status, "phase": phase, "aggregate": None,
+              "error": {"type": type(error).__name__, "message": str(error)[:2048]}}
+    try:
+        return _partial_json({**report, **header})
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        pass
+    keys = [key for key in report if key not in header]
+    retained = {**header, "partial_result_truncated": True, "omitted_fields": list(keys)}
+    priority = ("baseline", "current", "generation", "chat_template_generation", "restoration",
+                "failure_cleanup", "incomplete_example", "examples")
+    ordered = [key for key in priority if key in keys] + [key for key in keys if key not in priority]
+    for key in ordered:
+        value = report[key]
+        candidate = {**retained, key: value,
+                     "omitted_fields": [name for name in retained["omitted_fields"] if name != key]}
+        try:
+            retained = _partial_json(candidate)
+            continue
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            pass
+        if key == "examples" and isinstance(value, list):
+            candidate[key] = []
+            candidate["partial_example_counts"] = {"observed": len(value), "omitted": len(value)}
+            try:
+                retained = _partial_json(candidate)
+            except (ValueError, TypeError, OverflowError, RecursionError):
+                continue
+            for row in value:
+                trial = {**retained, key: [*retained[key], row],
+                         "partial_example_counts": {"observed": len(value), "omitted": len(value) - len(retained[key]) - 1}}
+                try:
+                    retained = _partial_json(trial)
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    break
+            continue
+        rows = value.get("examples") if isinstance(value, dict) else None
+        if not isinstance(rows, list):
+            continue
+        summary = {"status": status, "aggregate": None, "examples": [],
+                   "observed_example_count": len(rows), "omitted_example_count": len(rows)}
+        candidate[key] = summary
+        try:
+            retained = _partial_json(candidate)
+        except (ValueError, TypeError, OverflowError, RecursionError):
+            continue
+        for row in rows:
+            trial = {**summary, "examples": [*summary["examples"], row],
+                     "omitted_example_count": summary["omitted_example_count"] - 1}
+            try:
+                retained = _partial_json({**retained, key: trial})
+                summary = retained[key]
+            except (ValueError, TypeError, OverflowError, RecursionError):
+                break
+    return _partial_json(retained)
 
 
 def normalized_text(text: str) -> str:
@@ -275,35 +355,46 @@ def greedy_generate(runtime, prompt: str, *, max_new_tokens=32, stop=None, check
     if len(ids) + max_new_tokens > runtime._context_limit():
         raise ValueError("Prompt plus requested generation exceeds the research context limit")
     eos_ids = runtime._eos_ids()
-    generated, completion, reason, matched = [], "", "length", None
-    with torch.no_grad():
-        for _ in range(max_new_tokens):
-            _check(check_cancel)
-            logits = runtime._logits(torch.tensor([ids], dtype=torch.long, device=runtime._device))[0, -1]
-            if not torch.isfinite(logits).all():
-                raise ValueError("Model produced non-finite generation logits")
-            token = int(logits.argmax())
-            generated.append(token)
-            ids.append(token)
-            completion = runtime._decode(generated)
-            hits = [(completion.find(marker), marker) for marker in protocol["stop"] if marker in completion]
-            if hits:
-                cut, matched = min(hits, key=lambda item: item[0])
-                completion, reason = completion[:cut], "stop_sequence"
-                break
-            if token in eos_ids:
-                reason = "eos"
-                break
+    generated, completion, reason, matched, decoded_tokens = [], "", "length", None, 0
+    try:
+        with torch.no_grad():
+            for _ in range(max_new_tokens):
+                _check(check_cancel)
+                logits = runtime._logits(torch.tensor([ids], dtype=torch.long, device=runtime._device))[0, -1]
+                if not torch.isfinite(logits).all():
+                    raise ValueError("Model produced non-finite generation logits")
+                token = int(logits.argmax())
+                generated.append(token)
+                ids.append(token)
+                completion = runtime._decode(generated)
+                decoded_tokens = len(generated)
+                hits = [(completion.find(marker), marker) for marker in protocol["stop"] if marker in completion]
+                if hits:
+                    cut, matched = min(hits, key=lambda item: item[0])
+                    completion, reason = completion[:cut], "stop_sequence"
+                    break
+                if token in eos_ids:
+                    reason = "eos"
+                    break
+    except BaseException as exc:
+        exc.partial_result = _partial_result({"schema": "nwl-generation-partial-v1", "protocol": protocol,
+            "completion": completion, "generated_token_ids": generated, "generated_tokens": len(generated),
+            "decoded_tokens": decoded_tokens, "stop_reason": None, "matched_stop": None,
+            "scope": "Observed prefix only; generation did not complete and no termination reason is inferred."},
+            "generation", exc)
+        raise
     return {"completion": completion, "generated_tokens": len(generated), "stop_reason": reason, "matched_stop": matched}
 
 
 @contextmanager
-def _checkpoint_baseline(runtime, patch):
+def _checkpoint_baseline(runtime, patch, restoration=None):
     """Restore patch coordinates in loaded tensors only, including shared storage.
 
     Every saved value is captured before *any* write. Duplicate storage aliases
     must agree on their original value. This also supports edited float buffers.
     """
+    if restoration is not None:
+        restoration.update(initialized=False, restored=None)
     torch = _torch()
     state = runtime._checkpoint_state()
     grouped, originals, changes = defaultdict(list), {}, []
@@ -335,15 +426,43 @@ def _checkpoint_baseline(runtime, patch):
             index, before = (), value.clone()
             original = torch.tensor(entries[0][1], dtype=value.dtype, device=value.device)
         changes.append((value, index, before, original))
+    failure = None
     try:
+        if restoration is not None:
+            restoration["initialized"] = True
         with torch.no_grad():
             for value, index, _before, original in changes:
                 value[index] = original
         yield
+    except BaseException as exc:
+        failure = exc
+        raise
     finally:
-        with torch.no_grad():
-            for value, index, before, _original in reversed(changes):
-                value[index] = before
+        cleanup_error = None
+        try:
+            with torch.no_grad():
+                for value, index, before, _original in reversed(changes):
+                    try:
+                        value[index] = before
+                    except BaseException as exc:
+                        if cleanup_error is None:
+                            cleanup_error = exc
+            if restoration is not None:
+                restoration["restored"] = (cleanup_error is None
+                    and all(torch.equal(value[index], before) for value, index, before, _ in changes))
+                if not restoration["restored"] and cleanup_error is None:
+                    cleanup_error = ValueError("Temporary original-checkpoint coordinates were not restored")
+        except BaseException as exc:
+            cleanup_error = exc
+        if cleanup_error is not None:
+            detail = {"type": type(cleanup_error).__name__, "message": str(cleanup_error)[:2048]}
+            if restoration is not None:
+                restoration.update(restored=False, error=detail)
+            if failure is None:
+                raise cleanup_error
+            # Keep the observed rows attached to the original interruption.
+            # The separate cleanup outcome must never claim restoration.
+            failure.baseline_restoration_error = detail
 
 
 def _aggregate(rows):
@@ -353,26 +472,48 @@ def _aggregate(rows):
 def _run(runtime, examples, protocol, check_cancel, revision):
     torch = _torch()
     started, rows = time.perf_counter(), []
-    with torch.no_grad():
-        for example in examples:
-            _check(check_cancel)
-            if runtime.revision != revision:
-                raise ValueError("Workspace changed during evaluation; serialize model operations")
-            score, target_tokens = runtime._score(example["prompt"], example["target"])
-            generated = greedy_generate(runtime, example["prompt"], max_new_tokens=protocol["max_new_tokens"],
-                                        stop=protocol["stop"], check_cancel=check_cancel)
-            metrics = answer_metrics(generated["completion"], example["answers"])
-            metrics["mean_target_logprob"] = float(score)
-            rows.append({"id": example["id"], "group": example["group"], "split": example["split"],
-                         "prompt": example["prompt"], "target": example["target"], "answers": example["answers"],
-                         **generated, "target_tokens": target_tokens, "metrics": metrics})
-    groups = {group: _aggregate([row for row in rows if row["group"] == group]) for group in sorted({row["group"] for row in rows})}
-    return {"aggregate": _aggregate(rows), "groups": groups, "examples": rows,
-            "generation_diagnostics": generation_diagnostics(rows),
+    pending, phase = None, "before_score"
+    try:
+        with torch.no_grad():
+            for example in examples:
+                pending = {key: example[key] for key in ("id", "group", "split", "prompt", "target", "answers")}
+                phase = "before_score"
+                _check(check_cancel)
+                if runtime.revision != revision:
+                    raise ValueError("Workspace changed during evaluation; serialize model operations")
+                phase = "target_score"
+                score, target_tokens = runtime._score(example["prompt"], example["target"])
+                pending.update(mean_target_logprob=float(score), target_tokens=target_tokens)
+                phase = "generation"
+                generated = greedy_generate(runtime, example["prompt"], max_new_tokens=protocol["max_new_tokens"],
+                                            stop=protocol["stop"], check_cancel=check_cancel)
+                pending.update(generated)
+                phase = "answer_metrics"
+                metrics = answer_metrics(generated["completion"], example["answers"])
+                metrics["mean_target_logprob"] = float(score)
+                rows.append({"id": example["id"], "group": example["group"], "split": example["split"],
+                             "prompt": example["prompt"], "target": example["target"], "answers": example["answers"],
+                             **generated, "target_tokens": target_tokens, "metrics": metrics})
+                pending = None
+        phase = "aggregate"
+        groups = {group: _aggregate([row for row in rows if row["group"] == group]) for group in sorted({row["group"] for row in rows})}
+        return {"aggregate": _aggregate(rows), "groups": groups, "examples": rows,
+                "generation_diagnostics": generation_diagnostics(rows),
+                "cost": {"elapsed_seconds": time.perf_counter() - started,
+                         "generated_tokens": sum(row["generated_tokens"] for row in rows),
+                         "target_tokens": sum(row["target_tokens"] for row in rows),
+                         "model_forward_calls": sum(row["generated_tokens"] + 1 for row in rows)}}
+    except BaseException as exc:
+        if pending is not None and isinstance(getattr(exc, "partial_result", None), dict):
+            pending["interrupted_operation"] = exc.partial_result
+        exc.partial_result = _partial_result({"schema": "nwl-evaluation-pass-partial-v1", "revision": revision,
+            "planned_examples": len(examples), "completed_examples": len(rows), "examples": rows,
+            "incomplete_example": pending, "groups": None, "generation_diagnostics": None,
             "cost": {"elapsed_seconds": time.perf_counter() - started,
-                     "generated_tokens": sum(row["generated_tokens"] for row in rows),
-                     "target_tokens": sum(row["target_tokens"] for row in rows),
-                     "model_forward_calls": sum(row["generated_tokens"] + 1 for row in rows)}}
+                     "completed_generated_tokens": sum(row["generated_tokens"] for row in rows),
+                     "completed_target_tokens": sum(row["target_tokens"] for row in rows)},
+            "scope": "Completed rows and any observed part of the interrupted row; no complete-pass aggregate."}, phase, exc)
+        raise
 
 
 def paired_bootstrap(differences, *, samples=1000, seed=1729, confidence=0.95):
@@ -480,12 +621,20 @@ def evaluate_dataset(runtime, dataset: str | list[dict] | dict, *, split="holdou
                      stop=None, check_cancel: CancelCheck = None) -> dict:
     """Measure active weights on one explicit split; no candidate selection."""
     examples, protocol, _patch, report = _prepare(runtime, dataset, split, max_new_tokens, stop, check_cancel)
-    report["current"] = _run(runtime, examples, protocol, check_cancel, report["revision"])
-    runtime._check_provenance()
-    runtime.workspace._ensure_unchanged()
-    if runtime.revision != report["revision"]:
-        raise ValueError("Workspace changed during evaluation")
-    return report
+    phase = "current"
+    try:
+        report["current"] = _run(runtime, examples, protocol, check_cancel, report["revision"])
+        phase = "verification"
+        runtime._check_provenance()
+        runtime.workspace._ensure_unchanged()
+        if runtime.revision != report["revision"]:
+            raise ValueError("Workspace changed during evaluation")
+        return report
+    except BaseException as exc:
+        if phase == "current" and isinstance(getattr(exc, "partial_result", None), dict):
+            report["current"] = exc.partial_result
+        exc.partial_result = _partial_result(report, phase, exc)
+        raise
 
 
 def compare_evaluation(runtime, dataset: str | list[dict] | dict, *, split="holdout", max_new_tokens=32,
@@ -498,15 +647,27 @@ def compare_evaluation(runtime, dataset: str | list[dict] | dict, *, split="hold
     paired_bootstrap([0.0], samples=bootstrap_samples, seed=seed)  # Validate before inference.
     examples, protocol, patch, report = _prepare(runtime, dataset, split, max_new_tokens, stop, check_cancel)
     report["protocol"].update(bootstrap_samples=bootstrap_samples, bootstrap_seed=seed, bootstrap_confidence=0.95)
-    with _checkpoint_baseline(runtime, patch):
-        baseline = _run(runtime, examples, protocol, check_cancel, report["revision"])
-    _check(check_cancel)
-    current = _run(runtime, examples, protocol, check_cancel, report["revision"])
-    runtime._check_provenance()
-    runtime.workspace._ensure_unchanged()
-    if runtime.revision != report["revision"]:
-        raise ValueError("Workspace changed during evaluation")
-    report.update(baseline=baseline, current=current,
-                  difference=_difference(baseline, current, samples=bootstrap_samples, seed=seed),
-                  comparison="Original checkpoint versus active workspace overlay, measured with the same protocol")
-    return report
+    restoration, phase = {}, "baseline"
+    try:
+        with _checkpoint_baseline(runtime, patch, restoration):
+            report["baseline"] = _run(runtime, examples, protocol, check_cancel, report["revision"])
+        phase = "current"
+        _check(check_cancel)
+        report["current"] = _run(runtime, examples, protocol, check_cancel, report["revision"])
+        phase = "verification"
+        runtime._check_provenance()
+        runtime.workspace._ensure_unchanged()
+        if runtime.revision != report["revision"]:
+            raise ValueError("Workspace changed during evaluation")
+        phase = "difference"
+        report.update(difference=_difference(report["baseline"], report["current"], samples=bootstrap_samples, seed=seed),
+                      comparison="Original checkpoint versus active workspace overlay, measured with the same protocol")
+        return report
+    except BaseException as exc:
+        partial = getattr(exc, "partial_result", None)
+        if phase in {"baseline", "current"} and isinstance(partial, dict):
+            report[phase] = partial
+        report["restoration"] = {"baseline_coordinates": restoration,
+            "scope": "Restoration of temporary original-checkpoint coordinates; the caller's active overlay remains applied."}
+        exc.partial_result = _partial_result(report, phase, exc)
+        raise

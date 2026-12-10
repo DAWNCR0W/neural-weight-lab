@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.0 — 2026-12-10
+
+Make manual MoE editing accessible through an explicit expert selector and a
+reviewed numerical change, while keeping the scope of each change visible.
+
+- Layer/expert/component navigation for exact split layouts in Mixtral,
+  Qwen2-MoE, Qwen3-MoE and Qwen3-Next; shared experts are separate and large
+  catalogs load one layer at a time.
+- Storage-rounded, session/revision-bound previews for one coordinate or the
+  displayed window; separate Apply, atomic Undo and direct answer comparison.
+- A compact main workflow, collapsed tensor internals and mobile controls before
+  the matrix. Expert targets survive navigation to Guided edit.
+- Honest dense/unsupported/empty-checkpoint states and stale-request recovery.
+- Actual native MoE browser interaction, exact edit-isolation checks, and fresh
+  current-source public-model integration records. Qwen3-Next catalog coverage
+  remains distinct from inference, and historical negative results are retained.
+
+See [release notes](docs/releases/v0.9.0.md),
+[expert workflow](docs/expert-workbench.md),
+[validation](docs/validation-v0.9.md) and
+[reference protocol](docs/v0.9-runtime-reference.md).
+
 ## 0.8.0 — 2026-12-10
 
 Fix actual tokenizer provenance and numerical-editor state defects, validate

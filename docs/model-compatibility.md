@@ -4,6 +4,14 @@ Neural Weight Lab separates three questions: whether the checkpoint can be
 inspected, whether its metadata permits a local execution attempt, and whether
 its current weights have actually completed a bounded forward pass.
 
+Expert navigation is a separate metadata capability. The
+[expert workbench](expert-workbench.md) identifies exact split-projection layouts
+for Mixtral, Qwen2-MoE, Qwen3-MoE and Qwen3-Next without loading tensor values or
+allocating a model. Qwen3-Next has storage/catalog coverage only in this release;
+it is not added to the dedicated execution-fixture matrix below. An expert
+picker entry does not establish that the model can execute on the current
+hardware or that its experts have identified semantic roles.
+
 ## Check a model before opening it
 
 The model picker can inspect local checkpoint metadata before replacing the

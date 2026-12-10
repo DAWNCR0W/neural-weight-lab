@@ -23,14 +23,16 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
+from .expert_catalog import inspect_expert_catalog
 from .jobs import ResearchJobs
 from .runtime import ResearchRuntime, create_demo
 from .tensors import TensorWorkspace
+from .weight_preview import apply_weight_change, preview_weight_change
 
 MAX_BODY_BYTES = 8 * 1024 * 1024
 MAX_EXPERIMENTS = 1000
@@ -106,6 +108,51 @@ class TransformInput(Window):
     operation: Literal["scale", "add", "zero"]
     value: FiniteFloat = 0
     revision: int = Field(ge=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_operand(cls, data):
+        if (isinstance(data, dict) and isinstance(data.get("operation"), str)
+                and data["operation"] in {"scale", "add"} and "value" not in data):
+            raise ValueError("Scale and add require an explicit numeric value.")
+        return data
+
+
+class WeightPreviewInput(Input):
+    session_id: str = Field(min_length=1, max_length=128, strict=True)
+    revision: int = Field(ge=0, strict=True)
+    tensor: str = Field(min_length=1, max_length=2048, strict=True)
+    scope: Literal["cell", "window"]
+    operation: Literal["set", "scale", "add", "zero"]
+    value: FiniteFloat = Field(default=0.0, strict=True)
+    indices: list[Annotated[int, Field(ge=0, strict=True)]] | None = Field(default=None, max_length=32)
+    row: int = Field(default=0, ge=0, strict=True)
+    col: int = Field(default=0, ge=0, strict=True)
+    rows: int = Field(default=16, ge=1, le=256, strict=True)
+    cols: int = Field(default=16, ge=1, le=256, strict=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_operand(cls, data):
+        if (isinstance(data, dict) and isinstance(data.get("operation"), str)
+                and data["operation"] in {"set", "scale", "add"} and "value" not in data):
+            raise ValueError("Set, scale and add require an explicit numeric value.")
+        return data
+
+
+class WeightApplyInput(WeightPreviewInput):
+    preview_id: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$", strict=True)
+
+
+class HistoryInput(Input):
+    session_id: str | None = Field(default=None, min_length=1, max_length=128, strict=True)
+    revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def complete_context(self):
+        if self.model_fields_set and (self.session_id is None or self.revision is None):
+            raise ValueError("History actions require both session_id and revision when either is supplied.")
+        return self
 
 
 class PatchInput(Input):
@@ -473,6 +520,14 @@ def create_app(
         with lab.readable():
             return {"tensors": lab.require_workspace().list_tensors(query)}
 
+    @app.get("/api/experts")
+    def experts(layer: str | None = Query(default=None, max_length=4, pattern=r"^(0|[1-9][0-9]{0,3})$")):
+        selected_layer = None if layer is None else int(layer)
+        if selected_layer is not None and selected_layer >= 4096:
+            raise HTTPException(422, "Expert layer must be an integer from 0 through 4095.")
+        with lab.readable():
+            return {**inspect_expert_catalog(lab.require_runtime(), selected_layer), "session_id": lab.session_id}
+
     @app.get("/api/tensor")
     def tensor(name: str, row: int = Query(0, ge=0), col: int = Query(0, ge=0),
                rows: int = Query(16, ge=1, le=256), cols: int = Query(16, ge=1, le=256)):
@@ -480,7 +535,46 @@ def create_app(
             return lab.require_workspace().view(name, row, col, rows, cols)
 
     def mutation_result(result):
-        return {**(result if isinstance(result, dict) else {"result": result}), "model": lab.require_workspace().summary()}
+        # A summary read can fail after a successful mutation if source files change.
+        # Keep the committed revision visible instead of reporting a rejected edit.
+        payload = {**(result if isinstance(result, dict) else {"result": result}), "session_id": lab.session_id}
+        try:
+            payload["model"] = lab.require_workspace().summary()
+        except (OSError, ValueError, RuntimeError) as exc:
+            logging.getLogger(__name__).warning("Model summary failed after a successful mutation: %s", exc)
+            payload.update(model=None, state_refresh_required=True, model_state_error=str(exc)[:1024],
+                           warning="The change succeeded, but model state could not be refreshed. Reopen the checkpoint before another change.")
+        return payload
+
+    def manual_metadata_guard(runtime):
+        # Numeric inspection remains available with unsupported inference assets.
+        # A changed architecture or tokenizer still invalidates the displayed context.
+        signature = runtime._metadata_signature()
+        initial_errors = (runtime._initial_tokenizer_assets_error, runtime._initial_chat_template_assets_error)
+        current_errors = (runtime._tokenizer_assets_error, runtime._chat_template_assets_error)
+        if signature != runtime._metadata or current_errors != initial_errors:
+            raise ValueError("Model metadata changed after opening. Reopen the checkpoint before previewing or applying a weight change.")
+
+    @app.post("/api/weight-preview")
+    def weight_preview(data: WeightPreviewInput):
+        with lab.readable():
+            runtime = lab.require_runtime()
+            manual_metadata_guard(runtime)
+            if data.scope == "window" and data.indices is not None:
+                raise ValueError("A window preview cannot also specify individual indices.")
+            result = preview_weight_change(runtime.workspace, data.model_dump(), session_id=lab.session_id)
+            manual_metadata_guard(runtime)
+            return result
+
+    @app.post("/api/weight-apply")
+    def weight_apply(data: WeightApplyInput):
+        with lab.idle():
+            runtime = lab.require_runtime()
+            manual_metadata_guard(runtime)
+            if data.scope == "window" and data.indices is not None:
+                raise ValueError("A window change cannot also specify individual indices.")
+            return mutation_result(apply_weight_change(runtime.workspace, data.model_dump(), session_id=lab.session_id,
+                                                      before_commit=lambda: manual_metadata_guard(runtime)))
 
     @app.post("/api/edit")
     def edit(data: EditInput):
@@ -493,15 +587,24 @@ def create_app(
             return mutation_result(lab.require_workspace().transform(data.tensor, data.operation, data.value,
                 data.row, data.col, data.rows, data.cols, expected_revision=data.revision))
 
+    def history_context(data, workspace):
+        if data is not None and data.session_id is not None:
+            if data.session_id != lab.session_id or data.revision != workspace.revision:
+                raise HTTPException(409, "The model session or revision changed. Refresh before using Undo or Redo.")
+
     @app.post("/api/undo")
-    def undo():
+    def undo(data: HistoryInput | None = None):
         with lab.idle():
-            return mutation_result(lab.require_workspace().undo())
+            workspace = lab.require_workspace()
+            history_context(data, workspace)
+            return mutation_result(workspace.undo())
 
     @app.post("/api/redo")
-    def redo():
+    def redo(data: HistoryInput | None = None):
         with lab.idle():
-            return mutation_result(lab.require_workspace().redo())
+            workspace = lab.require_workspace()
+            history_context(data, workspace)
+            return mutation_result(workspace.redo())
 
     @app.get("/api/history")
     def history():

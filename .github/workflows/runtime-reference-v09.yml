@@ -1,0 +1,93 @@
+name: Declared v0.9 runtime reference attempt02
+
+on:
+  push:
+    branches: [research/v09-runtime-reference-attempt02]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: declared-v09-runtime-reference-attempt02
+  cancel-in-progress: false
+
+jobs:
+  rendered-browser:
+    uses: ./.github/workflows/browser.yml
+
+  integration:
+    if: github.ref == 'refs/heads/research/v09-runtime-reference-attempt02' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gpt2, smollm2, qwen2.5]
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install the declared CPU environment
+        id: dependencies
+        run: |
+          python -m pip install 'torch==2.15.0' --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e '.[research]' 'transformers==4.57.6' 'tokenizers==0.22.2' 'numpy==1.26.4' 'safetensors==0.8.0'
+          python -m pip check
+      - name: Freeze all executed source and run the fixed model protocol
+        id: scientific
+        run: >-
+          python scripts/validate_v09_reference.py
+          --cache '${{ runner.temp }}/nwl-runtime-assets'
+          --output '${{ runner.temp }}/nwl-runtime-evidence/integration/${{ matrix.model }}'
+          --model '${{ matrix.model }}' --download
+      - name: Retain infrastructure outcomes and attribution
+        if: always()
+        env:
+          NWL_OUTPUT: ${{ runner.temp }}/nwl-runtime-evidence
+          NWL_JOB_STATUS: ${{ job.status }}
+          NWL_DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          NWL_SCIENTIFIC: ${{ steps.scientific.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          output = Path(os.environ['NWL_OUTPUT'])
+          output.mkdir(parents=True, exist_ok=True)
+          observation = {'schema': 'nwl-v09-hosted-job-observation-v1', 'attempt': 'runtime-reference-attempt02',
+              'repository': os.environ['GITHUB_REPOSITORY'], 'run_id': os.environ['GITHUB_RUN_ID'],
+              'source_commit': os.environ['GITHUB_SHA'], 'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+              'job': os.environ['GITHUB_JOB'], 'ref': os.environ['GITHUB_REF'],
+              'job_status': os.environ['NWL_JOB_STATUS'],
+              'steps': {'dependencies': os.environ['NWL_DEPENDENCIES'], 'scientific': os.environ['NWL_SCIENTIFIC']}}
+          with (output / 'workflow-job-observation.json').open('x', encoding='utf-8') as stream:
+              json.dump(observation, stream, indent=2)
+              stream.write('\n')
+          (output / 'NOTICE.md').write_text(
+              '# Authored engineering reference evidence\n\n'
+              'Repeated software integration fixtures, not independent capability data. '
+              'All returned strings and negative outcomes are retained. No model weights are included.\n\n'
+              'GPT-2: OpenAI, MIT, https://huggingface.co/openai-community/gpt2\n'
+              'SmolLM2: Hugging Face, Apache-2.0, https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct\n'
+              'Qwen2.5: Qwen, Apache-2.0, https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct\n'
+              'Exact revisions and input/source identities are in frozen-plan.json. '
+              'Authored code and inputs retain the repository license; generated text is not a correctness claim. '
+              'Actions artifacts have 30-day retention; release copies preserve original ZIP bytes.\n', encoding='utf-8')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v09-runtime-attempt02-integration-${{ matrix.model }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/nwl-runtime-evidence/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

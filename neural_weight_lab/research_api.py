@@ -386,12 +386,19 @@ def register_research_routes(app, lab):
         if kind == "runtime_check":
             return runtime.verify(cancel_check=check_cancel)
         if kind == "benchmark":
-            from .evaluation import compare_evaluation, parse_dataset
+            from .evaluation import _partial_result, compare_evaluation, parse_dataset
             from .prompting import prepare_prompt_dataset
             dataset = parse_dataset(values.pop("dataset"))
             effective, manifest = prepare_prompt_dataset(runtime, dataset, values.pop("prompt_format"),
                                                          check_cancel=check_cancel)
-            result = compare_evaluation(runtime, effective, check_cancel=check_cancel, **values)
+            try:
+                result = compare_evaluation(runtime, effective, check_cancel=check_cancel, **values)
+            except BaseException as exc:
+                partial = getattr(exc, "partial_result", None)
+                if isinstance(partial, dict) and partial.get("schema") == "nwl-evaluation-report-v1":
+                    partial.update(source_dataset_sha256=dataset["dataset_sha256"], prompt_manifest=manifest)
+                    exc.partial_result = _partial_result(partial, partial.get("phase", "comparison"), exc)
+                raise
             result.update(source_dataset_sha256=dataset["dataset_sha256"], prompt_manifest=manifest)
             return result
         if kind == "evaluation_suite":
@@ -519,10 +526,10 @@ def register_research_routes(app, lab):
                     raise ValueError("Queued experiment is stale: model session or revision changed.")
                 try:
                     result = run(data.kind, payload, check_cancel)
-                except Exception as exc:
+                except BaseException as exc:
                     from .jobs import partial_evidence
                     partial = partial_evidence(exc)
-                    if partial is not None and data.kind in {"replication", "evaluation_suite"}:
+                    if partial is not None and data.kind in {"replication", "evaluation_suite", "benchmark"}:
                         try:
                             if data.kind == "replication":
                                 annotate_replication(partial)

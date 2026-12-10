@@ -1,0 +1,31 @@
+{
+  "schema": "nwl-source-archive-transport-v1",
+  "version": "0.8.0",
+  "source_ref": "v0.8.0",
+  "encoding": "gzip-base64-parts",
+  "archive": {
+    "bytes": 940864,
+    "sha256": "11a357d3bbee985a106c69b0630dfe03d9a0fa06b18a200835c13a5ab17878b5"
+  },
+  "compressed": {
+    "bytes": 236735,
+    "sha256": "895b748c95283f64eebebcdbbf682f069db3ec06e527d86dc3b31a855d159673"
+  },
+  "parts": [
+    {
+      "path": "docs/evidence/v0.8.0-runtime-source-archive.part01.json",
+      "bytes": 120065,
+      "sha256": "a4f19f32a22b9a6f25533a2f9e5c0d76b684eb8904258981f7226be606912fa5"
+    },
+    {
+      "path": "docs/evidence/v0.8.0-runtime-source-archive.part02.json",
+      "bytes": 120065,
+      "sha256": "30a618aad9765de2b5eefead1a401c2cc8ac0ae7c281dfda24600cfcc57de4b1"
+    },
+    {
+      "path": "docs/evidence/v0.8.0-runtime-source-archive.part03.json",
+      "bytes": 75713,
+      "sha256": "a5aa139de9d4b7865232d4e5788d34610dc7e1f50e3e4f46126db2f288c490ad"
+    }
+  ]
+}

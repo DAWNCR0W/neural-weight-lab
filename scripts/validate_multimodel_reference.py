@@ -212,55 +212,96 @@ def workspace_state(runtime):
 
 def integration(runtime, frozen):
     import torch
+    from neural_weight_lab.evaluation import _partial_result
+
     protocol = frozen["protocol"]
     name = frozen["model"]["tensor"]
-    initial = loaded_state(runtime)
-    workspace_initial = workspace_state(runtime)
-    baseline = runtime.evaluate(protocol["examples"])
-    generation = runtime.predict(protocol["completion_prompt"], protocol["max_new_tokens"])
-    chat = {"available": False, "reason": "The pinned tokenizer has no chat template; no template was invented."}
-    if runtime.tokenizer.chat_template:
-        messages = [{"role": "system", "content": protocol["chat_system_prompt"]},
-                    {"role": "user", "content": protocol["chat_user_prompt"]}]
-        rendered = runtime.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        chat = {"available": True, "messages": messages, "rendered_prompt": rendered,
-                "result": runtime.predict(rendered, protocol["max_new_tokens"])}
-    sensitivity = runtime.sensitivity(protocol["examples"][0]["prompt"], protocol["examples"][0]["target"],
-                                      name, protocol["coordinate"], protocol["requested_delta"])
-    temporary_restored = initial == loaded_state(runtime) and workspace_initial == workspace_state(runtime)
-    if not temporary_restored:
-        raise AssertionError("Sensitivity/generation/scoring changed the initial runtime or workspace")
-    parameter = runtime._executable_parameter(name)
-    original = float(parameter[0].detach())
-    edit = runtime.workspace.edit(name, [0], original + protocol["requested_delta"], expected_revision=0)
-    edited = runtime.evaluate(protocol["examples"])
-    actual_parameter = float(runtime._executable_parameter(name)[0].detach())
-    if actual_parameter != edit["effective_value"]:
-        raise AssertionError("The stored dtype-rounded edit did not reach executable model state")
-    expected_changes = {frozen["model"]["tensor"]}
-    undo = runtime.workspace.undo()
-    restored = runtime.evaluate(protocol["examples"])
-    final = loaded_state(runtime)
-    final_workspace = workspace_state(runtime)
-    flags = {"temporary_analysis_restored": temporary_restored, "loaded_values_and_flags_restored": final == initial,
-             "scores_exactly_restored": [x["score"] for x in baseline["examples"]] == [x["score"] for x in restored["examples"]],
-             "overlay_empty_after_undo": not final_workspace["patch"]["edits"],
-             "edit_and_undo_revision_sequence": edit["revision"] == 1 and undo["revision"] == 2,
-             "effective_edit_propagated": actual_parameter == edit["effective_value"],
-             "finite_nonzero_gradient": math.isfinite(sensitivity["gradient"]) and sensitivity["gradient"] != 0,
-             "finite_generation_scores": all(math.isfinite(x) for x in generation["token_scores"])}
-    if not all(flags.values()):
-        raise AssertionError(f"Integration checks failed: {flags}")
-    return {"baseline": baseline, "generation": generation, "chat_template_generation": chat,
-            "sensitivity": sensitivity, "edit": edit, "edited": edited, "undo": undo, "restored": restored,
-            "measured_mean_score_delta": edited["mean_score"] - baseline["mean_score"], "checks": flags,
-            "source_tensor_selection": sorted(expected_changes), "loaded_state_before_sha256": initial["weights_sha256"],
-            "loaded_state_after_sha256": final["weights_sha256"], "workspace_final": final_workspace,
-            "executable_parameters": sum(parameter.numel() for parameter in runtime.model.parameters()),
-            "attention_implementation": getattr(runtime.model.config, "_attn_implementation", None),
-            "device": str(next(runtime.model.parameters()).device),
-            "dtype": str(next(runtime.model.parameters()).dtype),
-            "cuda_available": torch.cuda.is_available()}
+    result, initial, workspace_initial = {}, None, None
+    edit_active, phase = False, "initial_state"
+    try:
+        initial = loaded_state(runtime)
+        workspace_initial = workspace_state(runtime)
+        result["loaded_state_before_sha256"] = initial["weights_sha256"]
+        phase = "baseline"
+        baseline = result["baseline"] = runtime.evaluate(protocol["examples"])
+        phase = "generation"
+        generation = result["generation"] = runtime.predict(protocol["completion_prompt"], protocol["max_new_tokens"])
+        phase = "chat_template_generation"
+        result["chat_template_generation"] = {"available": False,
+            "reason": "The pinned tokenizer has no chat template; no template was invented."}
+        if runtime.tokenizer.chat_template:
+            messages = [{"role": "system", "content": protocol["chat_system_prompt"]},
+                        {"role": "user", "content": protocol["chat_user_prompt"]}]
+            chat = result["chat_template_generation"] = {"available": True, "messages": messages}
+            rendered = runtime.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            chat["rendered_prompt"] = rendered
+            chat["result"] = runtime.predict(rendered, protocol["max_new_tokens"])
+        phase = "sensitivity"
+        sensitivity = result["sensitivity"] = runtime.sensitivity(
+            protocol["examples"][0]["prompt"], protocol["examples"][0]["target"],
+            name, protocol["coordinate"], protocol["requested_delta"])
+        phase = "temporary_restoration"
+        temporary_restored = initial == loaded_state(runtime) and workspace_initial == workspace_state(runtime)
+        if not temporary_restored:
+            raise AssertionError("Sensitivity/generation/scoring changed the initial runtime or workspace")
+        parameter = runtime._executable_parameter(name)
+        original = float(parameter[0].detach())
+        phase = "edit"
+        edit = result["edit"] = runtime.workspace.edit(name, [0], original + protocol["requested_delta"], expected_revision=0)
+        edit_active = True
+        phase = "edited"
+        edited = result["edited"] = runtime.evaluate(protocol["examples"])
+        phase = "edit_propagation"
+        actual_parameter = float(runtime._executable_parameter(name)[0].detach())
+        if actual_parameter != edit["effective_value"]:
+            raise AssertionError("The stored dtype-rounded edit did not reach executable model state")
+        phase = "undo"
+        undo = result["undo"] = runtime.workspace.undo()
+        edit_active = False
+        phase = "restored"
+        restored = result["restored"] = runtime.evaluate(protocol["examples"])
+        phase = "verification"
+        final = loaded_state(runtime)
+        final_workspace = workspace_state(runtime)
+        flags = {"temporary_analysis_restored": temporary_restored, "loaded_values_and_flags_restored": final == initial,
+                 "scores_exactly_restored": [x["score"] for x in baseline["examples"]] == [x["score"] for x in restored["examples"]],
+                 "overlay_empty_after_undo": not final_workspace["patch"]["edits"],
+                 "edit_and_undo_revision_sequence": edit["revision"] == 1 and undo["revision"] == 2,
+                 "effective_edit_propagated": actual_parameter == edit["effective_value"],
+                 "finite_nonzero_gradient": math.isfinite(sensitivity["gradient"]) and sensitivity["gradient"] != 0,
+                 "finite_generation_scores": all(math.isfinite(x) for x in generation["token_scores"])}
+        result.update(measured_mean_score_delta=edited["mean_score"] - baseline["mean_score"], checks=flags,
+                      source_tensor_selection=[name], loaded_state_after_sha256=final["weights_sha256"],
+                      workspace_final=final_workspace,
+                      executable_parameters=sum(parameter.numel() for parameter in runtime.model.parameters()),
+                      attention_implementation=getattr(runtime.model.config, "_attn_implementation", None),
+                      device=str(next(runtime.model.parameters()).device), dtype=str(next(runtime.model.parameters()).dtype),
+                      cuda_available=torch.cuda.is_available())
+        if not all(flags.values()):
+            raise AssertionError(f"Integration checks failed: {flags}")
+        return result
+    except BaseException as exc:
+        nested = getattr(exc, "partial_result", None)
+        if isinstance(nested, dict):
+            result["interrupted_operation"] = nested
+        cleanup = {"edit_cleanup_required": edit_active, "restoration_verified": None}
+        try:
+            if edit_active:
+                cleanup["undo"] = runtime.workspace.undo()
+            if initial is not None and workspace_initial is not None:
+                runtime._ensure_model()
+                final = loaded_state(runtime)
+                final_workspace = workspace_state(runtime)
+                cleanup.update(loaded_state_after_sha256=final["weights_sha256"], workspace_final=final_workspace,
+                    restoration_verified=(final == initial
+                        and final_workspace["patch"]["edits"] == workspace_initial["patch"]["edits"]))
+                if not edit_active:
+                    cleanup["workspace_unchanged"] = final_workspace == workspace_initial
+        except BaseException as cleanup_error:
+            cleanup["error"] = {"type": type(cleanup_error).__name__, "message": str(cleanup_error)[:2048]}
+        result["failure_cleanup"] = cleanup
+        exc.partial_result = _partial_result({"schema": "nwl-integration-partial-v1", **result}, phase, exc)
+        raise
 
 
 def sign_control(changes, quantize, seed=6221):
@@ -454,7 +495,8 @@ def main():
     runtime = ResearchRuntime(workspace)
     before = runtime.compatibility()
     started = time.perf_counter()
-    raw, error, execution_check = None, None, None
+    raw, partial, error, execution_check = None, None, None, None
+    partial_published, partial_publication_error = False, None
     phase = "initial_execution_verification"
     try:
         execution_check = runtime.verify()
@@ -463,6 +505,14 @@ def main():
         arc.write_json(args.output / "raw-result.json", raw)
     except BaseException as exc:
         error = {"type": type(exc).__name__, "message": str(exc), "phase": phase}
+        partial = getattr(exc, "partial_result", None)
+        if isinstance(partial, dict):
+            try:
+                arc.write_json(args.output / "partial-result.json", partial)
+                partial_published = True
+            except BaseException as publication_error:
+                partial_publication_error = {"type": type(publication_error).__name__,
+                                             "message": str(publication_error)[:2048]}
         arc.write_json(args.output / "failure.json", error)
         raise
     finally:
@@ -504,8 +554,15 @@ def main():
                    "raw_result_sha256": arc.digest(args.output / "raw-result.json") if raw is not None else None,
                    "attribution": {"model": f"https://huggingface.co/{frozen['model']['repository']}/tree/{frozen['model']['revision']}",
                        "dataset": "ARC by Clark et al. (2018), CC-BY-SA-4.0; numeric summary only, no raw question text" if args.task == "editing" else None}}
-        arc.write_json(args.output / "summary.json", summary)
-        workspace.close()
+        if isinstance(partial, dict):
+            summary["partial_result"] = partial if args.task == "integration" else redact(partial)
+            summary["partial_result_sha256"] = arc.digest(args.output / "partial-result.json") if partial_published else None
+            if partial_publication_error is not None:
+                summary["partial_publication_error"] = partial_publication_error
+        try:
+            arc.write_json(args.output / "summary.json", summary)
+        finally:
+            workspace.close()
         if not sources_unchanged or not code_unchanged or compatibility_error is not None:
             raise AssertionError("Source files changed during execution; the saved run is not current-code verification")
     print(json.dumps({"status": "completed", "summary": str(args.output / "summary.json"),

@@ -1,10 +1,10 @@
-# Nine goals: v0.8.0 implementation status and next validation
+# Nine goals: v0.9.0 implementation status and next validation
 
 As of **2026-12-10**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers. The completed v0.7 linked-reference study retains a SmolLM2 complete-answer regression and unchanged Qwen2.5 outputs; neither model demonstrates an accuracy gain.
 
 ## Current status of the nine original goals
 
-| Goal | Working scope in v0.8.0 | Remaining scope and assessment |
+| Goal | Working scope in v0.9.0 | Remaining scope and assessment |
 |---|---|---|
 | Inspect and edit every weight value | Partial inspection/editing of F16/BF16/F32/F64 in single and sharded SafeTensors, sparse overlays, undo/redo, patches, and separate checkpoint export | **Implemented within supported formats.** Integer/bool tensors are read-only. GGUF, packed 4/8-bit, Float8, and universal model-format support remain unavailable. |
 | Calculate output sensitivity of individual weights | Derivatives of specified input/target scores, per-coordinate measurements, and directional finite-difference/curvature estimates using actual dtype-rounded changes | **Restricted analysis implemented.** No sensitivity map for every input across the full model, general blockwise differentiation of large tensors, or global approximation-error guarantee. |
@@ -17,6 +17,30 @@ As of **2026-12-10**. This document distinguishes working repository features fr
 | Improve one intelligence without losing other abilities | Projection onto per-example preservation-score tangent constraints, trust radius/backtracking, worst-change criteria, holdout approval or rejection of one candidate, and cumulative constraints/retention matrices for frozen sequential campaigns | **Empirically constrained editing implemented; the general goal remains research.** No guarantee of preserving abilities outside the sample, creating new intelligence, or avoiding harm to every ability. |
 
 See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](interpretability.md) for execution instructions and schemas. The [research notes](research-notes.md) connect the design to the research.
+
+## v0.9 expert editing that is usable and precisely scoped
+
+- **Direct expert navigation:** Exact native split-projection layouts for
+  Mixtral, Qwen2-MoE, Qwen3-MoE and Qwen3-Next expose layer, expert and component
+  choices. Shared experts remain separate. Metadata discovery reads no weight
+  values and returns details for one layer at a time. Unknown layouts retain
+  supported tensor inspection without guessed expert indices.
+- **Reviewed numerical edits:** A cell or displayed window has a server-computed
+  preview of stored values, exact count and scope. Apply binds the preview to
+  its current session/revision and commits one reversible operation. Stale
+  requests refresh the UI without retrying a mutation.
+- **A simpler main path:** Selection, Preview, Apply, Undo and Compare remain
+  visible; tensor internals and direct edit tools are collapsed. Guided edit
+  retains the user's tensor instead of silently choosing an unrelated one.
+- **Separate evidence:** Native catalog fixtures, real MoE browser edits and
+  a fresh full-source public-model reference verify these paths. Qwen3-Next
+  coverage is storage-only. No expert receives a claimed coding/language role;
+  window scaling is not an entire-expert gain control or a capability result.
+
+See the [expert workflow](expert-workbench.md), [validation record](validation-v0.9.md)
+and [reference contract](v0.9-runtime-reference.md). Whole-expert intervention
+semantics, token-level routing visualization, semantic identification, pretrained
+MoE scale and useful capability gains remain separate future acceptance gates.
 
 ## v0.8 reliability, broader native models and visible termination
 

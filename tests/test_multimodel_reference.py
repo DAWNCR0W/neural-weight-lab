@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -141,6 +142,100 @@ def test_control_measurement_uses_real_state_and_restores_on_error(reference, de
         assert observed and all(value == pytest.approx(old + 0.2) for value in observed)
         assert before == reference.loaded_state(runtime)
         assert before_ws == reference.workspace_state(runtime)
+
+
+@pytest.mark.parametrize("phase", ["chat_template_generation", "edited"])
+@pytest.mark.parametrize("error_type,status", [(RuntimeError, "failed"), (KeyboardInterrupt, "cancelled")])
+def test_integration_preserves_earlier_generation_and_restores_on_later_failure(
+        reference, demo_path, monkeypatch, phase, error_type, status):
+    from neural_weight_lab.runtime import ResearchRuntime
+    from neural_weight_lab.tensors import TensorWorkspace
+
+    with TensorWorkspace(demo_path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        runtime._ensure_model()
+        runtime.tokenizer = SimpleNamespace(chat_template="authored fixture",
+            apply_chat_template=lambda *_args, **_kwargs: "good")
+        before = reference.loaded_state(runtime)
+        protocol = {**reference.INTEGRATION, "examples": [{"prompt": "hello", "target": " world"}],
+                    "completion_prompt": "hello", "max_new_tokens": 2}
+        frozen = {"protocol": protocol, "model": {"tensor": "head.bias"}}
+        evaluate, predict = runtime.evaluate, runtime.predict
+        observed_scores, observed_generations = [], []
+        error = error_type("injected later integration failure")
+
+        def score(examples):
+            if phase == "edited" and workspace.revision == 1:
+                raise error
+            result = evaluate(examples)
+            observed_scores.append(copy.deepcopy(result))
+            return result
+
+        def generate(*args, **kwargs):
+            if phase == "chat_template_generation" and observed_generations:
+                raise error
+            result = predict(*args, **kwargs)
+            observed_generations.append(copy.deepcopy(result))
+            return result
+
+        monkeypatch.setattr(runtime, "evaluate", score)
+        monkeypatch.setattr(runtime, "predict", generate)
+        with pytest.raises(error_type) as caught:
+            reference.integration(runtime, frozen)
+        assert caught.value is error
+        partial = caught.value.partial_result
+        assert partial["status"] == status and partial["phase"] == phase
+        assert partial["aggregate"] is None and "measured_mean_score_delta" not in partial
+        assert partial["baseline"] == observed_scores[0]
+        assert partial["generation"] == observed_generations[0]
+        assert partial["chat_template_generation"]["available"] is True
+        assert partial["chat_template_generation"]["rendered_prompt"] == "good"
+        cleanup = partial["failure_cleanup"]
+        assert cleanup["restoration_verified"] is True
+        assert cleanup["edit_cleanup_required"] is (phase == "edited")
+        if phase == "edited":
+            assert partial["chat_template_generation"]["result"] == observed_generations[1]
+            assert partial["edit"]["revision"] == 1 and cleanup["undo"]["revision"] == 2
+            assert "edited" not in partial and "restored" not in partial
+        else:
+            assert "result" not in partial["chat_template_generation"]
+            assert "edit" not in partial and workspace.history() == []
+        assert workspace.patch()["edits"] == []
+        assert reference.loaded_state(runtime) == before
+        json.dumps(partial, allow_nan=False)
+
+
+def test_integration_retains_cleanup_failure_without_masking_original_observation_error(reference, demo_path, monkeypatch):
+    from neural_weight_lab.runtime import ResearchRuntime
+    from neural_weight_lab.tensors import TensorWorkspace
+
+    with TensorWorkspace(demo_path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        runtime._ensure_model()
+        runtime.tokenizer = SimpleNamespace(chat_template=None)
+        protocol = {**reference.INTEGRATION, "examples": [{"prompt": "hello", "target": " world"}],
+                    "completion_prompt": "hello", "max_new_tokens": 2}
+        real_evaluate = runtime.evaluate
+        error = RuntimeError("edited scoring failed")
+
+        def score(examples):
+            if workspace.revision == 1:
+                raise error
+            return real_evaluate(examples)
+
+        def fail_undo():
+            raise OSError("integration cleanup failed")
+
+        monkeypatch.setattr(runtime, "evaluate", score)
+        monkeypatch.setattr(workspace, "undo", fail_undo)
+        with pytest.raises(RuntimeError) as caught:
+            reference.integration(runtime, {"protocol": protocol, "model": {"tensor": "head.bias"}})
+        assert caught.value is error
+        partial = error.partial_result
+        assert partial["generation"]["completion"] and partial["baseline"]["examples"]
+        assert partial["failure_cleanup"]["restoration_verified"] is None
+        assert partial["failure_cleanup"]["error"] == {"type": "OSError", "message": "integration cleanup failed"}
+        assert workspace.patch()["edits"]
 
 
 def test_historical_exclusions_cover_all_prior_test_and_campaign_inputs(reference):
