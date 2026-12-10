@@ -15,16 +15,17 @@ from types import SimpleNamespace
 import pytest
 
 
-@pytest.fixture
-def lifecycle(tmp_path, monkeypatch):
+@pytest.fixture(params=("v08", "v09"))
+def lifecycle(tmp_path, monkeypatch, request):
     torch = pytest.importorskip("torch")
     from neural_weight_lab import evaluation, evaluation_suites, runtime, tensors
 
     scripts = Path(__file__).resolve().parents[1] / "scripts"
     monkeypatch.syspath_prepend(str(scripts))
-    spec = importlib.util.spec_from_file_location("v08_failure_runner", scripts / "validate_v08_reference.py")
-    runner = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(runner)
+    spec = importlib.util.spec_from_file_location(request.param + "_failure_runner", scripts / f"validate_{request.param}_reference.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    runner = getattr(module, "runner", module)
     source = tmp_path / "source"
     source.mkdir()
     (source / "runtime.py").write_text("# Frozen authored source fixture.\n", encoding="utf-8")

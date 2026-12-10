@@ -1,0 +1,172 @@
+{
+  "status": "passed",
+  "checks": [
+    "Display changes preserve unsubmitted drafts and keyboard focus without edits",
+    "Coordinate navigation resets cell drafts and retains a single keyboard target",
+    "Native form submission applies the actual rounded edit and undo restores weights",
+    "The real generated-answer comparison renders paired answers and termination details",
+    "Four common routes render without document overflow at 1440, 768, 390 and 320 CSS pixels",
+    "Mobile navigation closes with Escape and returns keyboard focus to its trigger",
+    "Native MoE layer, expert and component selectors resolve the exact stored tensor",
+    "Preview does not edit; changed drafts invalidate Apply; apply changes only the displayed 256-value expert window with exact storage rounding",
+    "The expert edit opens a real original-versus-edited generated-answer comparison on the untrained native MoE fixture",
+    "One Undo restores the complete expert window and preserves the neighboring expert",
+    "The one-weight flow edits exactly the selected coordinate and its contextual Undo restores it",
+    "Expert selection, numerical scope and exact preview remain usable without document overflow at four widths; mobile editing precedes the matrix",
+    "Source checkpoint bytes remain identical, edits restored, and no browser JavaScript or request failures"
+  ],
+  "viewports": [
+    {
+      "width": 1440,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "expert-preview",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "expert-preview",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "expert-preview",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "expert-preview",
+      "page_overflow": false
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "start-1440.png",
+      "sha256": "058daa9cf637020f2e14cd59887639d9e99ae7e4bfd5a61d6e9791fc64109e73"
+    },
+    {
+      "file": "explorer-1440.png",
+      "sha256": "a948406c0f870fae346ccb144a35545b6418e8a71cbfc15d9dd34022f650c2aa"
+    },
+    {
+      "file": "compare-1440.png",
+      "sha256": "91f4deea583cc7ea95478182dcf4771dd2332c8b92c4f40b6af22d1e0cde891c"
+    },
+    {
+      "file": "edit-1440.png",
+      "sha256": "0de61014992b443331feb644fe12d8df09e7b443701a61f6d89843d6a18f9327"
+    },
+    {
+      "file": "start-390.png",
+      "sha256": "b30062b2991620c61ebab5d6ffb7d78006f4ed293ae878eda98ffe65c7975e66"
+    },
+    {
+      "file": "explorer-390.png",
+      "sha256": "91f961c0b65a0e63a77744e3ec76c0fed5af5737bf533c8a5b0380a370504114"
+    },
+    {
+      "file": "compare-390.png",
+      "sha256": "7c4c4f3bae7a26016b2f8f74c57122f7bc89d5ffbd6f41502294695e1eef7902"
+    },
+    {
+      "file": "edit-390.png",
+      "sha256": "a13aa7ccac8f11db9540f6b58f723fd8064b8854bedf809ff8f871273668c822"
+    },
+    {
+      "file": "expert-comparison-1440.png",
+      "sha256": "7bb5805c75c4180a23982f117c250d9e4c23fffd6796ca21cdb4dd84a2a178fb"
+    },
+    {
+      "file": "expert-preview-1440.png",
+      "sha256": "348829375effcf6e5628bf438a43886c272c7f6caba53296e6a4320940858fe8"
+    },
+    {
+      "file": "expert-preview-390.png",
+      "sha256": "f34ee5899d6cfe046aed0d4ace66ebc5de18f808d8a1c92baa5e5a0dee6ece02"
+    }
+  ],
+  "playwright": "1.62.0",
+  "scope": "Real Chromium, offline synthetic demo and untrained native Qwen3-MoE checkpoint; common flows, expert editing and bounded responsive checks. No screen-reader or model-quality claim.",
+  "application_version": "0.9.0",
+  "browser": "158.0.8127.0",
+  "browser_executable": "/tmp/chromium",
+  "elapsed_seconds": 23.029
+}

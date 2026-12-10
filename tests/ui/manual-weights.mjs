@@ -1,0 +1,348 @@
+/** Expert selection and reviewed manual changes against the actual local server. */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import fs from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Window } from 'happy-dom';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'nwl-manual-ui-'));
+const models = path.join(temporary, 'models');
+const python = process.env.NWL_TEST_PYTHON || 'python';
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+let server, window, logs = '', spawnError;
+const checks = [], requests = [], previews = [], errors = [], expectedFailures = [], pageErrors = [];
+let deferPreview = false, releasePreview;
+
+async function runPython(args) {
+  const child = spawn(python, args, {cwd:root, env:process.env, stdio:['ignore','pipe','pipe']});
+  let output = '';
+  child.stdout.on('data', bytes => { output += bytes; });
+  child.stderr.on('data', bytes => { output += bytes; });
+  const [code] = await once(child, 'exit');
+  assert.equal(code, 0, output);
+}
+async function hashes(directory) {
+  const result = {};
+  for (const entry of await fs.readdir(directory, {withFileTypes:true})) {
+    const filename = path.join(directory, entry.name);
+    if (entry.isDirectory()) Object.assign(result, await hashes(filename));
+    else result[filename] = createHash('sha256').update(await fs.readFile(filename)).digest('hex');
+  }
+  return result;
+}
+async function waitUntil(predicate, label, timeout = 90000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (spawnError) throw spawnError;
+    assert.equal(errors.length, 0, errors.join('\n'));
+    if (await predicate()) return;
+    if (server?.exitCode !== null && server?.exitCode !== undefined) throw new Error(logs);
+    await delay(20);
+  }
+  throw new Error(`Timed out: ${label}\n${logs}\n${window?.document.body.textContent}`);
+}
+const $ = selector => window.document.querySelector(selector);
+function click(selector) {
+  const element = $(selector);assert.ok(element, `Missing ${selector}`);assert.notEqual(element.disabled, true);
+  for (let details = element.closest('details'); details; details = details.parentElement?.closest('details')) details.open = true;
+  element.click();
+}
+function input(selector, value) {
+  const element = $(selector);assert.ok(element, `Missing ${selector}`);
+  element.value = String(value);element.dispatchEvent(new window.Event('input', {bubbles:true}));
+}
+function change(selector, value) {
+  const element = $(selector);assert.ok(element, `Missing ${selector}`);
+  element.value = String(value);element.dispatchEvent(new window.Event('change', {bubbles:true}));
+}
+const idle = () => waitUntil(() => $('#busy-overlay')?.hidden === true, 'UI action');
+async function submit(selector) {
+  $(selector).dispatchEvent(new window.Event('submit', {bubbles:true,cancelable:true}));
+  await idle();
+}
+function dismissErrors() {
+  if ($('[data-action="dismiss-error"]')) click('[data-action="dismiss-error"]');
+  for (const button of window.document.querySelectorAll('[aria-label="Dismiss notification"]')) button.click();
+}
+
+try {
+  await fs.mkdir(models, {recursive:true});
+  await runPython([path.join(root, 'tests/ui/make_expert_model.py'), path.join(models, 'native-qwen3')]);
+  await runPython(['-c', `
+import json, sys
+from pathlib import Path
+import numpy as np
+from safetensors.numpy import save_file
+sys.path.insert(0, 'tests')
+from expert_fixtures import write_expert_checkpoint
+base = Path(sys.argv[1])
+write_expert_checkpoint(base / 'shared-qwen2', family='qwen2_moe')
+write_expert_checkpoint(base / 'fused-qwen3', family='qwen3_moe', fused=True)
+empty = base / 'empty-tensor'
+empty.mkdir()
+save_file({'empty.weight':np.empty((0,4),dtype=np.float32)},str(empty/'model.safetensors'))
+many = base / 'many-tensors'
+many.mkdir()
+save_file({f'blocks.{index:03d}.weight':np.full((2,2),index+1,dtype=np.float32) for index in range(450)},str(many/'model.safetensors'))
+p = base / 'large-expert'
+p.mkdir()
+h, width = 2048, 2049
+config = dict(model_type='mixtral',hidden_size=h,intermediate_size=width,num_hidden_layers=2,num_local_experts=1,num_experts_per_tok=1,num_attention_heads=2,num_key_value_heads=1,vocab_size=8,max_position_embeddings=64)
+(p / 'config.json').write_text(json.dumps(config))
+up = np.ones((width,h),dtype=np.float32)
+down = np.ones((h,width),dtype=np.float32)
+tensors = {'model.norm.weight':np.ones(h,dtype=np.float32)}
+for layer in range(2):
+    prefix = f'model.layers.{layer}.block_sparse_moe'
+    tensors.update({prefix+'.gate.weight':np.ones((1,h),dtype=np.float32),prefix+'.experts.0.w1.weight':up,prefix+'.experts.0.w3.weight':up,prefix+'.experts.0.w2.weight':down})
+save_file(tensors,str(p/'model.safetensors'))
+`, models]);
+  const probe = net.createServer();probe.listen(0, '127.0.0.1');await once(probe, 'listening');
+  const port = probe.address().port;await new Promise(resolve => probe.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(python, ['-m','neural_weight_lab','serve','--models-dir',models,'--workspace',path.join(temporary,'workspace'),'--port',String(port),'--demo'], {cwd:root,env:process.env,stdio:['ignore','pipe','pipe']});
+  server.stdout.on('data', bytes => { logs = (logs + bytes).slice(-14000); });
+  server.stderr.on('data', bytes => { logs = (logs + bytes).slice(-14000); });
+  server.on('error', error => { spawnError = error; });
+  await waitUntil(async () => {try{return (await fetch(origin+'/api/state')).ok;}catch{return false;}}, 'server startup');
+  const api = async (route, data) => {
+    const options = data === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json','X-NWL-Token':(await (await fetch(origin+'/api/state')).json()).token},body:JSON.stringify(data)};
+    const response = await fetch(origin+'/api'+route, options);assert.ok(response.ok, await response.clone().text());return response.json();
+  };
+  const originalHashes = await hashes(models);
+  window = new Window({url:origin,settings:{disableCSSFileLoading:true,disableJavaScriptFileLoading:true}});
+  window.addEventListener('error', event => pageErrors.push(event.message));
+  window.confirm = () => true;
+  window.fetch = async (url, options={}) => {
+    const endpoint = new URL(url, origin);
+    const request = {method:options.method||'GET',path:endpoint.pathname,query:endpoint.search,payload:options.body?JSON.parse(options.body):null};
+    requests.push(request);
+    const response = await fetch(endpoint, options);
+    if (!response.ok) {
+      const key = `${request.method} ${request.path} ${response.status}`;
+      const index = expectedFailures.indexOf(key);
+      if (index >= 0) expectedFailures.splice(index,1);else errors.push(`${key}: ${await response.clone().text()}`);
+    }
+    if (response.ok && endpoint.pathname === '/api/weight-preview') previews.push(await response.clone().json());
+    // Delay delivery of a real response to verify that changed drafts cannot receive an old preview.
+    if (deferPreview && endpoint.pathname === '/api/weight-preview') {deferPreview=false;await new Promise(resolve => {releasePreview=resolve;});}
+    return response;
+  };
+  window.document.write((await fs.readFile(path.join(root,'neural_weight_lab/static/index.html'),'utf8')).replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
+  for (const filename of ['workflows.js','research-examples.js','evaluation-ui.js','research.js','app.js']) window.eval(await fs.readFile(path.join(root,'neural_weight_lab/static',filename),'utf8'));
+  await waitUntil(() => $('.task-grid'), 'workspace');
+  click('[data-tab="explorer"]');await idle();
+  assert.equal($('#expert-layer'),null);
+  assert.match($('#expert-browser').textContent,/dense|no.*expert/i);
+  assert.ok($('[data-tensor-picker]'));
+  assert.equal($('[data-disclosure="advanced-weight-tools"]').open,false);
+  assert.ok($('.manual-controls').compareDocumentPosition($('.manual-matrix')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.match($('.compare-scope-note').textContent,/all current edits/);
+  checks.push('dense checkpoint has explicit fallback and scoped controls before the matrix');
+
+  const initial = await api('/state');
+  await submit('[data-form="weight-preview"]');
+  const firstPreview = previews.at(-1);
+  assert.ok(firstPreview.count < firstPreview.component_values);
+  assert.equal(firstPreview.request.operation,'scale');assert.equal(firstPreview.request.value,1.05);
+  assert.equal((await api('/state')).model.revision,initial.model.revision);
+  assert.equal((await api('/patch')).edits.length,0);
+  assert.equal($('.preview-table tbody tr').children[2].textContent,String(firstPreview.samples[0].after));
+  assert.match($('.weight-preview').textContent,new RegExp(`${firstPreview.changed} of ${firstPreview.count}`));
+  click('[data-mode="numeric"]');
+  assert.ok($('.weight-preview'),'Display changes preserve a still-current preview');
+  input('[data-manual-field="percent"]','10');
+  assert.equal($('[data-action="weight-apply"]'),null);
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('real storage-rounded preview preserves weights and invalidates immediately when its draft changes');
+
+  deferPreview=true;
+  $('[data-form="weight-preview"]').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await waitUntil(() => releasePreview, 'deferred actual preview');
+  input('[data-manual-field="percent"]','-5');releasePreview();releasePreview=null;await idle();
+  assert.equal($('.weight-preview'),null);
+  assert.equal((await api('/state')).model.revision,initial.model.revision);
+  checks.push('a late actual preview response cannot attach to a newer draft');
+
+  click('[data-action="cell"][data-row="0"][data-col="1"]');
+  click('[data-action="manual-scope"][data-scope="cell"]');
+  input('[data-manual-field="cellValue"]','0.123456789123');
+  await submit('[data-form="weight-preview"]');
+  const cellPreview=previews.at(-1);
+  assert.equal(cellPreview.scope,'cell');assert.equal(cellPreview.count,1);
+  assert.notEqual(cellPreview.samples[0].requested,cellPreview.samples[0].after);
+  click('[data-action="weight-apply"]');await idle();
+  const appliedRequest=requests.findLast(request=>request.path==='/api/weight-apply').payload;
+  assert.deepEqual(appliedRequest,{...cellPreview.request,preview_id:cellPreview.preview_id});
+  const stored=await api('/tensor?'+new URLSearchParams({name:cellPreview.tensor,row:0,col:1,rows:1,cols:1}));
+  assert.equal(stored.values[0][0],cellPreview.samples[0].after);
+  assert.equal((await api('/patch')).edits.length,1);
+  assert.match($('.manual-applied').textContent,/Applied 1 stored value changes/);
+  click('.manual-applied [data-action="undo"]');await idle();
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('reviewed single-cell request applies its exact previewed stored value and undo restores the overlay');
+
+  async function openCheckpoint(name) {
+    click('[data-tab="start"]');await idle();input('[data-field="relativePath"]',name);await submit('[data-form="open-path"]');
+    click('[data-tab="explorer"]');await idle();
+  }
+  await openCheckpoint('native-qwen3');
+  assert.equal($('#expert-layer').value,'0');assert.equal($('#expert-choice').value,'routed:0');assert.equal($('#expert-component').value,'down',JSON.stringify({target:$('.manual-target').textContent,tensor:$('[data-tensor-picker]').value,options:[...$('#expert-component').options].map(option=>({value:option.value,selected:option.selected}))}));
+  change('#expert-layer','1');await idle();change('#expert-choice','routed:3');await idle();change('#expert-component','up');await idle();
+  assert.ok(requests.some(request=>request.path==='/api/experts'&&request.query==='?layer=1'));
+  assert.match($('.manual-target').textContent,/Layer 1.*Expert 3.*Input expansion/s);
+  await submit('[data-form="weight-preview"]');
+  const expertPreview=previews.at(-1);
+  assert.equal(expertPreview.tensor,'model.layers.1.mlp.experts.3.up_proj.weight');
+  assert.equal(expertPreview.count,256);assert.equal(expertPreview.component_values,1024);
+  const otherTensor='model.layers.1.mlp.experts.2.up_proj.weight';
+  const otherBefore=await api('/tensor?'+new URLSearchParams({name:otherTensor}));
+  click('[data-action="weight-apply"]');await idle();
+  const expertPatch=await api('/patch');
+  assert.ok(expertPatch.edits.length>0);
+  assert.ok(expertPatch.edits.every(edit=>edit.tensor===expertPreview.tensor&&edit.indices[0]<16&&edit.indices[1]<16));
+  assert.deepEqual((await api('/tensor?'+new URLSearchParams({name:otherTensor}))).values,otherBefore.values);
+  click('[data-action="undo"]');await idle();
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('native Qwen3 layer, expert and component selection changes only the reviewed 256-value window');
+
+  await submit('[data-form="weight-preview"]');
+  const layerSelect=$('#expert-layer'),badLayer=window.document.createElement('option');badLayer.value='999';layerSelect.append(badLayer);
+  expectedFailures.push('GET /api/experts 400');change('#expert-layer','999');
+  assert.equal($('#expert-layer').value,'1','A requested layer is not shown as selected before successful reads');
+  await idle();
+  assert.equal($('#expert-layer').value,'1');assert.equal($('#expert-choice').value,'routed:3');assert.equal($('#expert-component').value,'up');
+  assert.match($('.manual-target').textContent,/Layer 1.*Expert 3.*Input expansion/s);
+  assert.equal($('.weight-preview'),null);assert.ok($('.workspace-error'));dismissErrors();
+  checks.push('failed real lazy-layer lookup preserves the old catalog, displayed tensor and explicit target');
+
+  await submit('[data-form="weight-preview"]');
+  const oldTensor=previews.at(-1).tensor;
+  const picker=$('[data-tensor-picker]');const badOption=window.document.createElement('option');badOption.value='missing.weight';picker.append(badOption);
+  expectedFailures.push('GET /api/tensor 400');change('[data-tensor-picker]','missing.weight');await idle();
+  assert.equal($('#expert-layer').value,'1');assert.equal($('#expert-choice').value,'routed:3');assert.equal($('#expert-component').value,'up');
+  assert.match($('.manual-target').textContent,/Layer 1.*Expert 3.*Input expansion/s);
+  assert.equal($('.weight-preview'),null);assert.ok($('.workspace-error'));
+  dismissErrors();await submit('[data-form="weight-preview"]');assert.equal(previews.at(-1).tensor,oldTensor);
+  checks.push('failed actual tensor read keeps the expert selection and mutation target aligned');
+
+  const stale=previews.at(-1);
+  await api('/edit',{tensor:stale.tensor,indices:[0,0],value:0.25,revision:stale.revision});
+  expectedFailures.push('POST /api/weight-apply 400');click('[data-action="weight-apply"]');await idle();
+  assert.equal($('.weight-preview'),null);assert.ok($('.workspace-error'));
+  assert.equal((await api('/patch')).edits.length,1);
+  dismissErrors();await submit('[data-form="weight-preview"]');
+  assert.equal(previews.at(-1).revision,(await api('/state')).model.revision);
+  click('[data-action="undo"]');await idle();
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('stale apply is rejected without hidden changes and refreshes the revision for a new preview');
+
+  await submit('[data-form="weight-preview"]');
+  await api('/open',{path:'shared-qwen2'});
+  expectedFailures.push('POST /api/weight-apply 400');click('[data-action="weight-apply"]');await idle();
+  assert.equal($('.weight-preview'),null);assert.ok($('.workspace-error'));
+  assert.equal($('#expert-layer').value,'0');assert.equal($('#expert-component').value,'down');
+  dismissErrors();change('#expert-choice','shared');await idle();
+  assert.match($('.manual-target').textContent,/Shared expert.*Output weights/s);
+  await submit('[data-form="weight-preview"]');
+  assert.equal(previews.at(-1).tensor,'model.layers.0.mlp.shared_expert.down_proj.weight');
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('session rejection replaces the old target with the current catalog and shared experts map to their own output tensor');
+
+  await openCheckpoint('fused-qwen3');
+  assert.equal($('#expert-layer'),null);assert.ok($('[data-tensor-picker]'));
+  assert.match($('#expert-browser').textContent,/unsupported|fused|stacked/i);
+  assert.equal($('.weight-preview'),null);
+  checks.push('unsupported fused storage has no guessed expert selectors or carried preview');
+
+  await openCheckpoint('empty-tensor');
+  assert.ok($('.empty-weight-view'));assert.equal($('.manual-controls'),null);assert.equal($('[data-action="manual-scope"]'),null);
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('actual empty tensors keep browsing available without invalid edit or cell controls');
+
+  const largeStart=requests.length;
+  await openCheckpoint('large-expert');
+  const largeTensor=$('[data-tensor-picker]').value;
+  assert.match(largeTensor,/experts\.0\.w2\.weight/);
+  click('[data-tab="edit"]');await idle();
+  assert.equal($('[data-edit-tensor]').value,largeTensor);
+  assert.match($('.research-selection').textContent,/Keeping Layer 0.*Expert 0.*Output weights/s);
+  assert.match($('.research-selection').textContent,/exceeds.*gradient limit/s);
+  assert.equal($('[data-research-form="run"] button[type="submit"]').disabled,true);
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('oversized expert selection remains explicit and cannot silently jump to a smaller norm tensor');
+
+  click('[data-tab="explorer"]');await idle();
+  const uncachedTensor='model.layers.1.block_sparse_moe.experts.0.w2.weight';
+  change('[data-tensor-picker]',uncachedTensor);await idle();
+  assert.equal($('#expert-layer').value,'','Raw tensors from an uncached layer remain generic');
+  assert.equal(requests.slice(largeStart).some(request=>request.path==='/api/experts'&&request.query==='?layer=1'),false);
+  click('[data-tab="edit"]');await idle();
+  assert.equal($('[data-edit-tensor]').value,uncachedTensor);
+  assert.match($('.research-selection').textContent,/Keeping model\.layers\.1\.block_sparse_moe\.experts\.0\.w2\.weight/);
+  assert.equal($('[data-research-form="run"] button[type="submit"]').disabled,true);
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('a raw oversized expert from an uncached layer stays selected instead of switching to a small norm');
+
+  await openCheckpoint('many-tensors');
+  assert.equal($('[data-disclosure="sidebar-tensors"]').open,false);
+  assert.equal(window.document.querySelectorAll('.tensor-item').length,200);
+  assert.equal($('[data-tensor-picker]').options.length,200);
+  assert.match($('#expert-browser .tensor-match-count').textContent,/Showing 200 of 450 tensors/);
+  const initialRaw=$('[data-tensor-picker]').value;
+  $('[data-tensor-query="weights"]').focus();
+  input('[data-tensor-query="weights"]','blocks.449');
+  assert.equal(window.document.activeElement.id,'weights-tensor-search');
+  assert.equal($('[data-tensor-picker]').value,initialRaw,'Searching does not change the selected tensor');
+  assert.ok([...$('[data-tensor-picker]').options].some(option=>option.value==='blocks.449.weight'));
+  assert.match($('#expert-browser .tensor-match-count').textContent,/1 of 1 matches in 450 tensors/);
+  change('[data-tensor-picker]','blocks.449.weight');await idle();
+  input('[data-tensor-query="weights"]','');
+  assert.equal($('[data-tensor-picker]').value,'blocks.449.weight');
+  assert.equal($('[data-tensor-picker]').options.length,200);
+  click('[data-mode="heatmap"]');
+  assert.equal($('.tensor-item.selected').dataset.name,'blocks.449.weight');
+  assert.equal(window.document.querySelectorAll('.tensor-item').length,200);
+  await submit('[data-form="weight-preview"]');
+  assert.equal(previews.at(-1).tensor,'blocks.449.weight');
+  click('[data-action="weight-apply"]');await idle();
+  const rawPatch=await api('/patch');assert.equal(rawPatch.edits.length,4);
+  assert.ok(rawPatch.edits.every(edit=>edit.tensor==='blocks.449.weight'));
+  click('[data-action="undo"]');await idle();assert.equal((await api('/patch')).edits.length,0);
+  checks.push('450 real tensors render at most 200 choices while main-page search finds and edits a hidden target');
+
+  click('[data-tab="edit"]');await idle();
+  assert.equal($('[data-edit-tensor]').options.length,200);
+  assert.equal($('[data-edit-tensor]').value,'blocks.449.weight');
+  $('[data-tensor-query="edit"]').focus();input('[data-tensor-query="edit"]','blocks.398');
+  assert.equal(window.document.activeElement.id,'edit-tensor-search');
+  assert.equal($('[data-edit-tensor]').value,'blocks.449.weight');
+  assert.ok([...$('[data-edit-tensor]').options].some(option=>option.value==='blocks.398.weight'));
+  change('[data-edit-tensor]','blocks.398.weight');await idle();
+  input('[data-tensor-query="edit"]','no-such-tensor');
+  assert.equal($('[data-edit-tensor]').value,'blocks.398.weight');
+  assert.equal($('[data-edit-tensor]').options.length,1);
+  assert.match($('.research-selection .tensor-match-count').textContent,/0 of 0 matches in 450 tensors.*Current selection/s);
+  input('[data-tensor-query="edit"]','');
+  assert.equal($('[data-edit-tensor]').options.length,200);
+  assert.equal($('[data-edit-tensor]').value,'blocks.398.weight');
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('Guided edit uses the same bounded full-metadata search and keeps its explicit target through empty results');
+
+  assert.deepEqual(await hashes(models),originalHashes);
+  assert.equal(expectedFailures.length,0);assert.equal(errors.length,0);assert.equal(pageErrors.length,0,pageErrors.join('\n'));
+  checks.push('all authored and native checkpoint bytes remain identical with no JavaScript errors');
+  console.log(JSON.stringify({status:'PASS',checks,pageErrors,scope:'DOM with actual local HTTP responses and SafeTensors edits; no visual or semantic ability claim'},null,2));
+} catch(error) {
+  console.error(error.stack||error);console.error('Server log tail:\n'+logs);process.exitCode=1;
+} finally {
+  if(window)await window.happyDOM.close();
+  if(server?.exitCode===null){server.kill('SIGTERM');await Promise.race([once(server,'exit'),delay(5000)]);if(server.exitCode===null)server.kill('SIGKILL');}
+  await fs.rm(temporary,{recursive:true,force:true});
+}

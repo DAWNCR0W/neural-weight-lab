@@ -1,9 +1,15 @@
 # Task-oriented web workflows
 
-The v0.8 interface keeps weight editing and research in one local workspace. Its
+The v0.9 interface keeps weight editing and research in one local workspace. Its
 primary routes are **Start**, **Weights**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
+
+The main manual path is **Layer → Expert → Component → Preview change → Apply**.
+It shows the exact cell/window scope, then offers **Undo this change** and
+**Compare effects**. Dense models use the same preview controls with a tensor
+selector. See [expert editing](expert-workbench.md) for the supported layouts,
+numeric limits and distinction between checkpoint identities and abilities.
 
 ## Main flows
 
@@ -11,17 +17,19 @@ and **Export and history** retain the evidence and reversible changes.
 |---|---|---|---|
 | 1 | Open a model | Preview checkpoint requirements without replacing the active model; open explicitly; confirm before discarding edits that have not been exported in this session | Real backend metadata, missing-file, model-switch cancellation, and inspection-only flows |
 | 2 | Check execution | Queue an exact-load and bounded finite-forward check; distinguish metadata readiness, loaded weights, and a completed check | Actual demo execution job and revision-bound report |
-| 3 | Inspect or edit | Select tensor windows and values; use arrow keys with one matrix tab stop; edit, undo, redo, and preserve original files | Actual values, dtype-rounded changes, keyboard events, and source hashes |
+| 3 | Inspect or edit | Choose an expert/component or tensor; preview one value or the displayed window; apply separately, undo and preserve original files | Exact native layout, actual storage-rounded values, stale-preview rejection, one atomic Undo group and unchanged source hashes |
 | 4 | Compare effects | Choose a single generated-answer dataset, a fixed task suite, or multiple choice; explicitly link related task inputs when needed; edit labeled rows or import JSON; compare original and edited weights | Actual raw/native-chat generation, independent/linked task suites, conditional scores, split validation, paired results, and overlap warnings |
 | 5 | Propose an edit | Enter target, preservation, and held-out examples; measure a candidate; review results; apply separately | Actual guarded proposal and one revision-checked application |
 | 6 | Keep or revisit evidence | Inspect job states, cancelled or partial results, full JSON, saved experiments, edit patches, and checkpoint exports | Actual job queue, cancellation, partial-result download, history, and snapshots |
 
-The current functional suite passes 57 named DOM groups against the real
+The functional suite exercises the common and expert workflows against the real
 backend. A separate Chromium runner checks actual rendering and keyboard
 interaction at fixed desktop, tablet and mobile viewport sizes. Its report and
 screenshots provide separate evidence when that runner passes; DOM results
 alone do not establish CSS layout, physical-device or screen-reader behavior.
 See the reproduction commands below. Neither runner certifies accessibility.
+Version-specific observed counts and source identities are recorded in
+[v0.9 validation](validation-v0.9.md).
 
 ## Readiness is specific to the operation
 

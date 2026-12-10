@@ -5,6 +5,8 @@ Run with Python 3.11+ after python -m build. No project imports or downloads.
 from __future__ import annotations
 
 import ast
+import base64
+import binascii
 from email.parser import BytesParser
 import hashlib
 import importlib.util
@@ -14,6 +16,7 @@ import sys
 import tarfile
 import tomllib
 import zipfile
+import zlib
 
 
 _BUNDLE_SPEC = importlib.util.spec_from_file_location(
@@ -26,6 +29,7 @@ _SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
 sys.path.insert(0, _SCRIPT_DIRECTORY)
 try:
     import v08_reference_contract as _V08_CONTRACT
+    import v09_reference_contract as _V09_CONTRACT
 
     _LINKED_SPEC = importlib.util.spec_from_file_location(
         "nwl_release_linked_evidence", Path(__file__).with_name("publish_linked_evidence.py"))
@@ -33,6 +37,120 @@ try:
     _LINKED_SPEC.loader.exec_module(_LINKED_MODULE)
 finally:
     sys.path.remove(_SCRIPT_DIRECTORY)
+
+
+V08_SOURCE_ARCHIVE = "docs/evidence/v0.8.0-runtime-source-archive.json"
+V08_SOURCE_ARCHIVE_SHA256 = "11a357d3bbee985a106c69b0630dfe03d9a0fa06b18a200835c13a5ab17878b5"
+V08_SOURCE_ARCHIVE_BYTES = 940_864
+V08_SOURCE_PART_BYTES = 128_000
+
+
+def read_v08_source_archive(root):
+    """Reconstruct the exact historical archive from bounded transport parts."""
+    root = Path(root)
+    manifest = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / V08_SOURCE_ARCHIVE, 16_384))
+    if (not isinstance(manifest, dict) or manifest.get("schema") != "nwl-source-archive-transport-v1"
+            or manifest.get("version") != "0.8.0" or manifest.get("source_ref") != "v0.8.0"
+            or manifest.get("encoding") != "gzip-base64-parts"
+            or manifest.get("archive") != {"bytes": V08_SOURCE_ARCHIVE_BYTES, "sha256": V08_SOURCE_ARCHIVE_SHA256}):
+        raise ValueError("The immutable v0.8 source archive identity changed")
+    entries, compressed = manifest.get("parts"), bytearray()
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 16:
+        raise ValueError("Historical source transport requires bounded ordered parts")
+    required = {V08_SOURCE_ARCHIVE}
+    for index, entry in enumerate(entries, 1):
+        expected_name = f"docs/evidence/v0.8.0-runtime-source-archive.part{index:02d}.json"
+        if (not isinstance(entry, dict) or entry.get("path") != expected_name
+                or type(entry.get("bytes")) is not int or not 1 <= entry["bytes"] <= V08_SOURCE_PART_BYTES):
+            raise ValueError("Invalid historical source transport part")
+        content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, expected_name), V08_SOURCE_PART_BYTES)
+        if len(content) != entry["bytes"] or _BUNDLE_MODULE.digest(content) != entry.get("sha256"):
+            raise ValueError("An immutable v0.8 source archive part changed")
+        part = _BUNDLE_MODULE._json(content)
+        if (not isinstance(part, dict) or part.get("schema") != "nwl-source-archive-gzip-part-v1"
+                or type(part.get("index")) is not int or part["index"] != index
+                or not isinstance(part.get("data"), str) or len(part["data"]) > 120_000):
+            raise ValueError("Invalid historical source transport encoding")
+        try:
+            decoded = base64.b64decode(part["data"], validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("Invalid historical source transport base64") from exc
+        if not decoded or len(decoded) > 90_000:
+            raise ValueError("Historical source transport chunk exceeds its bound")
+        compressed.extend(decoded)
+        required.add(expected_name)
+    if manifest.get("compressed") != {"bytes": len(compressed), "sha256": _BUNDLE_MODULE.digest(compressed)}:
+        raise ValueError("Historical source transport compressed identity changed")
+    decoder = zlib.decompressobj(wbits=31)
+    try:
+        archive_bytes = decoder.decompress(compressed, V08_SOURCE_ARCHIVE_BYTES + 1)
+    except zlib.error as exc:
+        raise ValueError("Invalid historical source transport gzip") from exc
+    if (len(archive_bytes) != V08_SOURCE_ARCHIVE_BYTES or not decoder.eof
+            or decoder.unconsumed_tail or decoder.unused_data
+            or _BUNDLE_MODULE.digest(archive_bytes) != V08_SOURCE_ARCHIVE_SHA256):
+        raise ValueError("The immutable v0.8 source archive changed")
+    return archive_bytes, required
+
+
+def verify_v08_history(root, *, archived=False):
+    """Keep completed and failed v0.8 provenance valid without relabeling it."""
+    root = Path(root)
+    evidence_root = root / "docs" / "evidence"
+    required, preserved = set(), None
+    if archived:
+        archive_bytes, transport_files = read_v08_source_archive(root)
+        archive = _BUNDLE_MODULE._json(archive_bytes)
+        if (archive.get("schema") != "nwl-retained-runtime-source-v1"
+                or archive.get("version") != "0.8.0" or archive.get("source_ref") != "v0.8.0"):
+            raise ValueError("Historical v0.8 source identity is invalid")
+        required.update(transport_files)
+        for name, expected in archive["records"].items():
+            content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
+            if len(content) != expected["bytes"] or _BUNDLE_MODULE.digest(content) != expected["sha256"]:
+                raise ValueError("An immutable v0.8 evidence record changed: " + name)
+            required.add(name)
+        preserved = {}
+        for name, entry in archive["files"].items():
+            content = entry["content"].encode("utf-8")
+            if len(content) != entry["bytes"] or _BUNDLE_MODULE.digest(content) != entry["sha256"]:
+                raise ValueError("An archived v0.8 source file changed: " + name)
+            preserved[name] = content
+
+    retained_bytes = _BUNDLE_MODULE.read_regular(evidence_root / "v0.8.0-local-attempt01-gpt2.json")
+    retained = _BUNDLE_MODULE._json(retained_bytes)
+    differences = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(
+        evidence_root / "v0.8.0-local-attempt01-source-differences.json"))
+    if (retained.get("status") != "failed" or differences.get("status") != "failed"
+            or differences.get("summary_sha256") != _BUNDLE_MODULE.digest(retained_bytes)):
+        raise ValueError("The original failed local validation record must remain intact")
+    prior_sources, earlier = retained["plan"]["source_code_sha256"], differences["changed_sources"]
+    if set(earlier) - set(prior_sources):
+        raise ValueError("Retained failed source archive contains unknown paths")
+    if preserved is not None and set(preserved) != set(prior_sources):
+        raise ValueError("The failed validation source inventory differs from its archive")
+    for name, expected_hash in prior_sources.items():
+        if name in earlier:
+            content = earlier[name]["content"].encode("utf-8")
+            if earlier[name].get("sha256") != expected_hash:
+                raise ValueError("The failed validation source declaration differs: " + name)
+        else:
+            content = (preserved[name] if preserved is not None else
+                       _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name)))
+        if _BUNDLE_MODULE.digest(content) != expected_hash:
+            raise ValueError("The failed validation source cannot be reconstructed: " + name)
+    for model in _V08_CONTRACT.MODELS:
+        name = f"docs/evidence/v0.8.0-runtime-{model}.json"
+        record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
+        if record.get("model_key") != model:
+            raise ValueError("The v0.8 reference file has a mismatched model identity")
+        if preserved is not None:
+            expected_sources = {name: _BUNDLE_MODULE.digest(content) for name, content in preserved.items()}
+            if record.get("plan", {}).get("source_code_sha256") != expected_sources:
+                raise ValueError("The historical v0.8 reference differs from its complete source archive")
+        _V08_CONTRACT.verify_record(record, None if archived else root)
+        required.add(name)
+    return required
 
 
 def main():
@@ -147,7 +265,7 @@ def main():
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}
     evidence_root = root / "docs" / "evidence"
-    if version == "0.8.0":
+    if version in {"0.8.0", "0.9.0"}:
         required.update(prefix + name for name in (
             "docs/evidence/v0.8.0-runtime-predeclaration.json", "docs/validation-v0.8.md",
             "docs/v0.8-runtime-reference.md", "docs/v0.8-research-sources.md",
@@ -156,28 +274,20 @@ def main():
             "tests/ui/browser_smoke.py", "tests/ui/generation-diagnostics.mjs",
             "docs/evidence/v0.8.0-local-attempt01-gpt2.json",
             "docs/evidence/v0.8.0-local-attempt01-source-differences.json"))
-        retained_bytes = _BUNDLE_MODULE.read_regular(evidence_root / "v0.8.0-local-attempt01-gpt2.json")
-        retained = _BUNDLE_MODULE._json(retained_bytes)
-        differences = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(
-            evidence_root / "v0.8.0-local-attempt01-source-differences.json"))
-        if (retained.get("status") != "failed" or differences.get("status") != "failed"
-                or differences.get("summary_sha256") != _BUNDLE_MODULE.digest(retained_bytes)):
-            raise ValueError("The original failed local validation record must remain intact")
-        prior_sources = retained["plan"]["source_code_sha256"]
-        earlier = differences["changed_sources"]
-        if set(earlier) - set(prior_sources):
-            raise ValueError("Retained failed source archive contains unknown paths")
-        for name, expected_hash in prior_sources.items():
-            content = (earlier[name]["content"].encode("utf-8") if name in earlier else
-                       _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name)))
-            if _BUNDLE_MODULE.digest(content) != expected_hash:
-                raise ValueError("The failed validation source cannot be reconstructed: " + name)
-        for model in _V08_CONTRACT.MODELS:
-            name = f"docs/evidence/v0.8.0-runtime-{model}.json"
+        required.update(prefix + name for name in verify_v08_history(root, archived=version == "0.9.0"))
+    if version == "0.9.0":
+        required.update(prefix + name for name in (
+            "docs/evidence/v0.9.0-runtime-predeclaration.json", "docs/validation-v0.9.md",
+            "docs/v0.9-runtime-reference.md", "scripts/v09_reference_contract.py",
+            "scripts/validate_v09_reference.py", "scripts/runtime_reference_contract.py",
+            "scripts/runtime_reference_runner.py", ".github/workflows/runtime-reference-v09.yml",
+            "tests/expert_fixtures.py", "tests/ui/make_expert_model.py", "tests/ui/manual-weights.mjs"))
+        for model in _V09_CONTRACT.MODELS:
+            name = f"docs/evidence/v0.9.0-runtime-{model}.json"
             record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
             if record.get("model_key") != model:
                 raise ValueError("The current reference file has a mismatched model identity")
-            _V08_CONTRACT.verify_record(record, root)
+            _V09_CONTRACT.verify_record(record, root)
             required.add(prefix + name)
     try:
         payload, evidence_files = _BUNDLE_MODULE.verify_bundle(evidence_root / "v0.6.0-generation-suite-summary.json")
@@ -194,14 +304,14 @@ def main():
         linked, linked_files = _LINKED_MODULE.verify_bundle(evidence_root / "v0.7.0-linked-reference-summary.json")
         if (linked.get("schema") != _LINKED_MODULE.PAYLOAD_SCHEMA or linked.get("status") != "completed"
                 or linked.get("attempt_id") != _LINKED_MODULE.ATTEMPT
-                or linked.get("app_version") != ("0.7.0" if version == "0.8.0" else version)):
+                or linked.get("app_version") != ("0.7.0" if version in {"0.8.0", "0.9.0"} else version)):
             raise ValueError("The release requires a completed linked reference for this package version")
         sources = linked.get("source_code_sha256")
         expected_sources = (set(_LINKED_MODULE.reference.CODE_FILES)
                             | set(_LINKED_MODULE.reference.source_contract()["record_files_sha256"]))
         if not isinstance(sources, dict) or set(sources) != expected_sources:
             raise ValueError("The linked reference must identify the complete scientific source set")
-        if version != "0.8.0":
+        if version not in {"0.8.0", "0.9.0"}:
             for name, expected_hash in sources.items():
                 content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
                 if _BUNDLE_MODULE.digest(content) != expected_hash:

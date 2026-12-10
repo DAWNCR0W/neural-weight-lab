@@ -14,7 +14,7 @@ npm test --prefix tests/ui
 
 If the desired Python executable is not `python`, set `NWL_TEST_PYTHON` to its executable path before running the test. The Node process and the Python subprocess must be able to communicate over loopback. CPU PyTorch is sufficient; no GPU is required.
 
-The test exits nonzero on failure. The current DOM suite reports **57 named check groups**, prints its validation scope on success, and includes the server log tail on failure.
+The tests exit nonzero on failure. The common DOM suite reports **57 named check groups**; the separate `manual-weights.mjs` suite covers actual expert selection and numerical previews. Both print their validation scope on success and include the server log tail on failure.
 
 ## What it verifies
 
@@ -64,6 +64,13 @@ See [web workflows](../../docs/ui-workflows.md) for interaction contracts and ve
 
 ## Rendered Chromium runner
 
+The expert suite uses `make_expert_model.py` to save a small native untrained
+Qwen3-MoE checkpoint. It also checks authored structural fixtures for shared,
+unsupported fused, empty and oversized expert weights. Responses remain real;
+one real preview is delayed to verify stale delivery. It checks exact values,
+session/revision recovery and untouched neighboring experts. These fixtures do
+not demonstrate pretrained model quality.
+
 `browser_smoke.py` complements the DOM suite with actual browser layout and
 native keyboard/form behavior. Install Python Playwright and either its browser
 or a local Chrome executable:
@@ -79,12 +86,14 @@ existing browser. `NWL_TEST_PYTHON` selects the backend Python when different fr
 the runner's interpreter. On hosted Linux CI the runner can use preinstalled
 Google Chrome. Browser absence and assertion failures exit nonzero.
 
-The test launches a temporary real FastAPI/PyTorch demo, makes and undoes an
-actual rounded edit, runs a generated-answer comparison, and checks four common
-routes at 1440, 768, 390 and 320 CSS-pixel widths. It checks page overflow, drafts,
-keyboard focus, native forms, answer details and mobile menu dismissal. It saves
-a JSON report, server log and eight full-page screenshots at desktop/mobile
-widths. Source SafeTensors hashes and an empty final overlay are required.
+The test launches a temporary real FastAPI/PyTorch demo and native Qwen3-MoE
+checkpoint. It makes and undoes rounded edits, selects an actual expert, checks
+exact partial-window and single-coordinate changes, compares generated answers,
+and checks four common routes plus expert preview at 1440, 768, 390 and 320
+CSS-pixel widths. It checks page overflow, drafts, keyboard focus, native forms,
+answer details and mobile menu dismissal. It saves a JSON report, server log and
+eleven full-page screenshots at desktop/mobile widths. Original SafeTensors
+hashes and an empty final overlay are required.
 
 It does not compare pixels against a golden screenshot, certify accessibility,
 test a physical phone or test other browser engines. Retained screenshots must

@@ -51,9 +51,11 @@ const state = {
   tab:'start', analysis:'sensitivity', query:'', numeric:false, row:0,col:0,rows:16,cols:16,
   modelPath:'',modelPreview:null,modelCheckError:'',pathPreview:null,pathError:'',compatibility:null,lastError:'',savedRevision:null,savedSession:null,
   history:[],experiments:[],results:{},resultMeta:{},drafts:{},busy:false,menu:false,exportPath:'',
+  expertCatalog:null,expertError:'',expertByTensor:new Map(),manualDraft:null,manualPreview:null,manualApplied:null,
   fields:{relativePath:'',prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
-const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit,refreshState:loadState,prepareTensor:prepareEditTensor,runAction:action});
+let tensorChoiceCache=null;
+const research = window.NWLResearch({api,state,esc,number,toast,render,refreshAfterEdit,refreshState:loadState,prepareTensor:prepareEditTensor,runAction:action,tensorChoices,tensorSearchControl,tensorChoiceSummary});
 function toast(message, error = false) {
   const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
   node.textContent = message;
@@ -80,10 +82,49 @@ async function action(label, fn) {
 async function loadState() {state.server=await api('/state');state.compatibility=state.server.compatibility||state.server.runtime?.compatibility||null;}
 async function loadModels() {const result=await api('/models');state.models=result.models||[];}
 async function loadTensors() {const result=await api('/tensors');state.tensors=result.tensors||[];}
+function acceptExpertCatalog(catalog){
+  const byTensor=catalog.status==='supported'&&state.expertCatalog?.session_id===catalog.session_id?new Map(state.expertByTensor):new Map();
+  for(const layer of catalog.layers||[])for(const expert of layer.experts||[])for(const component of expert.components||[])byTensor.set(component.tensor,{layer,expert,component});
+  state.expertCatalog=catalog;state.expertByTensor=byTensor;state.expertError='';
+}
+async function loadExperts() {
+  const session=state.server?.session_id;
+  state.expertError='';
+  try {
+    const catalog=await api('/experts');
+    if(session!==state.server?.session_id||catalog.session_id!==session)return;
+    acceptExpertCatalog(catalog);
+  } catch(error) {
+    if(session!==state.server?.session_id)return;
+    state.expertCatalog=null;state.expertByTensor=new Map();state.expertError=error.message;
+  }
+}
+function expertContext(){return state.expertCatalog?.session_id===state.server?.session_id?state.expertByTensor.get(state.tensor):null;}
+function preferredComponent(expert,id='down'){return expert?.components?.find(component=>component.id===id)||expert?.components?.[0];}
+function initialTensor(){return preferredComponent(state.expertCatalog?.layers?.find(layer=>layer.experts?.length)?.experts?.[0])?.tensor||state.tensors.find(t=>t.editable!==false&&t.shape?.length===2)?.name||state.tensors[0]?.name||null;}
+function clearManualPreview(){state.manualPreview=null;}
+async function recoverManualState(){
+  clearManualPreview();
+  let current;try{current=await api('/state');}catch{return;}
+  const changedSession=current.session_id!==state.server?.session_id;
+  if(!changedSession&&current.model?.revision===state.server?.model?.revision)return;
+  state.server=current;state.compatibility=current.compatibility||current.runtime?.compatibility||null;
+  state.drafts={};state.manualDraft=null;state.manualApplied=null;
+  try {
+    if(changedSession){
+      state.view=null;state.selection=null;state.tensor=null;state.expertCatalog=null;state.expertByTensor=new Map();state.results={};state.resultMeta={};state.history=[];state.savedRevision=null;state.savedSession=null;
+      research.reset();
+      if(!current.model)return;
+      await loadTensors();await loadExperts();state.tensor=initialTensor();
+    }
+    await loadView(changedSession);
+  } catch {state.view=null;state.selection=null;}
+}
 async function loadView(reset=false,requested={}) {
   const tensor=requested.tensor??state.tensor;if(!tensor)return;
   const row=reset?0:requested.row??state.row,col=reset?0:requested.col??state.col;
   const view=await api('/tensor?'+new URLSearchParams({name:tensor,row,col,rows:state.rows,cols:state.cols}));
+  if(reset||tensor!==state.tensor||row!==state.row||col!==state.col)clearManualPreview();
   if(reset||tensor!==state.tensor)state.selection=null;
   state.tensor=tensor;state.view=view;
   state.row=view.row??row;state.col=view.col??col;
@@ -98,6 +139,7 @@ function indicesFor(row,col) {
 }
 function selectCell(r,c,paint=true) {
   const row=state.row+r,col=state.col+c;
+  if(state.selection?.row!==row||state.selection?.col!==col)clearManualPreview();
   state.selection={row,col,indices:indicesFor(row,col),value:state.view.values[r][c],original:state.view.original_values?.[r]?.[c]??state.view.values[r][c]};
   if(paint)render();
 }
@@ -115,7 +157,7 @@ function editorDraft(kind) {
 }
 function rememberEditorInput(element) {
   const kind=element.closest?.('[data-form]')?.dataset.form;
-  if(element.dataset.editorField&&['edit','window','transform'].includes(kind))editorDraft(kind)[element.dataset.editorField]=element.value;
+  if(element.dataset.editorField&&['edit','window','transform'].includes(kind)){editorDraft(kind)[element.dataset.editorField]=element.value;clearManualPreview();updateManualPreview();}
 }
 function focusSnapshot() {
   const element=document.activeElement;if(!element||element===document.body)return null;
@@ -144,11 +186,12 @@ async function openModel(path,demo=false) {
   state.query='';state.modelPath=demo?'tiny-demo':path;state.modelPreview=null;state.modelCheckError='';state.pathPreview=null;state.pathError='';state.lastError='';state.savedRevision=null;state.savedSession=null;
   research.reset();
   state.results={};state.resultMeta={};state.drafts={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;
-  await loadTensors();await loadModels();state.tensor=state.tensors.find(t=>t.editable!==false && t.shape?.length===2)?.name || state.tensors[0]?.name || null;
+  state.expertCatalog=null;state.expertByTensor=new Map();state.expertError='';state.manualDraft=null;state.manualPreview=null;state.manualApplied=null;
+  await loadTensors();await loadExperts();await loadModels();state.tensor=initialTensor();
   await loadView(true);if(!state.models.some(model=>model.path===state.modelPath))state.modelPath='';state.tab='start';state.menu=false;render();toast(demo?'Opened the executable demo checkpoint.':'Opened the checkpoint. Source files remain read-only.');
 }
 async function refreshAfterEdit() {
-  state.drafts={};
+  state.drafts={};state.manualDraft=null;state.manualPreview=null;state.manualApplied=null;
   try{await loadState();await loadView();}
   catch(error){state.view=null;state.selection=null;throw new Error('The model action completed, but current values could not be refreshed. Select a tensor to reload its values. '+error.message);}
   const h=await api('/history');state.history=h.history||[];render();
@@ -159,9 +202,28 @@ function modelSummary(){const m=state.server.model;return `<div class="model-sum
   <div class="metric"><div class="metric-label">CURRENT REVISION ${icon('clock')}</div><div class="metric-value">r${m.revision??0}</div><div class="metric-desc">Original weights + reversible edits</div></div>
   <div class="metric"><div class="metric-label">MODIFIED VALUES ${icon('sliders')}</div><div class="metric-value">${count(typeof m.edits==='number'?m.edits:0)}<small>weights</small></div><div class="metric-desc">Export to a new checkpoint</div></div>
 </div>`;}
+function tensorChoices(){
+  const query=state.query.toLowerCase(),limit=200;
+  if(tensorChoiceCache?.tensors===state.tensors&&tensorChoiceCache.selected===state.tensor&&tensorChoiceCache.query===query)return tensorChoiceCache.result;
+  const items=[];let matched=0,selected=null;
+  for(const tensor of state.tensors){
+    if(tensor.name===state.tensor)selected=tensor;
+    if(tensor.name.toLowerCase().includes(query)){matched++;if(items.length<limit)items.push(tensor);}
+  }
+  if(selected&&!items.includes(selected)){if(items.length===limit)items.pop();items.unshift(selected);}
+  const result={items,total:state.tensors.length,matched,matchedShown:items.filter(tensor=>tensor.name.toLowerCase().includes(query)).length,query,selectedOutsideQuery:Boolean(selected&&!selected.name.toLowerCase().includes(query))};
+  tensorChoiceCache={tensors:state.tensors,selected:state.tensor,query,result};
+  return result;
+}
+function tensorChoiceSummary(){
+  const choice=tensorChoices();if(choice.total<=200&&!choice.query)return '';
+  const description=choice.query?`Showing ${count(choice.matchedShown)} of ${count(choice.matched)} matches in ${count(choice.total)} tensors.${choice.selectedOutsideQuery?' Current selection is also shown.':''}`:`Showing ${count(choice.items.length)} of ${count(choice.total)} tensors.`;
+  return `<p class="tensor-match-count">${description}${choice.matched>choice.matchedShown?' Search to find any tensor in the checkpoint.':''}</p>`;
+}
+function tensorSearchControl(context){return state.tensors.length>200||state.query?`<label class="tensor-search-label">Search all checkpoint tensors<input type="search" id="${esc(context)}-tensor-search" data-tensor-query="${esc(context)}" value="${esc(state.query)}" placeholder="Find by layer, expert or tensor name" autocomplete="off"></label>`:'';}
 function tensorList(){
-  const matching=state.tensors.filter(t=>t.name.toLowerCase().includes(state.query.toLowerCase()));
-  return matching.length?matching.map(t=>`<button class="tensor-item ${state.tensor===t.name?'selected':''}" data-action="tensor" data-name="${esc(t.name)}" title="${esc(t.name)}" aria-pressed="${state.tensor===t.name}"><span class="name">${esc(t.name)}</span><span class="shape">${esc(t.shape?.length?t.shape.join(' × '):'scalar')} <span class="dot-separator">·</span> ${esc(t.dtype)}</span></button>`).join(''):`<div class="side-placeholder">${state.server?.model?'No matching tensors.':'Open a checkpoint to view<br>its tensors here.'}</div>`;
+  const matching=tensorChoices().items;
+  return tensorChoiceSummary()+(matching.length?matching.map(t=>`<button class="tensor-item ${state.tensor===t.name?'selected':''}" data-action="tensor" data-name="${esc(t.name)}" title="${esc(t.name)}" aria-pressed="${state.tensor===t.name}"><span class="name">${esc(t.name)}</span><span class="shape">${esc(t.shape?.length?t.shape.join(' × '):'scalar')} <span class="dot-separator">·</span> ${esc(t.dtype)}</span></button>`).join(''):`<div class="side-placeholder">${state.server?.model?'No matching tensors.':'Open a checkpoint to view<br>its tensors here.'}</div>`);
 }
 function compatibilityReport(){return state.compatibility||state.server?.compatibility||state.server?.runtime?.compatibility;}
 function operationAvailable(name){const op=compatibilityReport()?.operations?.[name];return op===undefined?Boolean(state.server?.runtime?.available):typeof op==='object'?op.available:op;}
@@ -176,27 +238,78 @@ function readinessCard(report=compatibilityReport(),preview=false){
   return `<section class="readiness-card ${blocked?'limited':''}" aria-label="Model readiness"><div class="readiness-heading"><div><span class="eyebrow">${preview?'Selected checkpoint':'Current checkpoint'}</span><h3>${title}</h3><p>${esc(report.model_type||'Local model')} · ${esc(report.compute_dtype||'reference precision')} · ${esc(typeof report.device==='string'?report.device:report.device?.requested||report.device?.type||'local device')}</p></div><span class="badge ${blocked?'warn':loaded?'accent':'neutral'}">${blocked?'Limited execution':checked?'Forward pass verified':loaded?'Loaded':'Not yet run'}</span></div><div class="capability-list">${capabilities.map(([key,label])=>`<span class="capability ${available(key)?'available':'unavailable'}">${available(key)?'✓':'—'} ${label}</span>`).join('')}</div>${blockers.length?`<ul class="readiness-issues">${blockers.map(item=>`<li><strong>${esc(item.message||item)}</strong>${item.action?`<span>${esc(item.action)}</span>`:''}</li>`).join('')}</ul>`:''}${warnings.length?`<details class="readiness-details"><summary>${warnings.length} execution note${warnings.length===1?'':'s'}</summary>${warnings.map(item=>`<p>${esc(item.message||item)}</p>`).join('')}</details>`:''}${report.context?.effective_limit?`<p class="caption">Current input limit: ${count(report.context.effective_limit)} tokens, including the target or generated continuation.</p>`:''}<p class="caption">${checked?'Exact checkpoint binding and a bounded forward pass passed. Answer quality and other operations need separate evaluation.':loaded?'Loaded weights are bound to this checkpoint. Run an execution check to test a forward pass.':'Configuration checks do not establish that inference works or that the model answers correctly.'}</p>${!preview&&report.available?`<button class="small" data-action="research-check-runtime">${icon('check')}Verify execution</button>`:''}<details class="json-details"><summary>Compatibility details</summary><pre>${esc(JSON.stringify(report,null,2))}</pre></details></section>`;
 }
 function modelPicker(){return `<section class="panel model-switcher"><div class="panel-head"><h2>${state.server.model?'Open another checkpoint':'Open a local checkpoint'}</h2><button class="small ghost" type="button" data-action="refresh-models" aria-label="Refresh checkpoint list">${icon('refresh')}Refresh</button></div><div class="panel-body"><form class="model-picker" data-form="open"><label>Checkpoint<select id="model-select" name="path" required>${modelOptions()}</select><span class="small-label">${esc(state.server.models_dir||'Configured model directory')}</span></label><button type="button" data-action="check-model" ${state.modelPath?'':'disabled'}>Check requirements</button><button class="primary" type="submit" ${state.modelPath?'':'disabled'}>Open checkpoint</button></form>${!state.models.length?'<p class="caption">No checkpoints found. Put a SafeTensors checkpoint folder in the configured models directory, then refresh. The demo works without downloading a model.</p>':''}${state.server.model?.edits?'<p class="info-note">Export your current edits before opening another checkpoint. A new model starts a new editing session.</p>':''}${state.modelCheckError?`<div class="callout warning" role="alert"><p>${esc(state.modelCheckError)}</p></div>`:''}${state.modelPreview?readinessCard(state.modelPreview,true):''}<details class="readiness-details" data-disclosure="open-by-path"><summary>Open by relative path</summary><p>Use a known checkpoint below the configured models directory when it is not in the discovery list.</p><form class="model-picker" data-form="open-path"><label>Path relative to the models directory<input name="relative_path" data-field="relativePath" value="${esc(state.fields.relativePath)}" placeholder="team/model-checkpoint" required></label><button type="button" data-action="check-model-path">Check requirements</button><button class="primary" type="submit">Open this path</button></form><div id="relative-path-preview">${state.pathError?`<div class="callout warning" role="alert"><p>${esc(state.pathError)}</p></div>`:''}${state.pathPreview?readinessCard(state.pathPreview,true):''}</div></details><details class="readiness-details"><summary>Which files can I open?</summary><p>Single or sharded SafeTensors checkpoints can be inspected. Model execution also needs a supported local causal language model configuration and tokenizer. Use Check requirements to see what is available for a checkpoint.</p><p>GGUF and packed quantized execution are not supported. The application does not download model files or execute custom remote code.</p></details></div></section>`;}
-function taskCards(){return `<div class="task-grid">${[['explorer','grid','Inspect and edit weights','Browse actual values. Make reversible changes and export a separate checkpoint.','Open weights'],['compare','graph','Compare before and after','Use the same examples to measure changes in answers, accuracy, and scores.','Compare effects'],['edit','target','Propose a guarded edit','Specify a goal and examples to preserve. Review measurements before applying.','Set an edit goal']].map(([tab,i,title,description,action])=>`<section class="task-card">${icon(i)}<h2>${title}</h2><p>${description}</p><button class="${tab==='explorer'?'primary':''}" data-action="tab" data-tab="${tab}">${action}${icon('arrow')}</button></section>`).join('')}</div>`;}
-function startView(){return `<div class="workspace-overview"><div><h2>${esc(state.server.model.name)}</h2><p>${count(state.server.model.parameters)} stored values · ${count(state.tensors.length)} tensors · revision ${state.server.model.revision}</p></div><span class="badge neutral">${count(state.server.model.edits)} changed values</span></div>${readinessCard()}${research.checkView()}${taskCards()}<div class="start-secondary"><button class="ghost" data-action="tab" data-tab="analysis">Test a selected weight</button><button class="ghost" data-action="tab" data-tab="research">Explore advanced tools</button><button class="ghost" data-action="tab" data-tab="experiments">Review saved results</button></div>${modelPicker()}`;}
+function taskCards(){return `<div class="task-grid">${[['explorer','grid','Browse experts and weights',state.expertCatalog?.status==='supported'?'Choose a layer, expert and component. Preview a weight change before applying it.':'Choose a component and preview a weight change before applying it.','Choose weights'],['compare','graph','Compare your changes','Measure all current edits against the original model using the same examples.','Compare effects'],['edit','target','Let examples guide an edit','Set a goal and examples to preserve, then review a measured proposal.','Set an edit goal']].map(([tab,i,title,description,action])=>`<section class="task-card ${tab==='explorer'?'primary-task':''}">${icon(i)}<h2>${title}</h2><p>${description}</p><button class="${tab==='explorer'?'primary':''}" data-action="tab" data-tab="${tab}">${action}${icon('arrow')}</button></section>`).join('')}</div>`;}
+function startView(){const execution=compatibilityReport()?.execution_check;return `<div class="workspace-overview"><div><h2>${esc(state.server.model.name)}</h2><p>${count(state.server.model.parameters)} stored values · ${count(state.tensors.length)} tensors · revision ${state.server.model.revision}</p></div><span class="badge neutral">${count(state.server.model.edits)} changed values</span></div><div class="readiness-summary"><span>${operationAvailable('edit')?'Weight editing available':'Weight inspection available'}</span><span>${execution?.status==='passed'&&execution.checked_revision===state.server.model.revision?'Execution checked at this revision':operationAvailable('inference')?'Model execution can be checked':'Model execution unavailable'}</span></div>${taskCards()}<details class="start-model-details" data-disclosure="start-model-readiness"><summary>Model readiness and execution checks</summary>${readinessCard()}${research.checkView()}</details><div class="start-secondary"><button class="ghost" data-action="tab" data-tab="research">Advanced experiments</button><button class="ghost" data-action="tab" data-tab="experiments">Saved results</button></div>${modelPicker()}`;}
 function render() {
   if(!state.server||!$('#app'))return;
   const focused=focusSnapshot();
   state.disclosures ||= {};
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{state.disclosures[node.dataset.disclosure]=node.open;});
   const m=state.server.model;
-  const pages={start:['Start','Choose a task for your current model.'],explorer:['Weights','Inspect a value, make a reversible edit, then measure its effect.'],compare:['Compare effects','Evaluate original and edited weights on the same examples.'],edit:['Guided edit','Define a goal, preserve examples, and review a measured proposal.'],analysis:['Weight experiments','Measure the effects of a selected weight or tensor.'],research:['Advanced tools','Choose a specific research question and keep its supporting evidence.'],experiments:['Saved results','Measurements remain linked to their model and revision.'],history:['Export and history','Review reversible edits and save a separate checkpoint.']};
+  const pages={start:['Start','Choose a task for your current model.'],explorer:['Experts and weights','Choose a component, preview a change, then compare the model.'],compare:['Compare effects','Evaluate original and edited weights on the same examples.'],edit:['Guided edit','Define a goal, preserve examples, and review a measured proposal.'],analysis:['Weight experiments','Measure the effects of a selected weight or tensor.'],research:['Advanced tools','Choose a specific research question and keep its supporting evidence.'],experiments:['Saved results','Measurements remain linked to their model and revision.'],history:['Export and history','Review reversible edits and save a separate checkpoint.']};
   const page=pages[state.tab]||pages.start;
   const nav=[['start','folder','Start'],['explorer','grid','Weights'],['compare','graph','Compare effects'],['edit','target','Guided edit'],['research','flask','Advanced tools'],['experiments','layers','Saved results'],['history','clock','Export and history']];
   const tensorVisible=['explorer','analysis','edit'].includes(state.tab);
-  $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}"><aside class="sidebar" aria-label="Workspace navigation"><a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL MODEL WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button><nav class="side-nav" aria-label="Main menu">${nav.map(([id,i,label])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}" ${!m&&id!=='start'?'disabled title="Open a checkpoint first."':''}>${icon(i)}${label}</button>`).join('')}</nav><div class="tensor-navigation ${tensorVisible?'':'collapsed'}"><div class="side-section-head"><span>MODEL TENSORS</span><span class="tensor-count">${count(state.tensors.length)}</span></div><div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="Find a tensor" value="${esc(state.query)}" aria-label="Search tensors" autocomplete="off"></div><div class="tensor-list" id="tensor-list">${tensorList()}</div></div>${!tensorVisible?'<div class="sidebar-note">Start with a task. Advanced tools keep the full research protocols available.</div>':''}<div class="sidebar-footer"><span class="live-dot"></span>Running locally<span class="version">v${esc(state.server.version||'0.6.0')}</span></div></aside><div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="current">${esc(m?.name||'No model open')}</span>${m?`<span class="badge neutral">r${m.revision??0}</span>`:''}</div><div class="topbar-right">${m?`<button class="small" data-action="tab" data-tab="start">Change model</button><button class="small ghost" data-action="tab" data-tab="history">${icon('down')}Export</button>`:`<button class="small" data-action="demo">${icon('play')}Try demo</button>`}</div></header><main id="main" tabindex="-1">${state.lastError?`<div class="callout warning workspace-error" role="alert"><div><strong>That action could not be completed.</strong><p>${esc(state.lastError)}</p></div><button class="small ghost" data-action="dismiss-error" aria-label="Dismiss error">${icon('cross')}</button></div>`:''}${!m?emptyView():`<div class="page-head"><div><h1>${page[0]}</h1><p>${page[1]}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="compare">Compare effects${icon('arrow')}</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:''}</div></div>${state.tab==='start'?startView():state.tab==='explorer'?`<details class="checkpoint-details" data-disclosure="checkpoint-details"><summary>Checkpoint details</summary>${modelSummary()}</details>`+explorer():state.tab==='analysis'?analysisView():['research','compare','edit'].includes(state.tab)?research.view(state.tab):state.tab==='experiments'?experimentsView():historyView()}`}<div class="evidence-footer">${icon('shield')}<span>Measurements apply to the tested inputs and model revision. Broader abilities need separate evaluation.</span></div></main></div></div>`;
+  $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}"><aside class="sidebar" aria-label="Workspace navigation"><a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab<small>LOCAL MODEL WORKSPACE</small></span></a><button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button><nav class="side-nav" aria-label="Main menu">${nav.map(([id,i,label])=>`<button class="nav-button ${state.tab===id?'active':''}" data-action="tab" data-tab="${id}" aria-current="${state.tab===id?'page':'false'}" ${!m&&id!=='start'?'disabled title="Open a checkpoint first."':''}>${icon(i)}${label}</button>`).join('')}</nav><div class="tensor-navigation ${tensorVisible?'':'collapsed'}"><details class="sidebar-tensors" data-disclosure="sidebar-tensors"><summary>All checkpoint tensors <span class="tensor-count">${count(state.tensors.length)}</span></summary><div class="search-wrap">${icon('search')}<input id="tensor-search" type="search" placeholder="Find a tensor" value="${esc(state.query)}" aria-label="Search tensors" autocomplete="off"></div><div class="tensor-list" id="tensor-list">${tensorList()}</div></details></div>${!tensorVisible?'<div class="sidebar-note">Start with a task. Advanced tools keep the full research protocols available.</div>':''}<div class="sidebar-footer"><span class="live-dot"></span>Running locally<span class="version">v${esc(state.server.version||'0.6.0')}</span></div></aside><div class="workspace"><header class="topbar"><button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-expanded="${state.menu}">${icon('menu')}</button><div class="breadcrumb">${icon('folder')}<span class="current">${esc(m?.name||'No model open')}</span>${m?`<span class="badge neutral">r${m.revision??0}</span>`:''}</div><div class="topbar-right">${m?`<button class="small" data-action="tab" data-tab="start">Change model</button><button class="small ghost" data-action="tab" data-tab="history">${icon('down')}Export</button>`:`<button class="small" data-action="demo">${icon('play')}Try demo</button>`}</div></header><main id="main" tabindex="-1">${state.lastError?`<div class="callout warning workspace-error" role="alert"><div><strong>That action could not be completed.</strong><p>${esc(state.lastError)}</p></div><button class="small ghost" data-action="dismiss-error" aria-label="Dismiss error">${icon('cross')}</button></div>`:''}${!m?emptyView():`<div class="page-head"><div><h1>${page[0]}</h1><p>${page[1]}</p></div><div class="head-actions">${state.tab==='explorer'?`<button class="small" data-action="undo" title="Undo the latest edit">${icon('undo')}Undo</button><button class="small" data-action="redo" title="Redo the edit">${icon('redo')}Redo</button><button class="primary small" data-action="tab" data-tab="compare">Compare effects${icon('arrow')}</button>`:state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:''}</div></div>${state.tab==='start'?startView():state.tab==='explorer'?`<details class="checkpoint-details" data-disclosure="checkpoint-details"><summary>Checkpoint details</summary>${modelSummary()}</details>`+explorer():state.tab==='analysis'?analysisView():['research','compare','edit'].includes(state.tab)?research.view(state.tab):state.tab==='experiments'?experimentsView():historyView()}`}<div class="evidence-footer">${icon('shield')}<span>Measurements apply to the tested inputs and model revision. Broader abilities need separate evaluation.</span></div></main></div></div>`;
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{node.open=Boolean(state.disclosures[node.dataset.disclosure]);});
+  const selectedExpert=expertContext();
+  for(const [id,value] of [['expert-layer',selectedExpert?.layer.index],['expert-choice',selectedExpert?.expert.id],['expert-component',selectedExpert?.component.id]]){const select=document.getElementById(id);if(select)select.value=value===undefined?'':String(value);}
+  document.querySelectorAll('[data-tensor-picker],[data-edit-tensor]').forEach(select=>{select.value=state.tensor||'';});
   restoreFocus(focused);
 }
 function modelOptions(){return `<option value="">Select a checkpoint</option>${state.models.map(m=>`<option value="${esc(m.path)}" ${m.path===state.modelPath?'selected':''}>${esc(m.name||m.path)}</option>`).join('')}`;}
 function emptyView(){return `<section class="welcome-start"><div class="page-kicker">LOCAL WEIGHTS. MEASURABLE CHANGES.</div><h1>Understand what your<br>weight edits actually change.</h1><p>Open a checkpoint, make a small edit, and compare the model before and after. Keep the original files and the evidence.</p><button class="primary" data-action="demo">${icon('play')}Try the built-in demo</button><p class="caption">No model download or API key needed. The demo trains a small model locally.</p></section>${modelPicker()}<div class="welcome-steps"><span><strong>1</strong> Open a model</span><span><strong>2</strong> Inspect or propose an edit</span><span><strong>3</strong> Compare and export</span></div>`;}
+function componentLabel(component){return ({down:'Output weights',up:'Input expansion',gate:'Input gate'})[component?.id]||component?.label||'Weight component';}
+function componentDescription(component){return ({down:'Combines the expert’s intermediate values into its output.',up:'Projects incoming values into the expert’s intermediate dimension.',gate:'The internal gate projection used in this expert’s feed-forward computation.'})[component?.id]||'';}
+function currentTargetLabel(){const context=expertContext();return context?`${context.layer.label} → ${context.expert.label} → ${componentLabel(context.component)}`:state.tensor||'Choose a weight tensor';}
+function tensorPicker(){return `${tensorSearchControl('weights')}<label>Weight tensor<select data-tensor-picker aria-label="Choose a weight tensor">${tensorChoices().items.map(t=>`<option value="${esc(t.name)}" ${t.name===state.tensor?'selected':''}>${esc(t.name)} · ${esc(t.shape?.join(' × ')||'scalar')}${t.editable===false?' · read-only':''}</option>`).join('')}</select></label>${tensorChoiceSummary()}`;}
+function expertBrowser(){
+  const catalog=state.expertCatalog,context=expertContext(),layers=catalog?.layers||[],supported=catalog?.status==='supported'&&layers.length;
+  const tensor=state.tensors.find(t=>t.name===state.tensor);
+  return `<section class="panel weight-browser" id="expert-browser" aria-label="Choose model weights"><div class="panel-head"><h2>1. Choose weights</h2><span class="badge neutral">${supported?'MoE experts':catalog?.status==='no_experts'?'Dense model':'Checkpoint tensors'}</span></div><div class="panel-body">${supported?`<div class="expert-selectors"><label>Layer<select id="expert-layer" data-expert-level="layer" aria-label="Layer"><option value="" ${context?'':'selected'} disabled>Choose a layer</option>${layers.map(layer=>`<option value="${layer.index}" ${context?.layer.index===layer.index?'selected':''}>${esc(layer.label)}</option>`).join('')}</select></label><label>Expert<select id="expert-choice" data-expert-level="expert" aria-label="Expert" ${context?'':'disabled'}>${context?context.layer.experts.map(expert=>`<option value="${esc(expert.id)}" ${expert.id===context.expert.id?'selected':''}>${esc(expert.label)}</option>`).join(''):'<option>Choose a layer first</option>'}</select></label><label>Component<select id="expert-component" data-expert-level="component" aria-label="Component" ${context?'':'disabled'}>${context?context.expert.components.map(component=>`<option value="${esc(component.id)}" ${component.id===context.component.id?'selected':''}>${esc(componentLabel(component))}${component.editable===false?' · read-only':''}</option>`).join(''):'<option>Choose an expert first</option>'}</select></label></div><p class="component-description">${context?esc(componentDescription(context.component)):'Choose a layer to browse its experts, or keep the tensor selected below.'}</p><p class="hint">Expert numbers are checkpoint identities. Their names and weight sizes do not identify an ability.</p><details class="weight-details" data-disclosure="browse-all-tensors"><summary>Browse all checkpoint tensors</summary>${tensorPicker()}</details>`:`<p class="component-description">${esc(catalog?.message||state.expertError||'Expert metadata is unavailable. Choose a checkpoint tensor to inspect its values.')}</p>${tensorPicker()}${state.expertError?'<button class="small" data-action="refresh-experts">Retry expert discovery</button>':''}`}
+  ${tensor?`<details class="weight-details" data-disclosure="component-metadata"><summary>Exact checkpoint name, shape and storage</summary><dl class="component-metadata"><dt>Tensor</dt><dd><code>${esc(tensor.name)}</code></dd><dt>Shape</dt><dd>${esc(tensor.shape?.join(' × ')||'scalar')}</dd><dt>Storage</dt><dd>${esc(tensor.dtype)} · ${count(tensor.count??tensor.shape?.reduce((a,b)=>a*b,1))} values</dd>${context?`<dt>Projection</dt><dd>${esc(context.component.label)} · ${esc(context.component.id)}</dd>`:''}</dl></details>`:''}</div></section>`;
+}
+function manualEditDraft(){
+  const key=JSON.stringify([state.server?.session_id,state.server?.model?.revision,state.tensor,state.row,state.col,state.view?.values?.length,state.view?.values?.[0]?.length,state.selection?.indices]);
+  if(state.manualDraft?.key!==key){state.manualDraft={key,scope:'window',percent:'5',cellValue:String(state.selection?.value??'')};clearManualPreview();}
+  return state.manualDraft;
+}
+function manualSignature(){const draft=manualEditDraft();return JSON.stringify([draft.key,draft.scope,draft.percent,draft.cellValue]);}
+function manualRequest(){
+  const draft=manualEditDraft(),text=draft.scope==='cell'?draft.cellValue:draft.percent;
+  if(!String(text).trim()||!Number.isFinite(Number(text)))throw new Error('Enter a finite number for the requested change.');
+  if(!state.view||!state.selection)throw new Error('Read and select a weight before previewing a change.');
+  const request={session_id:state.server.session_id,revision:state.server.model.revision,tensor:state.tensor,scope:draft.scope,operation:draft.scope==='cell'?'set':'scale',value:draft.scope==='cell'?Number(text):1+Number(text)/100};
+  return draft.scope==='cell'?{...request,indices:state.selection.indices.slice()}:{...request,row:state.row,col:state.col,rows:state.view.values.length,cols:state.view.values[0]?.length||0};
+}
+function manualDescription(){
+  const draft=manualEditDraft();
+  if(draft.scope==='cell')return `Set only W[${state.selection?.indices.join(', ')}] to the requested value. The server will show its stored value before you apply it.`;
+  const percentage=Number(draft.percent);
+  return String(draft.percent).trim()&&Number.isFinite(percentage)?`Multiply each displayed value by ${Number((1+percentage/100).toPrecision(12))}. This changes this window of weights; it does not measure expert behavior.`:'Enter the percentage change to preview.';
+}
+function manualPreviewView(){
+  const record=state.manualPreview;
+  if(!record||record.signature!==manualSignature())return '<p class="hint preview-hint">Preview the stored result, then apply it when the scope and values are right.</p>';
+  const p=record.result,samples=p.samples||[],shown=samples.slice(0,3);
+  return `<section class="weight-preview" aria-label="Weight change preview"><div class="preview-heading"><h3 id="weight-preview-heading" tabindex="-1">Review the stored change</h3><span class="badge">${esc(p.dtype)}</span></div><p><strong>${count(p.changed)} of ${count(p.count)} values will change.</strong> ${count(p.rounding_count)} requested values round to the storage format.</p><p class="preview-scope">${esc(record.target)}<br>${p.scope==='cell'?`Weight [${esc(p.request.indices.join(', '))}]`:`Rows ${p.bounds.row}–${p.bounds.row+p.bounds.rows-1} · Columns ${p.bounds.col}–${p.bounds.col+p.bounds.cols-1}`} · revision ${p.revision}</p>
+  <div class="preview-actions"><button class="primary" data-action="weight-apply" ${p.changed>0?'':'disabled'}>${p.changed>0?`Apply to ${count(p.count)} ${p.scope==='cell'?'selected value':'displayed values'}`:'No stored values would change'}</button><button class="ghost" data-action="clear-weight-preview">Cancel preview</button></div>
+  <p class="hint preview-sample-label">${count(shown.length)} sample ${shown.length===1?'value':'values'} · scroll across to read the complete numbers</p><div class="table-wrap"><table class="preview-table"><thead><tr><th>Weight</th><th>Current</th><th>Stored after</th></tr></thead><tbody>${shown.map(sample=>`<tr><td class="mono">[${esc(sample.indices.join(', '))}]</td><td><code>${esc(sample.before)}</code></td><td><code>${esc(sample.after)}</code></td></tr>`).join('')}</tbody></table></div>
+  <details class="weight-details" data-disclosure="preview-requested-values"><summary>All ${count(samples.length)} exact sample values and rounding</summary><p class="hint">${samples.length<p.count?`These samples come from the ${count(p.count)} values in the stated scope. `:''}The server calculates stored values using the checkpoint’s storage format.</p><div class="table-wrap"><table class="preview-details-table"><thead><tr><th>Weight</th><th>Current</th><th>Requested</th><th>Stored after</th></tr></thead><tbody>${samples.map(sample=>`<tr><td>[${esc(sample.indices.join(', '))}]</td><td><code>${esc(sample.before)}</code></td><td><code>${esc(sample.requested)}</code></td><td><code>${esc(sample.after)}</code></td></tr>`).join('')}</tbody></table></div></details></section>`;
+}
+function updateManualPreview(){
+  const preview=$('#manual-preview');if(preview)preview.innerHTML=manualPreviewView();
+  const description=$('#manual-change-description');if(description)description.textContent=manualDescription();
+}
+function manualPanel(){
+  const draft=manualEditDraft(),values=state.view.values,visible=values.length*(values[0]?.length||0),tensor=state.tensors.find(t=>t.name===state.tensor),total=tensor?.count??state.view.shape?.reduce((a,b)=>a*b,1)??visible;
+  const applied=state.manualApplied?.session===state.server.session_id&&state.manualApplied?.revision===state.server.model.revision?state.manualApplied:null;
+  return `<section class="panel manual-controls" aria-label="Adjust weights"><div class="panel-head"><h2>2. Preview a weight change</h2></div><div class="panel-body"><div class="manual-target"><strong>${esc(currentTargetLabel())}</strong><span>${draft.scope==='cell'?'1 selected value':`${count(visible)} displayed values`} of ${count(total)} in this component</span><span>${draft.scope==='cell'?`Weight [${state.selection.indices.join(', ')}]`:`Rows ${state.row}–${state.row+values.length-1} · Columns ${state.col}–${state.col+(values[0]?.length||0)-1}`}</span></div>${!editable()?'<p class="callout warning">This storage type is read-only. Select an editable component to change its values.</p>':''}<form data-form="weight-preview" class="form-stack"><fieldset class="manual-scope"><legend>What should change?</legend><div><button type="button" data-action="manual-scope" data-scope="window" class="${draft.scope==='window'?'active':''}" aria-pressed="${draft.scope==='window'}">Displayed window (${count(visible)})</button><button type="button" data-action="manual-scope" data-scope="cell" class="${draft.scope==='cell'?'active':''}" aria-pressed="${draft.scope==='cell'}">One selected weight</button></div></fieldset>${draft.scope==='window'?`<div class="percent-presets" role="group" aria-label="Percentage presets">${[-10,-5,-1,1,5,10].map(percent=>`<button type="button" data-action="manual-percent" data-percent="${percent}" aria-pressed="${draft.percent===String(percent)}" class="${draft.percent===String(percent)?'active':''}">${percent>0?'+':''}${percent}%</button>`).join('')}</div><label>Change by (%)<input type="number" step="any" name="percent" data-manual-field="percent" value="${esc(draft.percent)}" required></label>`:`<div class="value-pair"><div><div class="label">Original</div><div class="value mono">${esc(state.selection.original)}</div></div><div><div class="label">Current</div><div class="value mono">${esc(state.selection.value)}</div></div></div><label>Requested weight value<input type="number" step="any" name="cellValue" data-manual-field="cellValue" value="${esc(draft.cellValue)}" required></label>`}<p class="hint" id="manual-change-description">${esc(manualDescription())}</p><button type="submit" class="primary" ${editable()?'':'disabled'}>${icon('sliders')}Preview change</button></form><div id="manual-preview" aria-live="polite">${manualPreviewView()}</div>${applied?`<div class="manual-applied" role="status"><strong>Applied ${count(applied.changes)} stored value changes.</strong><p>${esc(applied.target)} · revision ${applied.revision}</p><div class="inline-actions"><button data-action="undo">${icon('undo')}Undo this change</button><button data-action="tab" data-tab="compare">Compare effects${icon('arrow')}</button></div></div>`:''}<p class="compare-scope-note">Compare effects measures all current edits in this model, including changes made earlier in this session.</p></div></section>`;
+}
 function explorer(){
-  if(!state.view)return `<div class="panel"><div class="history-empty">Select a tensor from the sidebar.</div></div>`;
+  if(!state.view)return expertBrowser()+`<div class="panel"><div class="history-empty">Choose a component above to read its weights.</div></div>`;
   const v=state.view,selected=state.selection,values=v.values||[],ncols=values[0]?.length||0;
+  if(!values.length||!ncols)return expertBrowser()+`<section class="panel empty-weight-view"><div class="history-empty"><h2>This tensor has no weight values.</h2><p>Choose another component above to inspect or change its weights.</p></div></section>`;
   const windowDraft=editorDraft('window'),transformDraft=editorDraft('transform');
   const dims=v.matrix_shape||[values.length,ncols],stats=v.stats||{};
   let max=Math.max(...values.flat().filter(Number.isFinite).map(Math.abs),.000001);
@@ -207,13 +320,13 @@ function explorer(){
     const current=selected?.row===r+state.row&&selected?.col===c+state.col;const original=v.original_values?.[r]?.[c]??value,changed=original!==value;
     cells.push(`<button class="cell ${current?'selected':''} ${changed?'changed':''}" style="--cell-color:rgb(${color.join(',')})" tabindex="${current?0:-1}" data-action="cell" data-row="${r}" data-col="${c}" title="[${indicesFor(r+state.row,c+state.col).join(', ')}] = ${esc(value)}${changed?' (modified)':''}" aria-label="Weight ${indicesFor(r+state.row,c+state.col).join(', ')}: ${esc(value)}" aria-pressed="${current}">${state.numeric?esc(number(value,3)):''}</button>`);
   });});
-  return `<div class="explorer-grid"><section class="panel"><div class="panel-head"><div><div class="tensor-title">${esc(v.name)}</div><div class="tensor-meta"><span class="badge">${esc(v.shape?.length?v.shape.join(' × '):'scalar')}</span><span class="badge">${esc(state.tensors.find(t=>t.name===state.tensor)?.dtype||'')}</span><span class="badge neutral">LIVE VALUES</span></div></div><div class="toggle-group" aria-label="Weight display mode"><button class="${state.numeric?'':'active'}" data-action="display" data-mode="heatmap" aria-label="Show heatmap" aria-pressed="${!state.numeric}">${icon('grid')}</button><button class="${state.numeric?'active':''}" data-action="display" data-mode="numeric" aria-label="Show numeric matrix" aria-pressed="${state.numeric}">123</button></div></div>
-  <form class="matrix-toolbar" data-form="window"><div class="matrix-coordinates"><label>ROW <input type="number" name="row" data-editor-field="row" value="${esc(windowDraft.row)}" min="0" max="${Math.max(0,dims[0]-1)}" aria-label="Starting row"></label><label>COL <input type="number" name="col" data-editor-field="col" value="${esc(windowDraft.col)}" min="0" max="${Math.max(0,dims[1]-1)}" aria-label="Starting column"></label><button type="submit">Go</button></div><span class="caption mono">${values.length} × ${ncols} window</span></form>
+  return `${expertBrowser()}<div class="explorer-grid manual-workspace">${manualPanel()}<section class="panel manual-matrix"><div class="panel-head"><div><h2>3. Inspect values</h2><div class="tensor-title">${esc(expertContext()?componentLabel(expertContext().component):v.name)}</div><div class="tensor-meta"><span class="badge">${esc(v.shape?.length?v.shape.join(' × '):'scalar')}</span><span class="badge">${esc(state.tensors.find(t=>t.name===state.tensor)?.dtype||'')}</span><span class="badge neutral">LIVE VALUES</span></div></div><div class="toggle-group" aria-label="Weight display mode"><button class="${state.numeric?'':'active'}" data-action="display" data-mode="heatmap" aria-label="Show heatmap" aria-pressed="${!state.numeric}">${icon('grid')}</button><button class="${state.numeric?'active':''}" data-action="display" data-mode="numeric" aria-label="Show numeric matrix" aria-pressed="${state.numeric}">123</button></div></div>
+  <details class="weight-details matrix-address" data-disclosure="matrix-address"><summary>Jump to exact rows and columns</summary><form class="matrix-toolbar" data-form="window"><div class="matrix-coordinates"><label>ROW <input type="number" name="row" data-editor-field="row" value="${esc(windowDraft.row)}" min="0" max="${Math.max(0,dims[0]-1)}" aria-label="Starting row"></label><label>COL <input type="number" name="col" data-editor-field="col" value="${esc(windowDraft.col)}" min="0" max="${Math.max(0,dims[1]-1)}" aria-label="Starting column"></label><button type="submit">Go</button></div><span class="caption mono">${values.length} × ${ncols} window</span></form></details>
   <div class="matrix-wrapper"><div class="matrix ${state.numeric?'numeric':''}" style="grid-template-columns:25px repeat(${Math.max(1,ncols)}, minmax(0, 1fr))" role="group" aria-label="Actual weight matrix">${cells.join('')}</div></div>
-  <div class="matrix-caption"><span>Select a cell or use arrow keys to inspect its exact value.</span><span class="legend"><span>−${number(max,2)}</span><span class="legend-scale"></span><span>+${number(max,2)}</span></span></div>
+  <div class="matrix-caption"><span>Select a cell or use arrow keys. Scroll the grid to see every column.</span><span class="legend"><span>−${number(max,2)}</span><span class="legend-scale"></span><span>+${number(max,2)}</span></span></div>
   <div class="page-controls"><span class="mono">${state.row}–${state.row+values.length-1} / ${count(dims[0])} rows</span><div class="page-control-group"><button class="small ghost" data-action="page" data-axis="row" data-step="-1" ${state.row===0?'disabled':''}>↑ Previous rows</button><button class="small ghost" data-action="page" data-axis="row" data-step="1" ${state.row+values.length>=dims[0]?'disabled':''}>↓ Next rows</button><button class="small ghost" data-action="page" data-axis="col" data-step="-1" ${state.col===0?'disabled':''}>←</button><button class="small ghost" data-action="page" data-axis="col" data-step="1" ${state.col+ncols>=dims[1]?'disabled':''}>→</button></div></div>
-  <div class="stats-grid">${[['MIN',stats.min],['MAX',stats.max],['MEAN',stats.mean],['STD',stats.std]].map(([label,val])=>`<div><div class="stat-label">${label}</div><div class="stat-number">${number(val,5)}</div></div>`).join('')}</div><div class="caption" style="padding:0 20px 12px;background:#12191c">Statistics scope: ${esc(stats.scope||'Current window')} · Colors show relative magnitude within the current window.</div>
-  </section><div class="right-stack">${editorPanel()}<section class="panel"><div class="panel-head"><h3>${icon('sliders')}Edit the visible window</h3></div><div class="panel-body"><form class="form-stack" data-form="transform"><label>Operation<select name="operation" data-editor-field="operation"><option value="scale" ${transformDraft.operation==='scale'?'selected':''}>Scale · multiply values</option><option value="add" ${transformDraft.operation==='add'?'selected':''}>Add · offset values</option><option value="zero" ${transformDraft.operation==='zero'?'selected':''}>Zero · set values to 0</option></select></label><label>Operation value<input name="value" data-editor-field="value" type="number" value="${esc(transformDraft.value)}" step="any" required></label><button type="submit" ${editable()?'':'disabled'}>Apply to ${values.length*ncols} displayed values</button></form><p class="hint">Only the current window is changed. The edit is recorded as one undoable operation.</p></div></section><div class="callout">${icon('info')}<p>Weight magnitude and color do not establish meaning or importance. Use <strong>Analyze this weight</strong> to measure effects on selected inputs.</p></div></div></div>`;
+  <details class="weight-details matrix-statistics" data-disclosure="matrix-statistics"><summary>Window statistics and color scale</summary><div class="stats-grid">${[['MIN',stats.min],['MAX',stats.max],['MEAN',stats.mean],['STD',stats.std]].map(([label,val])=>`<div><div class="stat-label">${label}</div><div class="stat-number">${number(val,5)}</div></div>`).join('')}</div><p class="caption">Statistics scope: ${esc(stats.scope||'Current window')} · Colors show relative magnitude within the current window.</p></details>
+  </section></div><details class="advanced-weight-tools" data-disclosure="advanced-weight-tools"><summary>Advanced direct edits and weight analysis</summary><p class="caption">These controls apply immediately. Use Preview change above to review storage-rounded values first.</p><div class="right-stack">${editorPanel()}<section class="panel"><div class="panel-head"><h3>${icon('sliders')}Edit the visible window</h3></div><div class="panel-body"><form class="form-stack" data-form="transform"><label>Operation<select name="operation" data-editor-field="operation"><option value="scale" ${transformDraft.operation==='scale'?'selected':''}>Scale · multiply values</option><option value="add" ${transformDraft.operation==='add'?'selected':''}>Add · offset values</option><option value="zero" ${transformDraft.operation==='zero'?'selected':''}>Zero · set values to 0</option></select></label><label>Operation value<input name="value" data-editor-field="value" type="number" value="${esc(transformDraft.value)}" step="any" required></label><button type="submit" ${editable()?'':'disabled'}>Apply to ${values.length*ncols} displayed values</button></form><p class="hint">Only the current window is changed. The edit is recorded as one undoable operation.</p></div></section><div class="callout">${icon('info')}<p>Weight magnitude and color do not establish meaning or importance. Use <strong>Analyze this weight</strong> to measure effects on selected inputs.</p></div></div></details>`;
 }
 function editable(){return state.tensors.find(t=>t.name===state.tensor)?.editable!==false;}
 function editorPanel(){const s=state.selection;if(!s)return'';const draft=editorDraft('edit');return `<section class="panel"><div class="panel-head"><h3>${icon('target')}Selected weight</h3><span class="badge ${s.value!==s.original?'accent':''}">${s.value!==s.original?'MODIFIED':'ORIGINAL'}</span></div><div class="panel-body"><div class="selection-index"><span class="muted">PARAMETER INDEX</span>W[${s.indices.join(', ')}]</div><div class="value-pair"><div><div class="label">Original</div><div class="value muted" title="${esc(s.original)}">${number(s.original,6)}</div></div><div><div class="label">Current</div><div class="value" title="${esc(s.value)}">${number(s.value,6)}</div></div></div><form class="form-stack" data-form="edit"><label>New weight value<input name="value" data-editor-field="value" type="number" step="any" value="${esc(draft.value)}" required ${editable()?'':'disabled'} aria-label="New weight value"></label><button class="primary form-action" type="submit" ${editable()?'':'disabled'}>${icon('check')}Apply edit</button></form><button class="ghost form-action" data-action="analyze-selection">${icon('flask')}Analyze this weight</button><p class="hint">${editable()?'The applied value is rounded to the storage dtype.':'This dtype is read-only.'} Source files are unchanged.</p></div></section>`;}
@@ -282,6 +395,11 @@ function experimentsView(){
 }
 async function prepareEditTensor(){
   const limit=compatibilityReport()?.resources?.limits?.gradient_tensor_elements;
+  if(state.expertCatalog?.status==='supported'&&state.expertCatalog.session_id===state.server?.session_id) {
+    const eligibility=window.NWLWorkflow.gradientEligibility(state.tensors.find(t=>t.name===state.tensor),limit);
+    state.tensorChoiceNote=eligibility.eligible?`Keeping ${currentTargetLabel()}.`:`Keeping ${currentTargetLabel()}. ${eligibility.reason} Choose another tensor explicitly if you want a different target.`;
+    return;
+  }
   const choice=window.NWLWorkflow.chooseGradientTensor(state.tensors,state.tensor,limit);
   state.tensorChoiceNote='';
   if(choice&&choice.name!==state.tensor){await loadView(true,{tensor:choice.name});state.tensorChoiceNote=`Selected ${choice.name} because it fits the ${count(limit)}-value gradient limit. This is a resource choice, not a claim about the tensor's meaning or usefulness.`;}
@@ -313,7 +431,8 @@ async function download(path,filename){const result=await api(path);const blob=n
 document.addEventListener('input',event=>{
   research.input(event);
   rememberEditorInput(event.target);
-  const el=event.target;if(el.id==='tensor-search'){state.query=el.value;$('#tensor-list').innerHTML=tensorList();}
+  if(event.target.dataset.manualField){manualEditDraft()[event.target.dataset.manualField]=event.target.value;clearManualPreview();updateManualPreview();}
+  const el=event.target;if(el.id==='tensor-search'||el.dataset.tensorQuery){state.query=el.value;render();return;}
   if(el.dataset.field)state.fields[el.dataset.field]=el.value;
   if(el.dataset.field==='relativePath'){state.pathPreview=null;state.pathError='';const preview=$('#relative-path-preview');if(preview)preview.innerHTML='';}
 });
@@ -326,6 +445,9 @@ document.addEventListener('click',event=>{
   if(act==='focus-model'){$('#model-select')?.focus();return;}
   if(act==='cell'){selectCell(Number(button.dataset.row),Number(button.dataset.col));$('.cell.selected')?.focus({preventScroll:true});return;}
   if(act==='display'){state.numeric=button.dataset.mode==='numeric';render();return;}
+  if(act==='manual-scope'){manualEditDraft().scope=button.dataset.scope;clearManualPreview();render();return;}
+  if(act==='manual-percent'){manualEditDraft().percent=button.dataset.percent;clearManualPreview();render();return;}
+  if(act==='clear-weight-preview'){clearManualPreview();updateManualPreview();return;}
   if(act==='analysis-tab'){state.analysis=button.dataset.kind;render();return;}
   if(act==='import-patch'){$('#patch-file')?.click();return;}
   action(act==='demo'?'Preparing the offline demo…':act==='tensor'?'Reading the weight window…':'Processing…',async()=>{
@@ -333,6 +455,17 @@ document.addEventListener('click',event=>{
     else if(act==='tab')await setTab(button.dataset.tab);
     else if(act==='analyze-selection'){state.analysis='sensitivity';await setTab('analysis');}
     else if(act==='tensor'){await loadView(true,{tensor:button.dataset.name});state.results={};state.resultMeta={};if(!['analysis','edit'].includes(state.tab))state.tab='explorer';state.menu=false;render();}
+    else if(act==='refresh-experts'){await loadExperts();render();}
+    else if(act==='weight-apply'){
+      const preview=state.manualPreview;
+      if(!preview||preview.signature!==manualSignature()||preview.result.session_id!==state.server.session_id||preview.result.revision!==state.server.model.revision)throw new Error('The target or settings changed. Preview the weight change again.');
+      let result;
+      try{result=await api('/weight-apply',{...preview.result.request,preview_id:preview.result.preview_id});}
+      catch(error){await recoverManualState();throw error;}
+      await refreshAfterEdit();
+      state.manualApplied={session:state.server.session_id,revision:result.revision,changes:result.changes,target:preview.target};
+      render();toast(`Applied ${count(result.changes)} stored value changes. Undo is available.`);
+    }
     else if(act==='apply-proposal'){const result=state.results.optimize;if(!result?.experiment_id)throw new Error('Run an edit proposal first.');const outcome=await api('/proposals/apply',{experiment_id:result.experiment_id});result.applied=true;state.server.model=outcome.model;toast(outcome.journal_warning?'The edit was applied, but experiment journal persistence could not be confirmed. Export the patch to keep a copy.':'Applied the measured edit proposal. You can undo this operation.',Boolean(outcome.journal_warning));try{await refreshAfterEdit();}catch(error){render();throw new Error('The edit was applied, but the display could not be refreshed. Reconnect. '+error.message);}}
     else if(act==='undo'||act==='redo'){await api('/'+act,{});await refreshAfterEdit();toast(act==='undo'?'Undid the latest edit.':'Reapplied the edit.');}
     else if(act==='page'){const axis=button.dataset.axis;await loadView(false,{[axis]:Math.max(0,state[axis]+Number(button.dataset.step)*(axis==='row'?state.rows:state.cols))});render();}
@@ -357,6 +490,16 @@ document.addEventListener('submit',event=>{
     if(kind==='open')await openModel(String(data.get('path')));
     if(kind==='open-path')await openModel(String(data.get('relative_path')));
     if(kind==='window'){await loadView(false,{row:Number(data.get('row')),col:Number(data.get('col'))});delete state.drafts.window;render();}
+    if(kind==='weight-preview'){
+      const draft=manualEditDraft();
+      if(draft.scope==='cell')draft.cellValue=String(data.get('cellValue'));else draft.percent=String(data.get('percent'));
+      const request=manualRequest(),signature=manualSignature(),target=currentTargetLabel();
+      clearManualPreview();updateManualPreview();
+      let result;
+      try{result=await api('/weight-preview',request);}
+      catch(error){await recoverManualState();throw error;}
+      if(signature===manualSignature()&&result.session_id===state.server.session_id&&result.revision===state.server.model.revision){state.manualPreview={signature,result,target};render();$('#weight-preview-heading')?.focus({preventScroll:true});$('.weight-preview')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
+    }
     if(kind==='edit'){if(!state.selection)throw new Error('Select a weight.');const value=Number(data.get('value'));if(!Number.isFinite(value))throw new Error('Enter a finite number.');await api('/edit',{tensor:state.tensor,indices:state.selection.indices,value,revision:state.server.model.revision});await refreshAfterEdit();toast('Updated the selected weight. Source files are preserved.');}
     if(kind==='transform'){await api('/transform',{tensor:state.tensor,operation:data.get('operation'),value:Number(data.get('value')),row:state.row,col:state.col,rows:state.view.values.length,cols:state.view.values[0]?.length||0,revision:state.server.model.revision});await refreshAfterEdit();toast('Applied the operation to the current window.');}
     if(kind==='analysis')await runAnalysis();
@@ -366,7 +509,25 @@ document.addEventListener('submit',event=>{
 document.addEventListener('change',event=>{
   research.change(event);
   rememberEditorInput(event.target);
-  if(event.target.hasAttribute('data-edit-tensor')){const name=event.target.value;action('Reading the selected tensor…',async()=>{await loadView(true,{tensor:name});render();});return;}
+  if(event.target.dataset.manualField){manualEditDraft()[event.target.dataset.manualField]=event.target.value;clearManualPreview();updateManualPreview();return;}
+  if(event.target.dataset.expertLevel){
+    const level=event.target.dataset.expertLevel,value=event.target.value,context=expertContext();
+    event.target.value=String((level==='layer'?context?.layer.index:level==='expert'?context?.expert.id:context?.component.id)??'');
+    action('Reading the selected expert component…',async()=>{
+      clearManualPreview();
+      const catalog=level==='layer'?await api('/experts?'+new URLSearchParams({layer:value})):null;
+      if(catalog&&(catalog.session_id!==state.server.session_id||catalog.status!=='supported'))throw new Error(catalog.message||'The model session changed. Reopen the checkpoint before selecting experts.');
+      const layer=level==='layer'?catalog.layers.find(item=>String(item.index)===value):context?.layer;
+      const expert=level==='expert'?layer?.experts.find(item=>item.id===value):layer?.experts.find(item=>item.id===context?.expert.id)||layer?.experts[0];
+      const component=level==='component'?expert?.components.find(item=>item.id===value):preferredComponent(expert,context?.component.id||'down');
+      if(!component)throw new Error('Choose an available expert component.');
+      await loadView(true,{tensor:component.tensor});
+      if(catalog)acceptExpertCatalog(catalog);
+      state.results={};state.resultMeta={};render();
+    });return;
+  }
+  if(event.target.hasAttribute('data-tensor-picker')){const tensor=event.target.value;event.target.value=state.tensor||'';action('Reading the selected component…',async()=>{clearManualPreview();await loadView(true,{tensor});state.results={};state.resultMeta={};render();});return;}
+  if(event.target.hasAttribute('data-edit-tensor')){const name=event.target.value;event.target.value=state.tensor||'';action('Reading the selected tensor…',async()=>{await loadView(true,{tensor:name});render();});return;}
   if(event.target.id==='model-select'){state.modelPath=event.target.value;state.modelPreview=null;state.modelCheckError='';render();$('#model-select')?.focus();return;}
   if(event.target.id!=='patch-file')return;const file=event.target.files?.[0];if(!file)return;
   action('Validating the source and applying the patch…',async()=>{
@@ -374,14 +535,14 @@ document.addEventListener('change',event=>{
     await api('/patch',{patch});await refreshAfterEdit();toast('Validated the source and applied the patch.');
   });
 });
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();$('.menu-toggle')?.focus();return;}const cell=event.target.closest?.('[data-action=cell]');if(!cell||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;event.preventDefault();let r=Number(cell.dataset.row),c=Number(cell.dataset.col);if(event.key==='ArrowLeft')c--;if(event.key==='ArrowRight')c++;if(event.key==='ArrowUp')r--;if(event.key==='ArrowDown')r++;if(event.key==='Home')c=0;if(event.key==='End')c=state.view.values[0].length-1;r=Math.max(0,Math.min(state.view.values.length-1,r));c=Math.max(0,Math.min(state.view.values[0].length-1,c));selectCell(r,c);$('.cell.selected')?.focus({preventScroll:true});});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&state.menu){state.menu=false;render();$('.menu-toggle')?.focus();return;}const cell=event.target.closest?.('[data-action=cell]');if(!cell||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;event.preventDefault();let r=Number(cell.dataset.row),c=Number(cell.dataset.col);if(event.key==='ArrowLeft')c--;if(event.key==='ArrowRight')c++;if(event.key==='ArrowUp')r--;if(event.key==='ArrowDown')r++;if(event.key==='Home')c=0;if(event.key==='End')c=state.view.values[0].length-1;r=Math.max(0,Math.min(state.view.values.length-1,r));c=Math.max(0,Math.min(state.view.values[0].length-1,c));selectCell(r,c);const selectedCell=$('.cell.selected');selectedCell?.focus({preventScroll:true});selectedCell?.scrollIntoView?.({block:'nearest',inline:'nearest'});});
 let bootTimer=null, bootPending=false;
 async function boot(){
   if(bootPending)return;
   bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
-    if(state.server.model){research.configureModel();await loadTensors();state.tensor=state.tensors.find(t=>t.shape?.length===2&&t.editable!==false)?.name||state.tensors[0]?.name;await loadView(true);}
+    if(state.server.model){research.configureModel();await loadTensors();await loadExperts();state.tensor=initialTensor();await loadView(true);}
     render();
   }catch(error){
     if(error.status===409){

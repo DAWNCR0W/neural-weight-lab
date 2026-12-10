@@ -1,8 +1,9 @@
-"""Independent release gates reject altered raw observations and frozen conditions."""
+"""Versioned release gates reject altered raw observations and frozen conditions."""
 import copy
 import importlib.util
 import json
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -10,9 +11,25 @@ from neural_weight_lab.evaluation import answer_metrics, generation_diagnostics,
 from neural_weight_lab.evaluation_suites import parse_suite
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("v08_contract_tests", ROOT / "scripts/v08_reference_contract.py")
-contract = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(contract)
+def load_contract(slug):
+    directory = str(ROOT / "scripts")
+    sys.path.insert(0, directory)
+    try:
+        spec = importlib.util.spec_from_file_location(slug + "_contract_tests", ROOT / f"scripts/{slug}_reference_contract.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        sys.path.remove(directory)
+
+
+CONTRACTS = [load_contract(slug) for slug in ("v08", "v09")]
+contract = CONTRACTS[0]
+
+
+@pytest.fixture(params=CONTRACTS, ids=lambda item: item.VERSION, autouse=True)
+def release_contract(request, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "contract", request.param)
 
 
 def condition(raw=None, current=False):
@@ -72,7 +89,8 @@ def record(model="gpt2"):
     assets = [{"kind": "model", "name": name, "bytes": size, "sha256": value,
                "url": f"https://huggingface.co/{model_info['repository']}/resolve/{model_info['revision']}/{name}"}
               for name, (size, value) in legacy.MODELS[model]["files"].items()]
-    plan = {"schema": "nwl-v08-runtime-plan-v1", "version": contract.VERSION, "model_key": model,
+    plan_schema = getattr(contract, "PLAN_SCHEMA", "nwl-v08-runtime-plan-v1")
+    plan = {"schema": plan_schema, "version": contract.VERSION, "model_key": model,
             "source_code_sha256": contract.source_identity(ROOT), "dataset": contract.dataset(),
             "suite": contract.suite(model), "model": model_info, "assets": assets,
             "integration": copy.deepcopy(legacy.INTEGRATION), "environment": copy.deepcopy(legacy.ENVIRONMENT),
