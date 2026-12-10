@@ -13,7 +13,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 
 Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
 
-> **Scope of v0.7.0:** Reversible edits and generated-answer comparisons, including explicit linked cases across fixed input forms. Related answers are resampled together when estimating uncertainty. Case labels do not establish semantic equivalence or independence, and finite evaluations do not certify every weight's meaning or preservation of unmeasured abilities.
+> **Scope of v0.8.0:** Reversible edits with tracked local tokenizer inputs, tested native dense/MoE integration, and generated-answer comparisons that distinguish observed stopping from token limits. Related answers remain grouped as cases for uncertainty. These bounded checks do not establish every weight's meaning, broad model-quality gains or preservation of unmeasured abilities.
 
 ## Quick start
 
@@ -81,7 +81,7 @@ nwl serve --models-dir /path/to/local/models --device cpu --max-runtime-paramete
 
 These flags also work with `check-model`, `evaluate`, `evaluate-suite` and the model-based research commands. The memory budget covers known planning buffers, not total peak memory: loading, activations and framework overhead need additional capacity. Raising a limit does not establish compatibility or make insufficient hardware sufficient. These portable flags override `NWL_DEVICE`, `NWL_MAX_RUNTIME_PARAMETERS` and `NWL_MEMORY_BUDGET_MB` for the current process.
 
-Compatibility states distinguish **ready to load**, **loaded at the current revision**, and **inspection only**. A passed forward check is separately bound to its exact revision. Eight native causal families have dedicated small, offline integration fixtures: GPT-2, Llama, Qwen2, Qwen3, Gemma2, OPT, GPT-NeoX and Phi-3. These fixtures test real execution and edit propagation, not pretrained model quality. See the [compatibility matrix and limits](docs/model-compatibility.md) and [public-model validation](docs/multimodel-reference-validation.md).
+Compatibility states distinguish **ready to load**, **loaded at the current revision**, and **inspection only**. A passed forward check is separately bound to its exact revision. Eleven native causal families have dedicated small, offline integration fixtures: GPT-2, Llama, Qwen2, Qwen3, Gemma2, OPT, GPT-NeoX, Phi-3, Mixtral, Qwen2-MoE and Qwen3-MoE. MoE fixtures additionally distinguish routed and unrouted expert edits, including a sharded Qwen3-MoE checkpoint. These fixtures test real execution and edit propagation, not pretrained model quality. See the [compatibility matrix and limits](docs/model-compatibility.md) and [public-model validation](docs/multimodel-reference-validation.md).
 
 Linked suites use the same generation runtime and compatibility checks for the
 demo and eligible local causal language models. They retain the checkpoint,
@@ -102,6 +102,22 @@ Inputs default to raw text. Single-dataset and task-suite generation evaluation 
 Running a pretrained model requires `config.json`, tokenizer files, and the complete SafeTensors checkpoint. **For execution and analysis, open a checkpoint directory containing all files for one model.** For a sharded model, open the checkpoint directory rather than an individual shard. Even when an architecture is unsupported, standard SafeTensors weight browsing remains available. If multiple names sharing the same parameter are stored separately in the checkpoint, interventions on that parameter require a checkpoint with the duplicate storage resolved.
 
 ## Research protocols and evidence
+
+v0.8 fixes a reproduced tokenizer-file override that could execute untracked
+external bytes, preserves numerical-editor drafts and focus, and exposes exact
+original/edited answers with token counts and stopping reasons. An answer that
+matches at a token limit remains visibly length limited; existing answer scores
+and statistical definitions are unchanged. The [v0.8 validation record](docs/validation-v0.8.md)
+and [current-source public-model reference](docs/v0.8-runtime-reference.md)
+separate software checks from capability research. The release also gates on
+real Chromium common-flow and responsive verification.
+
+The frozen v0.8 implementation passes **1,058 local Python tests without skips**
+and **57 real-backend DOM groups**. The hosted browser passes **7 functional
+groups and 16 route/viewport checks**. Pinned GPT-2, SmolLM2 and Qwen2.5 each pass
+the eight native integration and seven comparison/source/restoration checks.
+Their fixed test edits do not improve or change the returned diagnostic answers;
+the complete unchanged and negative observations are retained in the reference.
 
 The advanced tool groups retain multiple-choice evaluation, cumulative edit campaigns, fixed-condition replication, sensitivity and activation interventions, SAE training/import/evaluation, semantic hypotheses and independent framework comparisons. Jobs run sequentially, can be cancelled cooperatively, and retain measured evidence with explicit persistence status.
 
@@ -124,6 +140,7 @@ The preserved **v0.6 hosted recovery-attempt03** verifies pinned GPT-2, SmolLM2-
 
 The original detailed v0.6 generation record remains unavailable, and local recovery-attempt02 remains incomplete after a Qwen process termination. Their disclosures and available evidence are preserved separately from completed attempt03. Recovery attempts are not pooled as independent samples.
 
+- [v0.8 release notes](docs/releases/v0.8.0.md), [validation scope](docs/validation-v0.8.md), [fixed engineering reference](docs/v0.8-runtime-reference.md), and [research decisions](docs/v0.8-research-sources.md).
 - [v0.7 release notes](docs/releases/v0.7.0.md), [validation scope](docs/validation-v0.7.md), [linked-case evaluation](docs/linked-evaluation.md), and [v0.7 research decisions](docs/v0.7-research-sources.md).
 - [v0.6 release notes](docs/releases/v0.6.0.md), [validation scope](docs/validation-v0.6.md), [guided UI workflows](docs/ui-workflows.md), and [generated-answer reference protocol](docs/generation-suite-reference-validation.md).
 - [Task suites](docs/evaluation-suites.md), [prompt formats](docs/prompt-formats.md), and [v0.6 research decisions](docs/v0.6-research-sources.md).
@@ -132,7 +149,7 @@ The original detailed v0.6 generation record remains unavailable, and local reco
 - [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
 - [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
 
-Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and separate `neural_weight_lab-0.7.0-reference-evidence.zip`. The evidence archive retains the three original v0.7 hosted ZIPs, attribution and exact digests beyond Actions' 30-day retention. It includes licensed evaluation excerpts and recorded outputs; model weights and caches are excluded, and repository/source-package numerical evidence remains redacted. The v0.6 release separately retains its six original ZIPs. See [linked-reference artifact verification](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and the [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
+Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and `neural_weight_lab-0.8.0-reference-evidence.zip`. The new evidence asset retains three original hosted engineering ZIPs with exact digests and attribution. Model weights and caches are excluded. The v0.7 and v0.6 releases separately retain their original licensed research artifacts, while their immutable numerical bundles remain in the source distribution under their historical versions. See the [v0.8 protocol](docs/v0.8-runtime-reference.md), [linked-reference archive](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
 
 Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-choice study](docs/multimodel-reference-validation.md) retain their original 23/32 unchanged result on different questions and a different scoring protocol. The [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) also remain bound to their recorded source versions. Negative outcomes stay visible; old measurements are not silently relabeled as current-code evidence.
 
@@ -195,7 +212,8 @@ declare that relationship before measuring:
    every selected row needs one case. The editor does not infer these links.
 3. Choose **Check tasks and overlap**, then **Compare original and edited**.
    Inspect the case count separately from answer pairs and expand **Linked case
-   outcomes** for regressions. **Download task setup** is inside the JSON disclosure.
+   outcomes** for regressions. Open the answer disclosures for exact strings,
+   expected references, generated-token counts and stopping reasons. **Download task setup** is inside the JSON disclosure.
 
 Independent tasks remain the default. The linked mode resamples complete cases
 jointly across the fixed tasks. Correctness consistency includes all-wrong
@@ -344,11 +362,11 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 pytest
 python -m build
 ```
 
-Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eight native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.
+Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eleven native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.
 
 After startup, API documentation is available at http://127.0.0.1:8765/docs. API write requests must include the token returned by `/api/state` in the `X-NWL-Token` header. The [API example](examples/api_session.py) uses only the standard library.
 
-See the [v0.7 validation record](docs/validation-v0.7.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM suite. Historical [v0.6](docs/validation-v0.6.md), [v0.5](docs/validation-v0.5.md), [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records retain their recorded source identities. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
+See the [v0.8 validation record](docs/validation-v0.8.md) for current checks and unverified environments, and the [UI integration instructions](tests/ui/README.md) for the real-backend DOM and rendered-browser suites. Historical [v0.7](docs/validation-v0.7.md), [v0.6](docs/validation-v0.6.md), [v0.5](docs/validation-v0.5.md), [v0.4](docs/validation-v0.4.md), [v0.3](docs/validation-v0.3.md), and [v0.2](docs/validation.md) records retain their recorded source identities. Optional harness and framework jobs execute their actual dependencies separately; core-only skips are not reported as passed reference tests.
 
 ## Operational boundaries
 

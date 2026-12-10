@@ -24,6 +24,9 @@ FAMILIES = {
     "opt": ("OPTConfig", "OPTForCausalLM", "model.decoder.final_layer_norm.weight"),
     "gpt_neox": ("GPTNeoXConfig", "GPTNeoXForCausalLM", "gpt_neox.final_layer_norm.weight"),
     "phi3": ("Phi3Config", "Phi3ForCausalLM", "model.norm.weight"),
+    "mixtral": ("MixtralConfig", "MixtralForCausalLM", "model.norm.weight"),
+    "qwen2_moe": ("Qwen2MoeConfig", "Qwen2MoeForCausalLM", "model.norm.weight"),
+    "qwen3_moe": ("Qwen3MoeConfig", "Qwen3MoeForCausalLM", "model.norm.weight"),
 }
 VOCAB = {"[UNK]": 0, "[BOS]": 1, "[EOS]": 2, "hello": 3, "world": 4, "blue": 5,
          "one": 6, "two": 7, "three": 8, "red": 9, "green": 10, "the": 11}
@@ -50,6 +53,10 @@ def make_model(path: Path, family="llama", *, sharded=False, return_dict=True):
         common.update(rotary_pct=0.5, hidden_dropout=0.0)
     elif family == "phi3":
         common.update(original_max_position_embeddings=64, resid_pdrop=0.0, embd_pdrop=0.0)
+    elif family in {"mixtral", "qwen2_moe", "qwen3_moe"}:
+        common.update(num_experts_per_tok=1, num_local_experts=4, num_experts=4,
+                      moe_intermediate_size=16, shared_expert_intermediate_size=16,
+                      output_router_logits=False)
     config = getattr(transformers, FAMILIES[family][0])(**common)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(7201)
@@ -139,6 +146,74 @@ def test_sharded_qwen_uses_complete_workspace_and_single_shard_is_blocked(tmp_pa
         report = ResearchRuntime(workspace).compatibility()
         assert report["status"] == "inspection_only"
         assert any(item["code"] in {"single_shard", "incomplete_source"} for item in report["blockers"])
+
+
+@pytest.mark.parametrize("family", ["mixtral", "qwen2_moe", "qwen3_moe"])
+def test_moe_routed_and_unrouted_experts_have_measured_effects_and_restore_state(tmp_path, family):
+    """A conditional expert can have zero effect without being globally unused."""
+    import random
+    import numpy as np
+
+    path = tmp_path / family
+    reference = make_model(path, family, sharded=family == "qwen3_moe")
+    original_files = hashes(path)
+    independent = getattr(transformers, FAMILIES[family][1]).from_pretrained(path, local_files_only=True).eval()
+    with torch.no_grad():
+        output = independent(input_ids=torch.tensor([[VOCAB["hello"]]]), use_cache=False,
+                             output_router_logits=True, return_dict=True)
+    router_logits = output.router_logits[0]
+    assert tuple(router_logits.shape) == (1, 4)
+    routed = int(router_logits.argmax(-1)[0])
+    unrouted = next(index for index in range(4) if index != routed)
+    expert_name = ("model.layers.0.block_sparse_moe.experts.{}.w2.weight" if family == "mixtral"
+                   else "model.layers.0.mlp.experts.{}.down_proj.weight")
+    example = {"prompt": "hello", "target": " world"}
+    with TensorWorkspace(path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        python_state, numpy_state, torch_state = random.getstate(), np.random.get_state(), torch.get_rng_state().clone()
+        assert runtime.verify()["execution_check"]["status"] == "passed"
+        baseline_state = {name: value.clone() for name, value in runtime.model.state_dict().items()}
+        parameters = list(runtime.model.parameters())
+        for index, parameter in enumerate(parameters):
+            parameter.requires_grad_(index % 2 == 0)
+            parameter.grad = torch.full_like(parameter, 0.25)
+        flags, buffers = [parameter.requires_grad for parameter in parameters], [parameter.grad for parameter in parameters]
+        baseline = runtime.evaluate([example])["mean_score"]
+        assert baseline == pytest.approx(reference, abs=2e-6)
+        for expert, active in ((routed, True), (unrouted, False)):
+            name = expert_name.format(expert)
+            candidate = runtime.rank([example], name, 1)["candidates"][0]
+            if active:
+                assert abs(candidate["gradient"]) > 1e-7
+            else:
+                assert candidate["gradient"] == 0.0
+            measured = runtime.sensitivity("hello", " world", name, candidate["indices"], 0.02)
+            if active:
+                assert abs(measured["actual_change"]) > 1e-7
+                assert measured["absolute_error"] < 5e-5
+            else:
+                assert measured["actual_change"] == measured["predicted_change"] == 0.0
+            assert runtime.evaluate([example])["mean_score"] == baseline
+            assert all(torch.equal(baseline_state[key], value) for key, value in runtime.model.state_dict().items())
+            coordinate = tuple(candidate["indices"])
+            original = float(workspace.read_tensor(name)[coordinate])
+            workspace.edit(name, list(coordinate), original + 0.2, workspace.revision)
+            changed = runtime.evaluate([example])["mean_score"]
+            assert runtime._params[name][coordinate].item() == float(workspace.read_tensor(name)[coordinate])
+            assert abs(changed - baseline) > 1e-7 if active else changed == baseline
+            workspace.undo()
+            assert runtime.evaluate([example])["mean_score"] == baseline
+            assert workspace.summary()["edits"] == 0
+            assert all(torch.equal(baseline_state[key], value) for key, value in runtime.model.state_dict().items())
+        assert [parameter.requires_grad for parameter in parameters] == flags
+        assert all(parameter.grad is original and torch.equal(original, torch.full_like(original, 0.25))
+                   for parameter, original in zip(parameters, buffers))
+        assert not any(module._forward_hooks or module._forward_pre_hooks for module in runtime.model.modules())
+        assert random.getstate() == python_state
+        current = np.random.get_state()
+        assert current[0] == numpy_state[0] and np.array_equal(current[1], numpy_state[1]) and current[2:] == numpy_state[2:]
+        assert torch.equal(torch.get_rng_state(), torch_state)
+    assert hashes(path) == original_files
 
 
 @pytest.mark.parametrize("mutation,code", [

@@ -1,0 +1,18 @@
+{
+  "schema": "nwl-browser-artifact-observation-v1",
+  "version": "0.8.0",
+  "repository": "DAWNCR0W/neural-weight-lab",
+  "run_id": "48456171628",
+  "run_attempt": 1,
+  "source_commit": "639b3248e1b767c8a482c2a69c712bd54fd4686a",
+  "workflow_status": "completed",
+  "workflow_conclusion": "success",
+  "artifact": {
+    "id": 16359381958,
+    "name": "rendered-browser-48456171628",
+    "bytes": 1333954,
+    "sha256": "907d3f3136f81f6c7d29b04f46a810db17a685e4bfdcfdb01ac06e87b8e40a94"
+  },
+  "retention": "Original Actions screenshots have 14-day retention. The exact report is retained in the source distribution; the three scientific ZIPs are separately retained in the release evidence archive.",
+  "report": "v0.8.0-browser-report.json"
+}

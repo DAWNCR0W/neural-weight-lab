@@ -1,0 +1,134 @@
+{
+  "status": "passed",
+  "checks": [
+    "Display changes preserve unsubmitted drafts and keyboard focus without edits",
+    "Coordinate navigation resets cell drafts and retains a single keyboard target",
+    "Native form submission applies the actual rounded edit and undo restores weights",
+    "The real generated-answer comparison renders paired answers and termination details",
+    "Four common routes render without document overflow at 1440, 768, 390 and 320 CSS pixels",
+    "Mobile navigation closes with Escape and returns keyboard focus to its trigger",
+    "Source checkpoint bytes remain identical, edits restored, and no browser JavaScript or request failures"
+  ],
+  "viewports": [
+    {
+      "width": 1440,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 1440,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 768,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 390,
+      "tab": "edit",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "start",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "explorer",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "compare",
+      "page_overflow": false
+    },
+    {
+      "width": 320,
+      "tab": "edit",
+      "page_overflow": false
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "start-1440.png",
+      "sha256": "66eac7bf4c178203332b2e7781477120e592a4b1f7ef96525dda77da645dbd63"
+    },
+    {
+      "file": "explorer-1440.png",
+      "sha256": "6f3986d3deab291ea66bbf872768fb5c60738460ea18a1101ad4bf4b8bded380"
+    },
+    {
+      "file": "compare-1440.png",
+      "sha256": "699832d8d5c44b89ed7e330893fa53637e6e51fa6bd1a60aefac574197c2555f"
+    },
+    {
+      "file": "edit-1440.png",
+      "sha256": "50c91ccec1bcfc9e2c1e1b35d9d06e4d05a3a60661430d7e070c8dda2416f6ae"
+    },
+    {
+      "file": "start-390.png",
+      "sha256": "45823c5a84418e519a890556d0bf58ff69ed7efe25bbbb50ddef3d1c14a0e493"
+    },
+    {
+      "file": "explorer-390.png",
+      "sha256": "412ddbae3d9db67d4018d26756ff97f333aeee22e992ad206a0591c7c2a897ab"
+    },
+    {
+      "file": "compare-390.png",
+      "sha256": "9874c904685387fe34864d056745845673c9b6e349672980b03734217dd0cb0d"
+    },
+    {
+      "file": "edit-390.png",
+      "sha256": "f6f941167978d377ccc0137fd20b98abf41542285f26431781656aaf3b2807c9"
+    }
+  ],
+  "playwright": "1.65.3",
+  "scope": "Real Chromium, offline synthetic demo, common flows and bounded responsive checks; no screen-reader or model-quality claim.",
+  "application_version": "0.8.0",
+  "browser": "158.0.8127.107",
+  "browser_executable": "/usr/bin/google-chrome",
+  "elapsed_seconds": 7.666
+}

@@ -1,10 +1,10 @@
-# Nine goals: v0.7.0 implementation status and next validation
+# Nine goals: v0.8.0 implementation status and next validation
 
-As of **2026-12-09**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers. The completed v0.7 linked-reference study retains a SmolLM2 complete-answer regression and unchanged Qwen2.5 outputs; neither model demonstrates an accuracy gain.
+As of **2026-12-10**. This document distinguishes working repository features from research still needed. File editing, measuring effects on specific data, and guarantees across all inputs and abilities have different completion criteria. The statuses below do not mean that this program reproduces performance reported in papers. The completed v0.7 linked-reference study retains a SmolLM2 complete-answer regression and unchanged Qwen2.5 outputs; neither model demonstrates an accuracy gain.
 
 ## Current status of the nine original goals
 
-| Goal | Working scope in v0.7.0 | Remaining scope and assessment |
+| Goal | Working scope in v0.8.0 | Remaining scope and assessment |
 |---|---|---|
 | Inspect and edit every weight value | Partial inspection/editing of F16/BF16/F32/F64 in single and sharded SafeTensors, sparse overlays, undo/redo, patches, and separate checkpoint export | **Implemented within supported formats.** Integer/bool tensors are read-only. GGUF, packed 4/8-bit, Float8, and universal model-format support remain unavailable. |
 | Calculate output sensitivity of individual weights | Derivatives of specified input/target scores, per-coordinate measurements, and directional finite-difference/curvature estimates using actual dtype-rounded changes | **Restricted analysis implemented.** No sensitivity map for every input across the full model, general blockwise differentiation of large tensors, or global approximation-error guarantee. |
@@ -17,6 +17,37 @@ As of **2026-12-09**. This document distinguishes working repository features fr
 | Improve one intelligence without losing other abilities | Projection onto per-example preservation-score tangent constraints, trust radius/backtracking, worst-change criteria, holdout approval or rejection of one candidate, and cumulative constraints/retention matrices for frozen sequential campaigns | **Empirically constrained editing implemented; the general goal remains research.** No guarantee of preserving abilities outside the sample, creating new intelligence, or avoiding harm to every ability. |
 
 See [evaluation](evaluation.md), [editing](editing.md), and [interpretability](interpretability.md) for execution instructions and schemas. The [research notes](research-notes.md) connect the design to the research.
+
+## v0.8 reliability, broader native models and visible termination
+
+- **Tracked executable inputs:** A reproduced external-tokenizer override could
+  change input IDs without entering provenance. Declared tokenizer data now binds
+  to regular local files, with mutation detection and byte-preserving export.
+  This fixes the interpretation of subsequent measurements rather than adding
+  a new editing algorithm.
+- **Eleven tested native families:** Mixtral, Qwen2-MoE and Qwen3-MoE join the
+  eight dense fixtures. Routed and unrouted experts receive independent native
+  routing checks, effective edits and restoration. Pretrained MoE scale and GPU
+  performance remain separate unfinished gates.
+- **Termination evidence beside answers:** Single-dataset and suite comparisons
+  expose actual original/edited strings and distinguish observed EOS/stop,
+  token limits and unknown historical metadata. Paired stopping transitions and
+  score-up/answer-down counts supplement unchanged answer metrics, fingerprints
+  and statistics. This addresses the previously observed format/length failures
+  without retroactively changing historical scores or claiming a new gain.
+- **Editor correctness and browser verification:** Context-bound drafts and
+  focus survive harmless redraws. Rendered Chromium verification complements
+  backend/DOM tests with native forms, keyboard flows and four viewport widths.
+- **Current-source engineering evidence:** A fixed authored reference repeats
+  three public checkpoint integrations and checks the new diagnostics. Inputs,
+  edits and source identities are frozen before execution; prior observations
+  remain historical. This does not satisfy independent semantic paraphrase,
+  broader capability or large-GPU acceptance criteria below.
+
+See [validation](validation-v0.8.md), [reference contract](v0.8-runtime-reference.md)
+and [research decisions](v0.8-research-sources.md). The next experiments retain
+fixed policies, independent input validation and actual generated-answer
+outcomes; more software checks do not substitute for those research gates.
 
 ## Related-input evaluation implemented in v0.7
 

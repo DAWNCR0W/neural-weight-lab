@@ -1,0 +1,13 @@
+{
+  "schema": "nwl-v08-engineering-predeclaration-v1",
+  "version": "0.8.0",
+  "attempt": "runtime-reference-attempt01",
+  "models": ["gpt2", "smollm2", "qwen2.5"],
+  "source_assets": "Exact revisions, byte counts and SHA-256 values already pinned in validate_multimodel_reference.py; no substitutions.",
+  "protocol": "Repeat the existing authored eight-check native integration protocol. Then apply the same fixed +0.02 norm coordinate edit and compare two fixed authored continuations as a single dataset and two linked raw/instruction tasks, with eight new tokens, no stop strings, greedy decoding, 100 bootstrap samples and seed 1729. GPT-2 uses raw instruction text; SmolLM2 and Qwen2.5 use their pinned native chat templates for the instruction task.",
+  "purpose": "Current-source software and diagnostic verification. Inputs reuse authored engineering fixtures. This is not a new independent holdout, an optimized edit, a capability improvement experiment, or validated semantic paraphrase research.",
+  "freeze": "Each worker archives the complete shipped implementation, scripts, declaration, dependencies, model identities and exact protocol before its first model forward. Every source identity must still match at completion and release packaging.",
+  "checks": "Retain actual strings, tokens, stop reasons, score deltas and paired reports. Independently recompute diagnostic counters. Require exact loaded-state, workspace and RNG preservation across comparisons, effective sparse edit propagation, nonzero sensitivity and exact undo restoration.",
+  "failure_policy": "Retain failed and partial records. Do not replace inputs, models, edits or termination settings based on outcomes. Any engineering correction requires a disclosed new source freeze; repeats are not independent observations and are not pooled.",
+  "historical_evidence": "v0.6 and v0.7 measured records remain immutable and bound to their original source versions. This engineering protocol does not relabel or replace their negative or unchanged benchmark observations."
+}

@@ -1,6 +1,6 @@
 # Task-oriented web workflows
 
-The v0.7 interface keeps weight editing and research in one local workspace. Its
+The v0.8 interface keeps weight editing and research in one local workspace. Its
 primary routes are **Start**, **Weights**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
@@ -16,12 +16,12 @@ and **Export and history** retain the evidence and reversible changes.
 | 5 | Propose an edit | Enter target, preservation, and held-out examples; measure a candidate; review results; apply separately | Actual guarded proposal and one revision-checked application |
 | 6 | Keep or revisit evidence | Inspect job states, cancelled or partial results, full JSON, saved experiments, edit patches, and checkpoint exports | Actual job queue, cancellation, partial-result download, history, and snapshots |
 
-These are functional checks. The v0.7 suite passes 50 named DOM groups against
-the real backend. No browser screenshot, CSS layout audit, mobile rendering
-test, screen-reader test, or full accessibility certification is claimed from
-that run. An earlier cloud-browser attempt to reach the local app could not
-connect and was then blocked by the browser URL security policy. Source and DOM
-observations are not substitutes for rendered visual evidence.
+The current functional suite passes 57 named DOM groups against the real
+backend. A separate Chromium runner checks actual rendering and keyboard
+interaction at fixed desktop, tablet and mobile viewport sizes. Its report and
+screenshots provide separate evidence when that runner passes; DOM results
+alone do not establish CSS layout, physical-device or screen-reader behavior.
+See the reproduction commands below. Neither runner certifies accessibility.
 
 ## Readiness is specific to the operation
 
@@ -152,10 +152,30 @@ each member's original and current completion, with the recorded normalization.
 
 Linkage declares related content; it does not validate semantic paraphrases or
 prove independence. The reference protocol uses authored instruction variants
-with unchanged source questions/passages, and its public outcomes are pending.
+with unchanged source questions/passages; its completed public study retains
+negative or unchanged answer outcomes.
 The same model readiness and generation restrictions apply as for an independent
 suite. See [linked-case evaluation](linked-evaluation.md) for the complete
 contract and [model compatibility](model-compatibility.md) for execution limits.
+
+## Review the answers and how generation stopped
+
+Single-dataset and task-suite comparisons show **How generation ended** beside
+existing scores. Counts distinguish a model EOS token, a declared stop marker,
+a token limit, and missing historical termination evidence. The summary also
+separates matching strings that stopped from matching strings at the token cap.
+A higher target likelihood alongside a lower match score stays visible.
+
+Open **Review measured answers** to read exact original/current returned strings,
+generated-token counts and recorded stopping reasons. Each example retains its
+measured prompt and accepted answers in a nested disclosure. Missing or partial
+measurements remain explicit. Spaces, line breaks and reference answers are not
+rewritten, and these views do not change the existing scoring rule.
+
+An EOS or declared stop is an observation, not proof that an answer is complete
+or correct. A token-capped answer may have continued. Related task answers still
+count as separate answer observations in these diagnostics; the linked-case
+sampling unit used for uncertainty remains unchanged.
 
 ## Explicit prompt formatting
 
@@ -193,6 +213,30 @@ If no eligible tensor exists, submission is disabled with the limit explanation.
 This is a resource suitability choice. It does not identify a useful ability
 circuit or recommend a scientifically effective edit. Large tensors remain
 browsable, and bounded directional probes retain their separate limits.
+
+## Keep unsubmitted weight edits through redraws
+
+An unsubmitted coordinate value, row/column address, or window transformation
+remains intact when the display mode or navigation redraws the same editing
+context. Empty in-progress fields remain empty. These drafts do not change the
+checkpoint until the user submits the form.
+
+Coordinate drafts are bound to the selected coordinate, tensor, session and
+revision. Window and transform drafts are bound to their visible window as
+well. Selecting a different target, opening another model or completing an edit,
+undo or redo resets the affected draft to the current stored value or form
+default. A draft cannot silently move to a different weight or checkpoint.
+
+Window and tensor navigation commits the displayed coordinates only after a
+successful read. A failed request leaves the existing values and mutation target
+aligned while the invalid draft remains available for correction. If an edit
+succeeds but refreshing its current values fails, the numerical editor is
+removed until a tensor is read successfully; old values are not shown as current.
+
+Focus restoration distinguishes identically named controls in different forms
+and preserves ordinary prompt/path fields, cursor selection and identified
+buttons. Native submission reads the visible form and displays the actual
+storage-rounded result after successful application.
 
 ## Result and queue behavior
 
@@ -234,8 +278,12 @@ npm ci --prefix tests/ui
 npm test --prefix tests/ui
 ```
 
-The v0.7 suite passes **50 named check groups**, including all 46 v0.6 groups.
-The four additional groups cover explicit case setup and rejected ambiguous
+The current suite passes **57 named check groups**, including all 50 v0.7 groups.
+Seven new groups cover unsubmitted drafts, target/session resets, focus and cursor
+restoration, atomic navigation after failed reads, and visible single-dataset/suite
+answer diagnostics.
+
+The four v0.7 groups cover explicit case setup and rejected ambiguous
 links; stable IDs and membership across edits/additions/removals/imports;
 setup download, actual validation and focus preservation; and an actual linked
 comparison with case-level results, history, exact downloads and restoration.
@@ -269,3 +317,32 @@ source-file preservation. The random model is a software fixture, not evidence
 of useful model ability. The cancellation check observes real bounded progress
 after the first task completes, then cancels a larger second task through the
 ordinary UI; no measured API response is substituted.
+
+### Separate rendered Chromium check
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python tests/ui/browser_smoke.py --output-dir test-results/browser
+```
+
+An already installed Chrome can be selected with `--browser-executable` or
+`NWL_BROWSER_EXECUTABLE`; the runner otherwise checks common local executable
+locations. `NWL_TEST_PYTHON` selects the real backend Python. It launches its own
+temporary offline demo and does not use a user's running workspace or substitute
+API responses. A missing browser or failed assertion is a test failure, not a
+skip or a successful visual check.
+
+The runner checks Start, Weights, Compare effects and Guided edit at 1440, 768,
+390 and 320 CSS pixels, including document overflow, native form submission,
+actual rounded edits/undo, coordinate keyboard navigation, draft preservation,
+measured answer details and mobile-menu Escape behavior. It writes `report.json`,
+`server.log` and eight desktop/mobile screenshots for review. Screenshot creation
+is not itself a visual-quality judgment; inspect the retained images separately.
+These are headless Chromium viewport checks, not physical-device, Safari,
+Firefox, touch-assistive or screen-reader verification.
+
+The initial local v0.8 browser attempt found only a Chromium wrapper without its
+binary. Installing the browser from Playwright's official CDN returned HTTP 403.
+That attempt is not counted as rendered verification; completed hosted reports
+must be identified separately in the release validation record.

@@ -100,8 +100,11 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
           WANDB_MODE: disabled
 
+  rendered-browser:
+    uses: ./.github/workflows/browser.yml
+
   release:
-    needs: [test, evaluation-adapter, framework-alignment]
+    needs: [test, evaluation-adapter, framework-alignment, rendered-browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

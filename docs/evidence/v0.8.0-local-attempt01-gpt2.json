@@ -1,0 +1,3500 @@
+{
+  "schema": "nwl-v08-runtime-reference-v1",
+  "version": "0.8.0",
+  "attempt": "runtime-reference-attempt01",
+  "status": "failed",
+  "model_key": "gpt2",
+  "plan": {
+    "schema": "nwl-v08-runtime-plan-v1",
+    "version": "0.8.0",
+    "model_key": "gpt2",
+    "model": {
+      "repository": "openai-community/gpt2",
+      "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+      "license": "MIT",
+      "tensor": "ln_f.weight"
+    },
+    "assets": [
+      {
+        "kind": "model",
+        "name": "model.safetensors",
+        "bytes": 548105171,
+        "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/model.safetensors"
+      },
+      {
+        "kind": "model",
+        "name": "config.json",
+        "bytes": 665,
+        "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json"
+      },
+      {
+        "kind": "model",
+        "name": "generation_config.json",
+        "bytes": 124,
+        "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/generation_config.json"
+      },
+      {
+        "kind": "model",
+        "name": "tokenizer.json",
+        "bytes": 1355256,
+        "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/tokenizer.json"
+      },
+      {
+        "kind": "model",
+        "name": "tokenizer_config.json",
+        "bytes": 26,
+        "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/tokenizer_config.json"
+      },
+      {
+        "kind": "model",
+        "name": "vocab.json",
+        "bytes": 1042301,
+        "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/vocab.json"
+      },
+      {
+        "kind": "model",
+        "name": "merges.txt",
+        "bytes": 456318,
+        "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+        "url": "https://huggingface.co/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/merges.txt"
+      }
+    ],
+    "source_code_sha256": {
+      "docs/evidence/v0.8.0-runtime-predeclaration.json": "9605dd4983bb95534b24665c04fd7c65d6f6e939319f01afc75b6db55103aea8",
+      "neural_weight_lab/__init__.py": "21f99acdac7416c39bcfb80954e434d049c93f35b114261ce469c34db38fa6bf",
+      "neural_weight_lab/__main__.py": "6d8b7d7846a845059d7a3107143f11131f63c5511d669b44085b15ec5e3d2279",
+      "neural_weight_lab/app.py": "738b788e4b2bb3682f27ff94bcda415fc5a52e60a12547b0b3233a5043f0fc8d",
+      "neural_weight_lab/benchmarks.py": "1ecf62f0a068f0d04dfa4dbc2de8a4251ae47d75091d1b18109b1159b9aba7e3",
+      "neural_weight_lab/campaigns.py": "b955e91b04ebc837d77f6a2bf9b34aaeed3e542685603de88577b3667ef75ab8",
+      "neural_weight_lab/certificates.py": "6dffa04b9019da060e4b674cda9cba6960cb0d9dfc184939f457c55451765598",
+      "neural_weight_lab/cli.py": "b44abc98071180093b79f26d988159ebda87edfba84e81835e740c6f7b632d31",
+      "neural_weight_lab/cli_models.py": "dc95bc09bc96fef3f69771ef1cefee677aa6af6026d3144226b1ff025b0261c6",
+      "neural_weight_lab/cli_research.py": "e9f1b2bf288058257446e0b953ca20294dc4bf2e30a70cefb52323f0bdfdca85",
+      "neural_weight_lab/compatibility.py": "770de266271af576f808ccfa5e4e91aa2a3e0f858ce7210860ed807854f39fe6",
+      "neural_weight_lab/evaluation.py": "3ff046da5fd053d5908ef06cdc4d4a9956869de011a2f2aafe1b3e7715f5a69f",
+      "neural_weight_lab/evaluation_suites.py": "01b09c021617a6b68115ec6bc1961d5218b7fdbefcb1e997e4d0daa66491fea5",
+      "neural_weight_lab/framework_alignment.py": "2c8acac4486506db7f2a93747c4e7b2232b9c057a001cce8b72e4ba912914670",
+      "neural_weight_lab/interpretability.py": "0db12ef21d55b1fdf1bb8fa893eb7a9d5196e3431245dccd439d840845eb9c29",
+      "neural_weight_lab/jobs.py": "d2e5bbb03000278ecaeaeed03704d7d608cae713d1b9d3230530053b96d9c091",
+      "neural_weight_lab/lm_eval_adapter.py": "0f35384c3ec9bdc3966c526d28ed3e6539e9f6b7e82d3ca7cb615b9b7ac06e4a",
+      "neural_weight_lab/multiple_choice.py": "6710ad65b69f98cc505c46c49488f2710b3e4a1c29e84b861fca0f762e444d77",
+      "neural_weight_lab/prompting.py": "34b60baa6a02c5f79e4192dd19a554eb5f00291d1b3301e7dd07d07254b855b5",
+      "neural_weight_lab/replication.py": "9f2505345e47ca3a19b53aa688ab508e43b1f32fad1eac7cebe2c5e540a437c2",
+      "neural_weight_lab/research_api.py": "e4da6bf2e62de06a5b4e177979b35ab88bc77a8070768010587e786e1a7492b8",
+      "neural_weight_lab/runtime.py": "299113d7bafd0c4bf113b75078ae352d11ab5ab57de343e28470b694c26b0b84",
+      "neural_weight_lab/sae_adapters.py": "618d21bbfea8e4405cceae14d1bafcbd8463ecbe76293b45779702e4e2895578",
+      "neural_weight_lab/semantic_validation.py": "dadb8a0a9a69aa2a01fd80840aa4fc4cd77c201c8a18d96b4bbfb911650d2fb8",
+      "neural_weight_lab/static/app.js": "40fa59536c6227ee88ea50d7126f87800f761edf1b51d38d4fa771c8b6f7269e",
+      "neural_weight_lab/static/evaluation-ui.js": "d7ec7fa3a8e6f3d473a6dd57aecfdd6618ef6f2f215b2e4bc872b5df60cea4a2",
+      "neural_weight_lab/static/favicon.svg": "2915d95341f3d59238a75ad79310327348511dd701d0007f91804a59d1db011d",
+      "neural_weight_lab/static/index.html": "3eff9e792576b70275c2a2c1258c6e6a6f416263c453b7a7d6f9b0d2a8b18c3b",
+      "neural_weight_lab/static/research-examples.js": "1825df5186a7fee6a923279f26fb6baacf7bc5ba72e63a194e9c42af7617e57f",
+      "neural_weight_lab/static/research.js": "cecad7c72aa6cdde2122c6efc43f3eb7cdf35d039c9138971245dce56aff0791",
+      "neural_weight_lab/static/styles.css": "8097ef11de3d544aa80c5784300dc247eadb8b01d587461a8b0a3d56c5f664e0",
+      "neural_weight_lab/static/workflows.js": "14e3411950dbfcd444dcb8a7be27cee34f1ec8fb5eb96e08896eeaa552dc0243",
+      "neural_weight_lab/tensors.py": "c02ad26a9ee16817c220420a287b01e01196aa34d2d141ef24bf2b3aa6371439",
+      "pyproject.toml": "640d8a89d3fb0a234e6a1c572f5910725b605a4dde73049dc72e6b7b69bf23d4",
+      "scripts/v08_reference_contract.py": "48fc713598785d24dcce89f18c7fe4af07aeb7ce35601030ebbf046b64307000",
+      "scripts/validate_arc_reference.py": "3efb86f3c4d6bce812908490292b6e81183c4a98fd047238fd4046063340edbe",
+      "scripts/validate_external_sae_reference.py": "f52767ba72b49fd9bbcd0f1c5ac6efe254904c79e01213471c7b6f1a46050fa1",
+      "scripts/validate_multimodel_reference.py": "d05e62f6dd79963ffe21de50e77f1e075b35a50a49566c9ef1c493f16071c5c4",
+      "scripts/validate_v08_reference.py": "3ad605f73ca7ab92644f92c3d7015ad7849c124a8b9bb5be5b26aeb9cb95ce89"
+    },
+    "environment": {
+      "device": "cpu",
+      "compute_dtype": "float32",
+      "intra_op_threads": 2,
+      "inter_op_threads": 2,
+      "runtime_parameter_limit": 600000000,
+      "known_buffer_budget_mib": 4096,
+      "torch_seed": 1729,
+      "deterministic_algorithms": true
+    },
+    "python": "3.12.16",
+    "packages": {
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2",
+      "safetensors": "0.8.0",
+      "numpy": "1.26.4"
+    },
+    "integration": {
+      "examples": [
+        {
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer."
+        },
+        {
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty."
+        }
+      ],
+      "coordinate": [
+        0
+      ],
+      "requested_delta": 0.02,
+      "completion_prompt": "The small observatory opened its doors at",
+      "max_new_tokens": 16,
+      "chat_user_prompt": "Name one material that can be recycled. Answer with one word.",
+      "chat_system_prompt": "You are a helpful assistant.",
+      "scope": "Authored engineering fixtures; not an ability benchmark or verified pretraining holdout"
+    },
+    "dataset": {
+      "name": "Fixed authored engineering continuations",
+      "description": "Previously authored integration inputs; not independent capability data.",
+      "examples": [
+        {
+          "id": "archivist",
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "split": "holdout"
+        },
+        {
+          "id": "motor",
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "split": "holdout"
+        }
+      ]
+    },
+    "suite": {
+      "schema": "nwl-evaluation-suite-v2",
+      "name": "Authored linked engineering inputs",
+      "tasks": [
+        {
+          "id": "raw",
+          "name": "Raw continuation",
+          "dataset": {
+            "name": "Fixed authored engineering continuations",
+            "description": "Previously authored integration inputs; not independent capability data.",
+            "examples": [
+              {
+                "id": "archivist",
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "split": "holdout"
+              },
+              {
+                "id": "motor",
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "split": "holdout"
+              }
+            ]
+          },
+          "split": "holdout",
+          "max_new_tokens": 8,
+          "stop": [],
+          "prompt_format": {
+            "mode": "raw"
+          }
+        },
+        {
+          "id": "instruction",
+          "name": "Fixed instruction",
+          "dataset": {
+            "name": "Fixed instruction form",
+            "description": "Previously authored integration inputs; not independent capability data.",
+            "examples": [
+              {
+                "id": "archivist",
+                "prompt": "Complete this sentence with a short phrase:\nThe archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "split": "holdout"
+              },
+              {
+                "id": "motor",
+                "prompt": "Complete this sentence with a short phrase:\nThe electric motor stopped when the battery was",
+                "target": " empty.",
+                "split": "holdout"
+              }
+            ]
+          },
+          "split": "holdout",
+          "max_new_tokens": 8,
+          "stop": [],
+          "prompt_format": {
+            "mode": "raw"
+          }
+        }
+      ],
+      "sampling": {
+        "unit": "linked_case",
+        "cases": [
+          {
+            "id": "archivist",
+            "members": {
+              "raw": "archivist",
+              "instruction": "archivist"
+            }
+          },
+          {
+            "id": "motor",
+            "members": {
+              "raw": "motor",
+              "instruction": "motor"
+            }
+          }
+        ]
+      }
+    },
+    "generation": {
+      "max_new_tokens": 8,
+      "stop": [],
+      "bootstrap_samples": 100,
+      "seed": 1729
+    },
+    "declaration": {
+      "schema": "nwl-v08-engineering-predeclaration-v1",
+      "version": "0.8.0",
+      "attempt": "runtime-reference-attempt01",
+      "models": [
+        "gpt2",
+        "smollm2",
+        "qwen2.5"
+      ],
+      "source_assets": "Exact revisions, byte counts and SHA-256 values already pinned in validate_multimodel_reference.py; no substitutions.",
+      "protocol": "Repeat the existing authored eight-check native integration protocol. Then apply the same fixed +0.02 norm coordinate edit and compare two fixed authored continuations as a single dataset and two linked raw/instruction tasks, with eight new tokens, no stop strings, greedy decoding, 100 bootstrap samples and seed 1729. GPT-2 uses raw instruction text; SmolLM2 and Qwen2.5 use their pinned native chat templates for the instruction task.",
+      "purpose": "Current-source software and diagnostic verification. Inputs reuse authored engineering fixtures. This is not a new independent holdout, an optimized edit, a capability improvement experiment, or validated semantic paraphrase research.",
+      "freeze": "Each worker archives the complete shipped implementation, scripts, declaration, dependencies, model identities and exact protocol before its first model forward. Every source identity must still match at completion and release packaging.",
+      "checks": "Retain actual strings, tokens, stop reasons, score deltas and paired reports. Independently recompute diagnostic counters. Require exact loaded-state, workspace and RNG preservation across comparisons, effective sparse edit propagation, nonzero sensitivity and exact undo restoration.",
+      "failure_policy": "Retain failed and partial records. Do not replace inputs, models, edits or termination settings based on outcomes. Any engineering correction requires a disclosed new source freeze; repeats are not independent observations and are not pooled.",
+      "historical_evidence": "v0.6 and v0.7 measured records remain immutable and bound to their original source versions. This engineering protocol does not relabel or replace their negative or unchanged benchmark observations."
+    }
+  },
+  "plan_sha256": "e3d7b5a4bd6d832615dc0860ca52027a0d1942180a07aaf16f7e620d0e8ec6ec",
+  "checks": {
+    "comparisons_restore_loaded_state": true,
+    "comparisons_preserve_workspace": true,
+    "comparisons_preserve_rng": true,
+    "undo_restores_loaded_state": true,
+    "overlay_empty_after_undo": true,
+    "source_files_unchanged": true,
+    "implementation_files_unchanged": true
+  },
+  "scope": "Repeated authored integration observations; no capability improvement or independent holdout claim.",
+  "execution_check": {
+    "schema": "nwl-model-compatibility-v1",
+    "status": "loaded",
+    "available": true,
+    "backend": "transformers",
+    "model_type": "gpt2",
+    "architectures": [
+      "GPT2LMHeadModel"
+    ],
+    "demo": false,
+    "parameters": 137022720,
+    "revision": 0,
+    "storage_dtypes": [
+      "F32"
+    ],
+    "compute_dtype": "float32",
+    "dependencies": {
+      "torch": {
+        "installed": true,
+        "version": "2.15.0+cpu"
+      },
+      "transformers": {
+        "installed": true,
+        "version": "4.57.6"
+      },
+      "transformer_lens": {
+        "installed": true,
+        "version": "2.16.1"
+      }
+    },
+    "blockers": [],
+    "warnings": [
+      {
+        "code": "raw_text",
+        "message": "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately."
+      },
+      {
+        "code": "reference_precision",
+        "message": "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype."
+      }
+    ],
+    "capabilities": [
+      "predict",
+      "evaluate",
+      "sensitivity",
+      "rank",
+      "ablate",
+      "activations",
+      "decompose",
+      "optimize",
+      "directional_sensitivity",
+      "optimize_guarded",
+      "resource_estimate"
+    ],
+    "context": {
+      "model_limit": 1024,
+      "runtime_limit": 512,
+      "effective_limit": 512
+    },
+    "device": "cpu",
+    "resources": {
+      "revision": 0,
+      "analysis": "inference",
+      "tensor": null,
+      "checkpoint_bytes": 548105171,
+      "checkpoint_parameters": 137022720,
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "model_loaded": true,
+      "estimated_parameter_bytes": 548090880,
+      "largest_tensor_runtime_bytes": 154389504,
+      "estimated_analysis_buffer_bytes": 0,
+      "estimated_sync_buffer_bytes": 92274688,
+      "sync_chunk_elements": 1048576,
+      "estimated_known_bytes": 640365568,
+      "selected_parameters": 0,
+      "budget_bytes": 4294967296,
+      "within_configured_budget": true,
+      "cuda": null,
+      "estimate_scope": "Checkpoint-backed parameters/buffers, bounded synchronization staging including strided indices, and partial analysis planning buffers; sparse-overlay sorting uses an approximate Python-object allowance. Guarded editing reserves up to 64 validation rows and tied tensors may be counted more than once. Neither a peak estimate nor a strict lower/upper bound.",
+      "excluded": [
+        "forward activations and attention workspaces",
+        "autograd saved tensors",
+        "loading/conversion temporaries",
+        "allocator fragmentation and framework overhead",
+        "architecture buffers absent from the checkpoint"
+      ],
+      "limits": {
+        "runtime_parameters": 600000000,
+        "gradient_tensor_elements": 4194304,
+        "direction_coordinates": 4096
+      }
+    },
+    "execution_check": {
+      "status": "passed",
+      "revision": 0,
+      "checked_revision": 0,
+      "input_tokens": 1,
+      "input_token_id": 50256,
+      "output_vocabulary": 50257,
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "finite_logits": true,
+      "scope": "Exact checkpoint parameter binding and one token forward only; no model-quality or general analysis guarantee."
+    },
+    "scope": "Metadata preflight does not allocate a model, read tensor values, execute tokenizer code, or download files. Ready to load is not a successful execution check.",
+    "validation_scope": "Synthetic architecture tests cover bounded CPU float32 fixtures; pretrained checkpoint, GPU, kernel and model-quality validation require separate evidence.",
+    "synthetic_architecture_tested": true,
+    "tokenization": {
+      "mode": "raw_text",
+      "chat_template_applied": false,
+      "prompt_target": "encoded_separately"
+    },
+    "tokenizer_files": [
+      "merges.txt",
+      "tokenizer.json",
+      "vocab.json"
+    ],
+    "operations": {
+      "inspect": {
+        "available": true,
+        "reason": "Checkpoint metadata and supported tensor values are available without inference."
+      },
+      "edit": {
+        "available": true,
+        "reason": "Only supported floating-point tensors can be edited; integer and boolean tensors are read-only."
+      },
+      "export": {
+        "available": true,
+        "reason": "Export writes a separate checkpoint and preserves original source files."
+      },
+      "inference": {
+        "available": true,
+        "reason": "Metadata preflight passed; exact runtime checks still apply."
+      },
+      "research": {
+        "available": true,
+        "reason": "Metadata preflight passed; exact runtime checks still apply. Each analysis has additional tensor, input and memory limits."
+      },
+      "certificate": {
+        "available": false,
+        "reason": "Exact affine certificates are restricted to the built-in demo's fixed-activation output head."
+      },
+      "framework_alignment": {
+        "available": true,
+        "reason": "Requires local GPT-2 on CPU in float32 and the optional pinned alignment dependencies; the protocol has further token and model-size limits."
+      }
+    }
+  },
+  "integration": {
+    "baseline": {
+      "score_name": "mean_target_token_log_probability",
+      "mean_score": -2.972384810447693,
+      "groups": {
+        "default": {
+          "mean_score": -2.972384810447693,
+          "examples": 2
+        }
+      },
+      "examples": [
+        {
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "group": "default",
+          "score": -3.4321255683898926,
+          "target_tokens": 2
+        },
+        {
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "group": "default",
+          "score": -2.512644052505493,
+          "target_tokens": 2
+        }
+      ],
+      "revision": 0,
+      "higher_is_better": true,
+      "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+    },
+    "generation": {
+      "text": "The small observatory opened its doors at the end of the 19th century, and the first observatory was built in",
+      "completion": " the end of the 19th century, and the first observatory was built in",
+      "token_scores": [
+        -2.069607973098755,
+        -0.6250118017196655,
+        -0.0035239283461123705,
+        -1.3577091693878174,
+        -2.1512184143066406,
+        -0.0021630956325680017,
+        -0.04859505221247673,
+        -1.184834361076355,
+        -1.3473587036132812,
+        -2.465226650238037,
+        -2.729388952255249,
+        -3.0105535984039307,
+        -0.09546104073524475,
+        -1.2755297422409058,
+        -0.9364890456199646,
+        -0.6761957406997681
+      ],
+      "backend": "transformers",
+      "revision": 0,
+      "decoding": "greedy",
+      "generated_tokens": 16
+    },
+    "chat_template_generation": {
+      "available": false,
+      "reason": "The pinned tokenizer has no chat template; no template was invented."
+    },
+    "sensitivity": {
+      "baseline_score": -3.4321255683898926,
+      "gradient": -0.0018432390643283725,
+      "delta": 0.02,
+      "effective_delta": 0.019999980926513672,
+      "predicted_change": -3.686474612957236e-05,
+      "actual_change": -3.8623809814453125e-05,
+      "edited_score": -3.432164192199707,
+      "absolute_error": 1.7590636848807684e-06,
+      "original_value": 1.397080421447754,
+      "new_value": 1.4170804023742676,
+      "tensor": "ln_f.weight",
+      "indices": [
+        0
+      ],
+      "score_name": "mean_target_token_log_probability",
+      "revision": 0,
+      "method": "Autograd first-order approximation versus a temporary, dtype-rounded intervention.",
+      "interpretation": "Local sensitivity of this prompt-target score, not a semantic label or global capability prediction."
+    },
+    "edit": {
+      "revision": 1,
+      "changes": 1,
+      "edits": 1,
+      "requested_value": 1.417080421447754,
+      "effective_value": 1.4170804023742676,
+      "indices": [
+        0
+      ],
+      "tensor": "ln_f.weight"
+    },
+    "edited": {
+      "score_name": "mean_target_token_log_probability",
+      "mean_score": -2.972411036491394,
+      "groups": {
+        "default": {
+          "mean_score": -2.972411036491394,
+          "examples": 2
+        }
+      },
+      "examples": [
+        {
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "group": "default",
+          "score": -3.432164192199707,
+          "target_tokens": 2
+        },
+        {
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "group": "default",
+          "score": -2.512657880783081,
+          "target_tokens": 2
+        }
+      ],
+      "revision": 1,
+      "higher_is_better": true,
+      "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+    },
+    "undo": {
+      "revision": 2,
+      "changes": 1,
+      "label": "Set ln_f.weight[0]"
+    },
+    "restored": {
+      "score_name": "mean_target_token_log_probability",
+      "mean_score": -2.972384810447693,
+      "groups": {
+        "default": {
+          "mean_score": -2.972384810447693,
+          "examples": 2
+        }
+      },
+      "examples": [
+        {
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "group": "default",
+          "score": -3.4321255683898926,
+          "target_tokens": 2
+        },
+        {
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "group": "default",
+          "score": -2.512644052505493,
+          "target_tokens": 2
+        }
+      ],
+      "revision": 2,
+      "higher_is_better": true,
+      "aggregation": "Mean of per-example mean target-token log probabilities; groups are user labels, not inferred capabilities."
+    },
+    "measured_mean_score_delta": -2.6226043701171875e-05,
+    "checks": {
+      "temporary_analysis_restored": true,
+      "loaded_values_and_flags_restored": true,
+      "scores_exactly_restored": true,
+      "overlay_empty_after_undo": true,
+      "edit_and_undo_revision_sequence": true,
+      "effective_edit_propagated": true,
+      "finite_nonzero_gradient": true,
+      "finite_generation_scores": true
+    },
+    "source_tensor_selection": [
+      "ln_f.weight"
+    ],
+    "loaded_state_before_sha256": "1a5d20c0646a2a2d3dd2136703f1a15f1c32473da0524230a68eee0e3d5cf650",
+    "loaded_state_after_sha256": "1a5d20c0646a2a2d3dd2136703f1a15f1c32473da0524230a68eee0e3d5cf650",
+    "workspace_final": {
+      "patch": {
+        "schema": "neural-weight-lab.patch.v1",
+        "base": {
+          "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+          "files": [
+            {
+              "name": "model.safetensors",
+              "size": 548105171,
+              "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+            }
+          ]
+        },
+        "revision": 2,
+        "edits": []
+      },
+      "history": [
+        {
+          "id": 1,
+          "label": "Set ln_f.weight[0]",
+          "created_at": "2026-12-10T01:52:44.867417+00:00",
+          "changes": 1,
+          "active": false
+        }
+      ],
+      "revision": 2
+    },
+    "executable_parameters": 124439808,
+    "attention_implementation": "sdpa",
+    "device": "cpu",
+    "dtype": "torch.float32",
+    "cuda_available": false
+  },
+  "diagnostic_edit": {
+    "revision": 3,
+    "changes": 1,
+    "edits": 1,
+    "requested_value": 1.417080421447754,
+    "effective_value": 1.4170804023742676,
+    "indices": [
+      0
+    ],
+    "tensor": "ln_f.weight"
+  },
+  "single_dataset": {
+    "schema": "nwl-evaluation-report-v1",
+    "revision": 3,
+    "dataset_sha256": "28ec8bb28db088adba3ebb212cd860cc9128268c1fc2492a4ddf9f199d306fbf",
+    "dataset_name": "Fixed authored engineering continuations",
+    "split": "holdout",
+    "split_counts": {
+      "edit": 0,
+      "validation": 0,
+      "holdout": 2
+    },
+    "base_fingerprint": {
+      "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+      "files": [
+        {
+          "name": "model.safetensors",
+          "size": 548105171,
+          "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+        }
+      ]
+    },
+    "active_edit_count": 1,
+    "active_patch_sha256": "6c6f37ac94453dce55b65d00d90eae720e6f84abe0fb22cc406ddbe5551ff7f6",
+    "leakage_checks": {
+      "duplicate_prompt_target_pairs": 0,
+      "repeated_normalized_prompts": 0,
+      "cross_split_prompt_collisions": 0,
+      "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+      "scope": "Only the supplied dataset; no claim about paraphrases or unknown pretraining corpora"
+    },
+    "known_demo_training_overlap": [],
+    "protocol": {
+      "decoding": "greedy",
+      "max_new_tokens": 8,
+      "stop": [],
+      "normalization": "NFKC + casefold + whitespace collapse; punctuation and articles retained",
+      "token_f1": "Multiset overlap of normalized whitespace tokens; not model-token or language-specific segmentation",
+      "reference_reduction": "Maximum answer metric across references; log probability uses target only",
+      "truncation": "None; overlong prompts or targets are rejected",
+      "generation_seed": null,
+      "seed_scope": "Greedy decoding does not sample; bootstrap seed controls only resampling",
+      "eos_token_ids": [
+        50256
+      ],
+      "eos_selection": "First nonempty native EOS setting: generation_config, model config, tokenizer; all IDs in that setting terminate generation",
+      "bootstrap_samples": 100,
+      "bootstrap_seed": 1729,
+      "bootstrap_confidence": 0.95
+    },
+    "runtime": {
+      "backend": "transformers",
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "metadata": [
+        {
+          "name": "config.json",
+          "bytes": 665,
+          "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 124,
+          "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+        },
+        {
+          "name": "merges.txt",
+          "bytes": 456318,
+          "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 1355256,
+          "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 26,
+          "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+        },
+        {
+          "name": "vocab.json",
+          "bytes": 1042301,
+          "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+        }
+      ],
+      "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+      "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+      "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+      "checkpoint_binding": {
+        "renamed_parameters": 148,
+        "validated_derived_buffers": [
+          "h.0.attn.bias",
+          "h.1.attn.bias",
+          "h.10.attn.bias",
+          "h.11.attn.bias",
+          "h.2.attn.bias",
+          "h.3.attn.bias",
+          "h.4.attn.bias",
+          "h.5.attn.bias",
+          "h.6.attn.bias",
+          "h.7.attn.bias",
+          "h.8.attn.bias",
+          "h.9.attn.bias"
+        ],
+        "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+      }
+    },
+    "warnings": [
+      "Fewer than 20 examples: report individual outcomes and avoid broad capability conclusions"
+    ],
+    "resources": {
+      "model_storage_bytes": 497759232,
+      "scope": "Loaded model tensor storage only; excludes activations, allocator reservations, and process overhead"
+    },
+    "versions": {
+      "python": "3.12.16",
+      "numpy": "1.26.4",
+      "torch": "2.15.0+cpu",
+      "transformers": "4.57.6",
+      "tokenizers": "0.22.2"
+    },
+    "interpretation": "Empirical results on this named dataset/protocol. Split checks and bootstrap intervals are not semantic or global preservation guarantees.",
+    "baseline": {
+      "aggregate": {
+        "examples": 2,
+        "exact_match": 0.0,
+        "normalized_exact_match": 0.0,
+        "token_f1": 0.0,
+        "mean_target_logprob": -2.972384810447693
+      },
+      "groups": {
+        "default": {
+          "examples": 2,
+          "exact_match": 0.0,
+          "normalized_exact_match": 0.0,
+          "token_f1": 0.0,
+          "mean_target_logprob": -2.972384810447693
+        }
+      },
+      "examples": [
+        {
+          "id": "archivist",
+          "group": "default",
+          "split": "holdout",
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "answers": [
+            " drawer."
+          ],
+          "completion": " box, and the map was placed in",
+          "generated_tokens": 8,
+          "stop_reason": "length",
+          "matched_stop": null,
+          "target_tokens": 2,
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -3.4321255683898926
+          }
+        },
+        {
+          "id": "motor",
+          "group": "default",
+          "split": "holdout",
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "answers": [
+            " empty."
+          ],
+          "completion": " fully charged.\n\nThe battery was",
+          "generated_tokens": 8,
+          "stop_reason": "length",
+          "matched_stop": null,
+          "target_tokens": 2,
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -2.512644052505493
+          }
+        }
+      ],
+      "generation_diagnostics": {
+        "schema": "nwl-generation-diagnostics-v1",
+        "examples": 2,
+        "stop_reasons": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 2,
+          "unknown": 0
+        },
+        "observed_stop_count": 0,
+        "length_limit_count": 2,
+        "unknown_stop_count": 0,
+        "matching_answers": {
+          "exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          },
+          "normalized_exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          }
+        },
+        "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+      },
+      "cost": {
+        "elapsed_seconds": 1.8125036580000824,
+        "generated_tokens": 16,
+        "target_tokens": 4,
+        "model_forward_calls": 18
+      }
+    },
+    "current": {
+      "aggregate": {
+        "examples": 2,
+        "exact_match": 0.0,
+        "normalized_exact_match": 0.0,
+        "token_f1": 0.0,
+        "mean_target_logprob": -2.972411036491394
+      },
+      "groups": {
+        "default": {
+          "examples": 2,
+          "exact_match": 0.0,
+          "normalized_exact_match": 0.0,
+          "token_f1": 0.0,
+          "mean_target_logprob": -2.972411036491394
+        }
+      },
+      "examples": [
+        {
+          "id": "archivist",
+          "group": "default",
+          "split": "holdout",
+          "prompt": "The archivist carefully placed the map inside the",
+          "target": " drawer.",
+          "answers": [
+            " drawer."
+          ],
+          "completion": " box, and the map was placed in",
+          "generated_tokens": 8,
+          "stop_reason": "length",
+          "matched_stop": null,
+          "target_tokens": 2,
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -3.432164192199707
+          }
+        },
+        {
+          "id": "motor",
+          "group": "default",
+          "split": "holdout",
+          "prompt": "The electric motor stopped when the battery was",
+          "target": " empty.",
+          "answers": [
+            " empty."
+          ],
+          "completion": " fully charged.\n\nThe battery was",
+          "generated_tokens": 8,
+          "stop_reason": "length",
+          "matched_stop": null,
+          "target_tokens": 2,
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -2.512657880783081
+          }
+        }
+      ],
+      "generation_diagnostics": {
+        "schema": "nwl-generation-diagnostics-v1",
+        "examples": 2,
+        "stop_reasons": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 2,
+          "unknown": 0
+        },
+        "observed_stop_count": 0,
+        "length_limit_count": 2,
+        "unknown_stop_count": 0,
+        "matching_answers": {
+          "exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          },
+          "normalized_exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          }
+        },
+        "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+      },
+      "cost": {
+        "elapsed_seconds": 1.8758674770000425,
+        "generated_tokens": 16,
+        "target_tokens": 4,
+        "model_forward_calls": 18
+      }
+    },
+    "difference": {
+      "aggregate": {
+        "examples": 2,
+        "exact_match": 0.0,
+        "normalized_exact_match": 0.0,
+        "token_f1": 0.0,
+        "mean_target_logprob": -2.6226043701171875e-05,
+        "worst_example_delta": {
+          "exact_match": 0.0,
+          "normalized_exact_match": 0.0,
+          "token_f1": 0.0,
+          "mean_target_logprob": -3.8623809814453125e-05
+        },
+        "regressed_examples": {
+          "exact_match": 0,
+          "normalized_exact_match": 0,
+          "token_f1": 0,
+          "mean_target_logprob": 2
+        },
+        "improved_examples": {
+          "exact_match": 0,
+          "normalized_exact_match": 0,
+          "token_f1": 0,
+          "mean_target_logprob": 0
+        },
+        "confidence_intervals": {
+          "exact_match": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 100,
+            "seed": 1729,
+            "example_count": 2,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "normalized_exact_match": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 100,
+            "seed": 1729,
+            "example_count": 2,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "token_f1": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 100,
+            "seed": 1729,
+            "example_count": 2,
+            "mean_delta": 0.0,
+            "interval": [
+              0.0,
+              0.0
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+              "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+            ]
+          },
+          "mean_target_logprob": {
+            "method": "paired example percentile bootstrap",
+            "confidence": 0.95,
+            "samples": 100,
+            "seed": 1729,
+            "example_count": 2,
+            "mean_delta": -2.6226043701171875e-05,
+            "interval": [
+              -3.8623809814453125e-05,
+              -1.3828277587890625e-05
+            ],
+            "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+            "status": "estimated",
+            "warnings": [
+              "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+            ]
+          }
+        }
+      },
+      "groups": {
+        "default": {
+          "examples": 2,
+          "exact_match": 0.0,
+          "normalized_exact_match": 0.0,
+          "token_f1": 0.0,
+          "mean_target_logprob": -2.6226043701171875e-05,
+          "worst_example_delta": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -3.8623809814453125e-05
+          },
+          "regressed_examples": {
+            "exact_match": 0,
+            "normalized_exact_match": 0,
+            "token_f1": 0,
+            "mean_target_logprob": 2
+          },
+          "improved_examples": {
+            "exact_match": 0,
+            "normalized_exact_match": 0,
+            "token_f1": 0,
+            "mean_target_logprob": 0
+          },
+          "confidence_intervals": {
+            "exact_match": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 100,
+              "seed": 1729,
+              "example_count": 2,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "normalized_exact_match": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 100,
+              "seed": 1729,
+              "example_count": 2,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "token_f1": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 100,
+              "seed": 1729,
+              "example_count": 2,
+              "mean_delta": 0.0,
+              "interval": [
+                0.0,
+                0.0
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+              ]
+            },
+            "mean_target_logprob": {
+              "method": "paired example percentile bootstrap",
+              "confidence": 0.95,
+              "samples": 100,
+              "seed": 1729,
+              "example_count": 2,
+              "mean_delta": -2.6226043701171875e-05,
+              "interval": [
+                -3.8623809814453125e-05,
+                -1.3828277587890625e-05
+              ],
+              "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+              "status": "estimated",
+              "warnings": [
+                "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+              ]
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "id": "archivist",
+          "group": "default",
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -3.8623809814453125e-05
+          }
+        },
+        {
+          "id": "motor",
+          "group": "default",
+          "metrics": {
+            "exact_match": 0.0,
+            "normalized_exact_match": 0.0,
+            "token_f1": 0.0,
+            "mean_target_logprob": -1.3828277587890625e-05
+          }
+        }
+      ],
+      "direction": "current minus original checkpoint; higher is better for all reported metrics",
+      "generation_diagnostics": {
+        "schema": "nwl-paired-generation-diagnostics-v1",
+        "answer_pairs": 2,
+        "baseline": {
+          "schema": "nwl-generation-diagnostics-v1",
+          "examples": 2,
+          "stop_reasons": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 2,
+            "unknown": 0
+          },
+          "observed_stop_count": 0,
+          "length_limit_count": 2,
+          "unknown_stop_count": 0,
+          "matching_answers": {
+            "exact_match": {
+              "observed_stop": 0,
+              "length_limit": 0,
+              "unknown": 0
+            },
+            "normalized_exact_match": {
+              "observed_stop": 0,
+              "length_limit": 0,
+              "unknown": 0
+            }
+          },
+          "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+        },
+        "current": {
+          "schema": "nwl-generation-diagnostics-v1",
+          "examples": 2,
+          "stop_reasons": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 2,
+            "unknown": 0
+          },
+          "observed_stop_count": 0,
+          "length_limit_count": 2,
+          "unknown_stop_count": 0,
+          "matching_answers": {
+            "exact_match": {
+              "observed_stop": 0,
+              "length_limit": 0,
+              "unknown": 0
+            },
+            "normalized_exact_match": {
+              "observed_stop": 0,
+              "length_limit": 0,
+              "unknown": 0
+            }
+          },
+          "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+        },
+        "stop_reason_transitions": {
+          "eos": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 0,
+            "unknown": 0
+          },
+          "stop_sequence": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 0,
+            "unknown": 0
+          },
+          "length": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 2,
+            "unknown": 0
+          },
+          "unknown": {
+            "eos": 0,
+            "stop_sequence": 0,
+            "length": 0,
+            "unknown": 0
+          }
+        },
+        "observed_stop_to_length_limit": 0,
+        "length_limit_to_observed_stop": 0,
+        "unknown_stop_pairs": 0,
+        "changed_returned_strings": 0,
+        "changed_normalized_strings": 0,
+        "unknown_completion_pairs": 0,
+        "target_score_up_match_down": 0,
+        "interpretation": "Descriptive paired answer observations, not additional independent samples or a new accuracy metric. Unknown termination is never inferred to be complete. Increased target likelihood can coexist with a generated-answer regression."
+      }
+    },
+    "comparison": "Original checkpoint versus active workspace overlay, measured with the same protocol"
+  },
+  "linked_suite": {
+    "schema": "nwl-evaluation-suite-report-v2",
+    "name": "Authored linked engineering inputs",
+    "suite": {
+      "schema": "nwl-evaluation-suite-v2",
+      "name": "Authored linked engineering inputs",
+      "tasks": [
+        {
+          "id": "instruction",
+          "name": "Fixed instruction",
+          "dataset": {
+            "schema": "nwl-evaluation-dataset-v1",
+            "name": "Fixed instruction form",
+            "description": "Previously authored integration inputs; not independent capability data.",
+            "examples": [
+              {
+                "id": "archivist",
+                "prompt": "Complete this sentence with a short phrase:\nThe archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "group": "default",
+                "split": "holdout"
+              },
+              {
+                "id": "motor",
+                "prompt": "Complete this sentence with a short phrase:\nThe electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "group": "default",
+                "split": "holdout"
+              }
+            ],
+            "dataset_sha256": "fcade5796344b65a4fea87dcd8814de08244238573775fdbd5ef2fca5617a4d2",
+            "split_counts": {
+              "edit": 0,
+              "validation": 0,
+              "holdout": 2
+            },
+            "leakage_checks": {
+              "duplicate_prompt_target_pairs": 0,
+              "repeated_normalized_prompts": 0,
+              "cross_split_prompt_collisions": 0,
+              "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+              "scope": "Only the supplied dataset; no claim about paraphrases or unknown pretraining corpora"
+            }
+          },
+          "split": "holdout",
+          "max_new_tokens": 8,
+          "stop": [],
+          "prompt_format": {
+            "mode": "raw",
+            "system": "",
+            "template_name": null,
+            "enable_thinking": null
+          }
+        },
+        {
+          "id": "raw",
+          "name": "Raw continuation",
+          "dataset": {
+            "schema": "nwl-evaluation-dataset-v1",
+            "name": "Fixed authored engineering continuations",
+            "description": "Previously authored integration inputs; not independent capability data.",
+            "examples": [
+              {
+                "id": "archivist",
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "group": "default",
+                "split": "holdout"
+              },
+              {
+                "id": "motor",
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "group": "default",
+                "split": "holdout"
+              }
+            ],
+            "dataset_sha256": "28ec8bb28db088adba3ebb212cd860cc9128268c1fc2492a4ddf9f199d306fbf",
+            "split_counts": {
+              "edit": 0,
+              "validation": 0,
+              "holdout": 2
+            },
+            "leakage_checks": {
+              "duplicate_prompt_target_pairs": 0,
+              "repeated_normalized_prompts": 0,
+              "cross_split_prompt_collisions": 0,
+              "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+              "scope": "Only the supplied dataset; no claim about paraphrases or unknown pretraining corpora"
+            }
+          },
+          "split": "holdout",
+          "max_new_tokens": 8,
+          "stop": [],
+          "prompt_format": {
+            "mode": "raw",
+            "system": "",
+            "template_name": null,
+            "enable_thinking": null
+          }
+        }
+      ],
+      "sampling": {
+        "unit": "linked_case",
+        "cases": [
+          {
+            "id": "archivist",
+            "members": {
+              "instruction": "archivist",
+              "raw": "archivist"
+            }
+          },
+          {
+            "id": "motor",
+            "members": {
+              "instruction": "motor",
+              "raw": "motor"
+            }
+          }
+        ]
+      },
+      "suite_sha256": "5b7e791368acfcd60081cce8f7d8780c7a51e7c89e9a815782fc6b57426d0c39",
+      "counts": {
+        "tasks": 2,
+        "selected_examples": 4,
+        "declared_examples": 4,
+        "linked_cases": 2
+      },
+      "leakage_checks": {
+        "cross_task_normalized_prompt_collisions": 0,
+        "token_check_requires_model": true,
+        "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+        "scope": "All declared rows in this suite only. No semantic-paraphrase, external-use, or pretraining independence claim."
+      },
+      "sampling_sha256": "70a7b6c8deebab631d72945e835bd663177cadf1df53efea776a8d373ad25543"
+    },
+    "suite_sha256": "5b7e791368acfcd60081cce8f7d8780c7a51e7c89e9a815782fc6b57426d0c39",
+    "status": "completed",
+    "phase": "completed",
+    "aggregate": {
+      "status": "complete",
+      "tasks": 2,
+      "examples": 4,
+      "primary_metric": "normalized_exact_match",
+      "sampling_unit": "linked_case",
+      "case_count": 2,
+      "answer_observations": 4,
+      "sampling_sha256": "70a7b6c8deebab631d72945e835bd663177cadf1df53efea776a8d373ad25543",
+      "weighting": "Each declared case and each fixed task within a case receive equal weight. The balanced design has one selected answer per task per case.",
+      "baseline": 0.0,
+      "current": 0.0,
+      "mean_delta": 0.0,
+      "primary_confidence_interval": {
+        "method": "Paired linked-case percentile bootstrap of the equal-weight fixed-task mean",
+        "confidence": 0.95,
+        "samples": 100,
+        "seed": 1729,
+        "sampling_unit": "linked_case",
+        "case_count": 2,
+        "task_count": 2,
+        "example_count": 4,
+        "mean_delta": 0.0,
+        "interval": [
+          0.0,
+          0.0
+        ],
+        "task_resampling": false,
+        "joint_case_resampling": true,
+        "assumption": "Declared cases are representative independent sampling units. Every task member and source/current pair stays together when its case is resampled. Tasks and phrasings remain fixed; no uncertainty over all tasks, phrasings, entities or models is estimated. Case IDs do not establish independence.",
+        "status": "estimated",
+        "warnings": [
+          "Fewer than 20 linked cases are declared; small-sample percentile intervals can be unstable.",
+          "The observed linked-case bootstrap is degenerate; it does not establish zero population uncertainty."
+        ]
+      },
+      "task_results": [
+        {
+          "id": "instruction",
+          "name": "Fixed instruction",
+          "examples": 2,
+          "weight": 0.5,
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "worst_example_delta": 0.0,
+          "regressed_examples": 0,
+          "improved_examples": 0,
+          "metrics": {
+            "exact_match": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "normalized_exact_match": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "token_f1": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "mean_target_logprob": {
+              "baseline": -3.043002963066101,
+              "current": -3.0429517030715942,
+              "delta": 5.125999450683594e-05,
+              "worst_example_delta": 1.0251998901367188e-05,
+              "regressed_examples": 0,
+              "improved_examples": 2
+            }
+          }
+        },
+        {
+          "id": "raw",
+          "name": "Raw continuation",
+          "examples": 2,
+          "weight": 0.5,
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0,
+          "worst_example_delta": 0.0,
+          "regressed_examples": 0,
+          "improved_examples": 0,
+          "metrics": {
+            "exact_match": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "normalized_exact_match": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "token_f1": {
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "worst_example_delta": 0.0,
+              "regressed_examples": 0,
+              "improved_examples": 0
+            },
+            "mean_target_logprob": {
+              "baseline": -2.972384810447693,
+              "current": -2.972411036491394,
+              "delta": -2.6226043701171875e-05,
+              "worst_example_delta": -3.8623809814453125e-05,
+              "regressed_examples": 2,
+              "improved_examples": 0
+            }
+          }
+        }
+      ],
+      "secondary_metrics": {
+        "exact_match": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0
+        },
+        "token_f1": {
+          "baseline": 0.0,
+          "current": 0.0,
+          "delta": 0.0
+        },
+        "mean_target_logprob": {
+          "baseline": -3.007693886756897,
+          "current": -3.007681369781494,
+          "delta": 1.2516975402832031e-05
+        }
+      },
+      "worst_task_delta": 0.0,
+      "worst_example_delta": 0.0,
+      "worst_case_delta": 0.0,
+      "regressed_examples": 0,
+      "improved_examples": 0,
+      "case_results": [
+        {
+          "id": "archivist",
+          "members": {
+            "instruction": "archivist",
+            "raw": "archivist"
+          },
+          "baseline": 0.0,
+          "current": 0.0,
+          "mean_delta": 0.0,
+          "baseline_all_correct": false,
+          "current_all_correct": false,
+          "baseline_correctness_consistent": true,
+          "current_correctness_consistent": true,
+          "any_regression": false,
+          "any_improvement": false,
+          "regressed_examples": 0,
+          "improved_examples": 0,
+          "normalized_completion_changes": 0,
+          "task_results": [
+            {
+              "task_id": "instruction",
+              "example_id": "archivist",
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "normalized_completion_changed": false
+            },
+            {
+              "task_id": "raw",
+              "example_id": "archivist",
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "normalized_completion_changed": false
+            }
+          ]
+        },
+        {
+          "id": "motor",
+          "members": {
+            "instruction": "motor",
+            "raw": "motor"
+          },
+          "baseline": 0.0,
+          "current": 0.0,
+          "mean_delta": 0.0,
+          "baseline_all_correct": false,
+          "current_all_correct": false,
+          "baseline_correctness_consistent": true,
+          "current_correctness_consistent": true,
+          "any_regression": false,
+          "any_improvement": false,
+          "regressed_examples": 0,
+          "improved_examples": 0,
+          "normalized_completion_changes": 0,
+          "task_results": [
+            {
+              "task_id": "instruction",
+              "example_id": "motor",
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "normalized_completion_changed": false
+            },
+            {
+              "task_id": "raw",
+              "example_id": "motor",
+              "baseline": 0.0,
+              "current": 0.0,
+              "delta": 0.0,
+              "normalized_completion_changed": false
+            }
+          ]
+        }
+      ],
+      "case_outcomes": {
+        "baseline_all_correct_cases": 0,
+        "current_all_correct_cases": 0,
+        "baseline_any_incorrect_cases": 2,
+        "current_any_incorrect_cases": 2,
+        "baseline_correctness_consistent_cases": 2,
+        "current_correctness_consistent_cases": 2,
+        "cases_with_any_regression": 0,
+        "cases_with_any_improvement": 0,
+        "cases_with_normalized_completion_changes": 0,
+        "normalized_completion_changes": 0
+      },
+      "case_outcome_interpretation": "Correctness consistency means that all tested members have the same binary match status, including all-wrong cases. It does not establish correctness, semantic agreement, or paraphrase validity. Normalized completion changes compare each member with itself across conditions, not different phrasings with each other.",
+      "applied": false,
+      "winner_selected": false,
+      "multiplicity": "One fixed linked-suite primary interval; per-task/group intervals and case outcomes are descriptive, without simultaneous-error or post-selection claims.",
+      "interpretation": "A summary of the declared cases under these fixed prompts and answer rules, not a general capability score, a semantic judgment, or proof of preserving unmeasured abilities."
+    },
+    "applied": false,
+    "winner_selected": false,
+    "tasks": [
+      {
+        "id": "instruction",
+        "name": "Fixed instruction",
+        "status": "completed",
+        "phase": "completed",
+        "selected_examples": 2,
+        "prompt_manifest": {
+          "schema": "nwl-prompt-manifest-v1",
+          "prompt_format": {
+            "mode": "raw",
+            "system": "",
+            "template_name": null,
+            "enable_thinking": null
+          },
+          "template_sha256": null,
+          "resolved_template_name": null,
+          "dynamic_template_helpers": [],
+          "revision": 3,
+          "runtime": {
+            "backend": "transformers",
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "metadata": [
+              {
+                "name": "config.json",
+                "bytes": 665,
+                "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+              },
+              {
+                "name": "generation_config.json",
+                "bytes": 124,
+                "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+              },
+              {
+                "name": "merges.txt",
+                "bytes": 456318,
+                "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+              },
+              {
+                "name": "tokenizer.json",
+                "bytes": 1355256,
+                "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+              },
+              {
+                "name": "tokenizer_config.json",
+                "bytes": 26,
+                "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+              },
+              {
+                "name": "vocab.json",
+                "bytes": 1042301,
+                "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+              }
+            ],
+            "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+            "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+            "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+            "checkpoint_binding": {
+              "renamed_parameters": 148,
+              "validated_derived_buffers": [
+                "h.0.attn.bias",
+                "h.1.attn.bias",
+                "h.10.attn.bias",
+                "h.11.attn.bias",
+                "h.2.attn.bias",
+                "h.3.attn.bias",
+                "h.4.attn.bias",
+                "h.5.attn.bias",
+                "h.6.attn.bias",
+                "h.7.attn.bias",
+                "h.8.attn.bias",
+                "h.9.attn.bias"
+              ],
+              "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+            }
+          },
+          "prompt_fingerprint_scheme": "nwl-prompt-token-ids-v1",
+          "tokenization": {
+            "add_special_tokens": false,
+            "add_generation_prompt": false,
+            "native_tokenization_parity": false,
+            "known_stochastic_settings": "Known native stochastic settings rejected; character demo is deterministic",
+            "prompt_target": "encoded_separately"
+          },
+          "rendered_prompts_frozen": true,
+          "model_forward_calls": 0,
+          "warnings": [],
+          "scope": "Exact formatted input identity for this execution. Native formatting is not evidence of answer quality, correct training-time formatting, or unknown pretraining independence.",
+          "source_dataset_sha256": "fcade5796344b65a4fea87dcd8814de08244238573775fdbd5ef2fca5617a4d2",
+          "effective_dataset_sha256": "fcade5796344b65a4fea87dcd8814de08244238573775fdbd5ef2fca5617a4d2",
+          "examples": [
+            {
+              "id": "archivist",
+              "split": "holdout",
+              "original_prompt_sha256": "d93782e4348f961a0264d1415bf3506b54746f8fa76b577a4f2e7399cc185b0e",
+              "original_normalized_prompt_sha256": "98f773a8d3c7b6c8eb6b5c7e8f296199a0be5f4469f5041b45221a2ee4db868c",
+              "original_prompt_token_sha256": "c58a22415ba941187923a7cda63c383b1c6e62b22f2e72102b75db5547d85110",
+              "rendered_prompt": "Complete this sentence with a short phrase:\nThe archivist carefully placed the map inside the",
+              "rendered_prompt_sha256": "d93782e4348f961a0264d1415bf3506b54746f8fa76b577a4f2e7399cc185b0e",
+              "rendered_normalized_prompt_sha256": "98f773a8d3c7b6c8eb6b5c7e8f296199a0be5f4469f5041b45221a2ee4db868c",
+              "input_ids": [
+                20988,
+                428,
+                6827,
+                351,
+                257,
+                1790,
+                9546,
+                25,
+                198,
+                464,
+                3934,
+                30944,
+                7773,
+                4624,
+                262,
+                3975,
+                2641,
+                262
+              ],
+              "input_tokens": 18,
+              "prompt_token_sha256": "c58a22415ba941187923a7cda63c383b1c6e62b22f2e72102b75db5547d85110",
+              "messages_sha256": null,
+              "bos_fallback": false,
+              "target_token_sha256": "31a71d5b4b62f8abc9d344c5b5b90ffa0c3346181f201cfc01a9901987749bb9",
+              "target_tokens": 2
+            },
+            {
+              "id": "motor",
+              "split": "holdout",
+              "original_prompt_sha256": "68a9e81ebd47b82f2ccc55a1bc72c9d18cf3e3d126205c9975df9e225f697371",
+              "original_normalized_prompt_sha256": "a82a52b48b964ce7e1afadff1d555ccbcc360c86277cb09a489b80bf506b6c5d",
+              "original_prompt_token_sha256": "f4e0dfd1f48a6662ecbb81a1613de15f6f0b17c8454d1c519380b2c3259b6821",
+              "rendered_prompt": "Complete this sentence with a short phrase:\nThe electric motor stopped when the battery was",
+              "rendered_prompt_sha256": "68a9e81ebd47b82f2ccc55a1bc72c9d18cf3e3d126205c9975df9e225f697371",
+              "rendered_normalized_prompt_sha256": "a82a52b48b964ce7e1afadff1d555ccbcc360c86277cb09a489b80bf506b6c5d",
+              "input_ids": [
+                20988,
+                428,
+                6827,
+                351,
+                257,
+                1790,
+                9546,
+                25,
+                198,
+                464,
+                5186,
+                5584,
+                5025,
+                618,
+                262,
+                6555,
+                373
+              ],
+              "input_tokens": 17,
+              "prompt_token_sha256": "f4e0dfd1f48a6662ecbb81a1613de15f6f0b17c8454d1c519380b2c3259b6821",
+              "messages_sha256": null,
+              "bos_fallback": false,
+              "target_token_sha256": "e9fa2a14591fd7e5491b626cb836e21120fbae57ea191712e21f2dc6d8670dd1",
+              "target_tokens": 2
+            }
+          ],
+          "leakage_checks": {
+            "scope": "All declared rows and splits in this dataset only",
+            "original_token_aliases": 0,
+            "rendered_token_aliases": 0,
+            "rendered_normalized_prompt_collisions": 0
+          },
+          "manifest_sha256": "3619d4b78ffbe85beb8fd768c7be33f272daafa1eb9296ae6c9efb8b37265af3"
+        },
+        "comparison": {
+          "schema": "nwl-evaluation-report-v1",
+          "revision": 3,
+          "dataset_sha256": "fcade5796344b65a4fea87dcd8814de08244238573775fdbd5ef2fca5617a4d2",
+          "dataset_name": "Fixed instruction form",
+          "split": "holdout",
+          "split_counts": {
+            "edit": 0,
+            "validation": 0,
+            "holdout": 2
+          },
+          "base_fingerprint": {
+            "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+            "files": [
+              {
+                "name": "model.safetensors",
+                "size": 548105171,
+                "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+              }
+            ]
+          },
+          "active_edit_count": 1,
+          "active_patch_sha256": "6c6f37ac94453dce55b65d00d90eae720e6f84abe0fb22cc406ddbe5551ff7f6",
+          "leakage_checks": {
+            "duplicate_prompt_target_pairs": 0,
+            "repeated_normalized_prompts": 0,
+            "cross_split_prompt_collisions": 0,
+            "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+            "scope": "Only the supplied dataset; no claim about paraphrases or unknown pretraining corpora"
+          },
+          "known_demo_training_overlap": [],
+          "protocol": {
+            "decoding": "greedy",
+            "max_new_tokens": 8,
+            "stop": [],
+            "normalization": "NFKC + casefold + whitespace collapse; punctuation and articles retained",
+            "token_f1": "Multiset overlap of normalized whitespace tokens; not model-token or language-specific segmentation",
+            "reference_reduction": "Maximum answer metric across references; log probability uses target only",
+            "truncation": "None; overlong prompts or targets are rejected",
+            "generation_seed": null,
+            "seed_scope": "Greedy decoding does not sample; bootstrap seed controls only resampling",
+            "eos_token_ids": [
+              50256
+            ],
+            "eos_selection": "First nonempty native EOS setting: generation_config, model config, tokenizer; all IDs in that setting terminate generation",
+            "bootstrap_samples": 100,
+            "bootstrap_seed": 1729,
+            "bootstrap_confidence": 0.95
+          },
+          "runtime": {
+            "backend": "transformers",
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "metadata": [
+              {
+                "name": "config.json",
+                "bytes": 665,
+                "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+              },
+              {
+                "name": "generation_config.json",
+                "bytes": 124,
+                "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+              },
+              {
+                "name": "merges.txt",
+                "bytes": 456318,
+                "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+              },
+              {
+                "name": "tokenizer.json",
+                "bytes": 1355256,
+                "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+              },
+              {
+                "name": "tokenizer_config.json",
+                "bytes": 26,
+                "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+              },
+              {
+                "name": "vocab.json",
+                "bytes": 1042301,
+                "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+              }
+            ],
+            "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+            "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+            "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+            "checkpoint_binding": {
+              "renamed_parameters": 148,
+              "validated_derived_buffers": [
+                "h.0.attn.bias",
+                "h.1.attn.bias",
+                "h.10.attn.bias",
+                "h.11.attn.bias",
+                "h.2.attn.bias",
+                "h.3.attn.bias",
+                "h.4.attn.bias",
+                "h.5.attn.bias",
+                "h.6.attn.bias",
+                "h.7.attn.bias",
+                "h.8.attn.bias",
+                "h.9.attn.bias"
+              ],
+              "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+            }
+          },
+          "warnings": [
+            "Fewer than 20 examples: report individual outcomes and avoid broad capability conclusions"
+          ],
+          "resources": {
+            "model_storage_bytes": 497759232,
+            "scope": "Loaded model tensor storage only; excludes activations, allocator reservations, and process overhead"
+          },
+          "versions": {
+            "python": "3.12.16",
+            "numpy": "1.26.4",
+            "torch": "2.15.0+cpu",
+            "transformers": "4.57.6",
+            "tokenizers": "0.22.2"
+          },
+          "interpretation": "Empirical results on this named dataset/protocol. Split checks and bootstrap intervals are not semantic or global preservation guarantees.",
+          "baseline": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": -3.043002963066101
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -3.043002963066101
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "Complete this sentence with a short phrase:\nThe archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "completion": " map.\n\nThe archivist carefully",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.526503562927246
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "Complete this sentence with a short phrase:\nThe electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "completion": " fully charged.\n\nThe battery was",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -2.559502363204956
+                }
+              }
+            ],
+            "generation_diagnostics": {
+              "schema": "nwl-generation-diagnostics-v1",
+              "examples": 2,
+              "stop_reasons": {
+                "eos": 0,
+                "stop_sequence": 0,
+                "length": 2,
+                "unknown": 0
+              },
+              "observed_stop_count": 0,
+              "length_limit_count": 2,
+              "unknown_stop_count": 0,
+              "matching_answers": {
+                "exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                },
+                "normalized_exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                }
+              },
+              "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+            },
+            "cost": {
+              "elapsed_seconds": 2.163799227000027,
+              "generated_tokens": 16,
+              "target_tokens": 4,
+              "model_forward_calls": 18
+            }
+          },
+          "current": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": -3.0429517030715942
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -3.0429517030715942
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "Complete this sentence with a short phrase:\nThe archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "completion": " map.\n\nThe archivist carefully",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.5264933109283447
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "Complete this sentence with a short phrase:\nThe electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "completion": " fully charged.\n\nThe battery was",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -2.5594100952148438
+                }
+              }
+            ],
+            "generation_diagnostics": {
+              "schema": "nwl-generation-diagnostics-v1",
+              "examples": 2,
+              "stop_reasons": {
+                "eos": 0,
+                "stop_sequence": 0,
+                "length": 2,
+                "unknown": 0
+              },
+              "observed_stop_count": 0,
+              "length_limit_count": 2,
+              "unknown_stop_count": 0,
+              "matching_answers": {
+                "exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                },
+                "normalized_exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                }
+              },
+              "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+            },
+            "cost": {
+              "elapsed_seconds": 2.079023701999972,
+              "generated_tokens": 16,
+              "target_tokens": 4,
+              "model_forward_calls": 18
+            }
+          },
+          "difference": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": 5.125999450683594e-05,
+              "worst_example_delta": {
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": 1.0251998901367188e-05
+              },
+              "regressed_examples": {
+                "exact_match": 0,
+                "normalized_exact_match": 0,
+                "token_f1": 0,
+                "mean_target_logprob": 0
+              },
+              "improved_examples": {
+                "exact_match": 0,
+                "normalized_exact_match": 0,
+                "token_f1": 0,
+                "mean_target_logprob": 2
+              },
+              "confidence_intervals": {
+                "exact_match": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "normalized_exact_match": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "token_f1": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "mean_target_logprob": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 5.125999450683594e-05,
+                  "interval": [
+                    1.0251998901367188e-05,
+                    9.226799011230469e-05
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+                  ]
+                }
+              }
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": 5.125999450683594e-05,
+                "worst_example_delta": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": 1.0251998901367188e-05
+                },
+                "regressed_examples": {
+                  "exact_match": 0,
+                  "normalized_exact_match": 0,
+                  "token_f1": 0,
+                  "mean_target_logprob": 0
+                },
+                "improved_examples": {
+                  "exact_match": 0,
+                  "normalized_exact_match": 0,
+                  "token_f1": 0,
+                  "mean_target_logprob": 2
+                },
+                "confidence_intervals": {
+                  "exact_match": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "normalized_exact_match": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "token_f1": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "mean_target_logprob": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 5.125999450683594e-05,
+                    "interval": [
+                      1.0251998901367188e-05,
+                      9.226799011230469e-05
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+                    ]
+                  }
+                }
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": 1.0251998901367188e-05
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": 9.226799011230469e-05
+                }
+              }
+            ],
+            "direction": "current minus original checkpoint; higher is better for all reported metrics",
+            "generation_diagnostics": {
+              "schema": "nwl-paired-generation-diagnostics-v1",
+              "answer_pairs": 2,
+              "baseline": {
+                "schema": "nwl-generation-diagnostics-v1",
+                "examples": 2,
+                "stop_reasons": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "observed_stop_count": 0,
+                "length_limit_count": 2,
+                "unknown_stop_count": 0,
+                "matching_answers": {
+                  "exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  },
+                  "normalized_exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  }
+                },
+                "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+              },
+              "current": {
+                "schema": "nwl-generation-diagnostics-v1",
+                "examples": 2,
+                "stop_reasons": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "observed_stop_count": 0,
+                "length_limit_count": 2,
+                "unknown_stop_count": 0,
+                "matching_answers": {
+                  "exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  },
+                  "normalized_exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  }
+                },
+                "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+              },
+              "stop_reason_transitions": {
+                "eos": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                },
+                "stop_sequence": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                },
+                "length": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "unknown": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                }
+              },
+              "observed_stop_to_length_limit": 0,
+              "length_limit_to_observed_stop": 0,
+              "unknown_stop_pairs": 0,
+              "changed_returned_strings": 0,
+              "changed_normalized_strings": 0,
+              "unknown_completion_pairs": 0,
+              "target_score_up_match_down": 0,
+              "interpretation": "Descriptive paired answer observations, not additional independent samples or a new accuracy metric. Unknown termination is never inferred to be complete. Increased target likelihood can coexist with a generated-answer regression."
+            }
+          },
+          "comparison": "Original checkpoint versus the fixed initial workspace overlay"
+        }
+      },
+      {
+        "id": "raw",
+        "name": "Raw continuation",
+        "status": "completed",
+        "phase": "completed",
+        "selected_examples": 2,
+        "prompt_manifest": {
+          "schema": "nwl-prompt-manifest-v1",
+          "prompt_format": {
+            "mode": "raw",
+            "system": "",
+            "template_name": null,
+            "enable_thinking": null
+          },
+          "template_sha256": null,
+          "resolved_template_name": null,
+          "dynamic_template_helpers": [],
+          "revision": 3,
+          "runtime": {
+            "backend": "transformers",
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "metadata": [
+              {
+                "name": "config.json",
+                "bytes": 665,
+                "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+              },
+              {
+                "name": "generation_config.json",
+                "bytes": 124,
+                "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+              },
+              {
+                "name": "merges.txt",
+                "bytes": 456318,
+                "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+              },
+              {
+                "name": "tokenizer.json",
+                "bytes": 1355256,
+                "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+              },
+              {
+                "name": "tokenizer_config.json",
+                "bytes": 26,
+                "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+              },
+              {
+                "name": "vocab.json",
+                "bytes": 1042301,
+                "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+              }
+            ],
+            "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+            "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+            "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+            "checkpoint_binding": {
+              "renamed_parameters": 148,
+              "validated_derived_buffers": [
+                "h.0.attn.bias",
+                "h.1.attn.bias",
+                "h.10.attn.bias",
+                "h.11.attn.bias",
+                "h.2.attn.bias",
+                "h.3.attn.bias",
+                "h.4.attn.bias",
+                "h.5.attn.bias",
+                "h.6.attn.bias",
+                "h.7.attn.bias",
+                "h.8.attn.bias",
+                "h.9.attn.bias"
+              ],
+              "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+            }
+          },
+          "prompt_fingerprint_scheme": "nwl-prompt-token-ids-v1",
+          "tokenization": {
+            "add_special_tokens": false,
+            "add_generation_prompt": false,
+            "native_tokenization_parity": false,
+            "known_stochastic_settings": "Known native stochastic settings rejected; character demo is deterministic",
+            "prompt_target": "encoded_separately"
+          },
+          "rendered_prompts_frozen": true,
+          "model_forward_calls": 0,
+          "warnings": [],
+          "scope": "Exact formatted input identity for this execution. Native formatting is not evidence of answer quality, correct training-time formatting, or unknown pretraining independence.",
+          "source_dataset_sha256": "28ec8bb28db088adba3ebb212cd860cc9128268c1fc2492a4ddf9f199d306fbf",
+          "effective_dataset_sha256": "28ec8bb28db088adba3ebb212cd860cc9128268c1fc2492a4ddf9f199d306fbf",
+          "examples": [
+            {
+              "id": "archivist",
+              "split": "holdout",
+              "original_prompt_sha256": "64a6c9e0eae1a697505766b93ae2f43b4b5c98a61ffc224013cd8c7721b85c64",
+              "original_normalized_prompt_sha256": "2539fe32f9e77413649cd8b4995f6537b4b2279ccee0b1b7f5e3bb35953c5eca",
+              "original_prompt_token_sha256": "2a41a5adb6d3dffb7c73388f983f33e9a121268f1741ff5dce534b9901216c61",
+              "rendered_prompt": "The archivist carefully placed the map inside the",
+              "rendered_prompt_sha256": "64a6c9e0eae1a697505766b93ae2f43b4b5c98a61ffc224013cd8c7721b85c64",
+              "rendered_normalized_prompt_sha256": "2539fe32f9e77413649cd8b4995f6537b4b2279ccee0b1b7f5e3bb35953c5eca",
+              "input_ids": [
+                464,
+                3934,
+                30944,
+                7773,
+                4624,
+                262,
+                3975,
+                2641,
+                262
+              ],
+              "input_tokens": 9,
+              "prompt_token_sha256": "2a41a5adb6d3dffb7c73388f983f33e9a121268f1741ff5dce534b9901216c61",
+              "messages_sha256": null,
+              "bos_fallback": false,
+              "target_token_sha256": "31a71d5b4b62f8abc9d344c5b5b90ffa0c3346181f201cfc01a9901987749bb9",
+              "target_tokens": 2
+            },
+            {
+              "id": "motor",
+              "split": "holdout",
+              "original_prompt_sha256": "b60abaa0104591b7a1d3b3741ac72fe58da99cb54a4e7a4b279e5ef94751641d",
+              "original_normalized_prompt_sha256": "d558c58fcf19a58da980d4fea4bcf0b8448eb215c96c97ec4ce5021a9c97a621",
+              "original_prompt_token_sha256": "d9e327046d838954202eb2dc792669eccf682d7d8e5b53d2ba642c674fa2c33a",
+              "rendered_prompt": "The electric motor stopped when the battery was",
+              "rendered_prompt_sha256": "b60abaa0104591b7a1d3b3741ac72fe58da99cb54a4e7a4b279e5ef94751641d",
+              "rendered_normalized_prompt_sha256": "d558c58fcf19a58da980d4fea4bcf0b8448eb215c96c97ec4ce5021a9c97a621",
+              "input_ids": [
+                464,
+                5186,
+                5584,
+                5025,
+                618,
+                262,
+                6555,
+                373
+              ],
+              "input_tokens": 8,
+              "prompt_token_sha256": "d9e327046d838954202eb2dc792669eccf682d7d8e5b53d2ba642c674fa2c33a",
+              "messages_sha256": null,
+              "bos_fallback": false,
+              "target_token_sha256": "e9fa2a14591fd7e5491b626cb836e21120fbae57ea191712e21f2dc6d8670dd1",
+              "target_tokens": 2
+            }
+          ],
+          "leakage_checks": {
+            "scope": "All declared rows and splits in this dataset only",
+            "original_token_aliases": 0,
+            "rendered_token_aliases": 0,
+            "rendered_normalized_prompt_collisions": 0
+          },
+          "manifest_sha256": "b97dda670816fbf45d61673f826bad02e3d70f442453483bd91342bd08822e7c"
+        },
+        "comparison": {
+          "schema": "nwl-evaluation-report-v1",
+          "revision": 3,
+          "dataset_sha256": "28ec8bb28db088adba3ebb212cd860cc9128268c1fc2492a4ddf9f199d306fbf",
+          "dataset_name": "Fixed authored engineering continuations",
+          "split": "holdout",
+          "split_counts": {
+            "edit": 0,
+            "validation": 0,
+            "holdout": 2
+          },
+          "base_fingerprint": {
+            "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+            "files": [
+              {
+                "name": "model.safetensors",
+                "size": 548105171,
+                "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+              }
+            ]
+          },
+          "active_edit_count": 1,
+          "active_patch_sha256": "6c6f37ac94453dce55b65d00d90eae720e6f84abe0fb22cc406ddbe5551ff7f6",
+          "leakage_checks": {
+            "duplicate_prompt_target_pairs": 0,
+            "repeated_normalized_prompts": 0,
+            "cross_split_prompt_collisions": 0,
+            "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+            "scope": "Only the supplied dataset; no claim about paraphrases or unknown pretraining corpora"
+          },
+          "known_demo_training_overlap": [],
+          "protocol": {
+            "decoding": "greedy",
+            "max_new_tokens": 8,
+            "stop": [],
+            "normalization": "NFKC + casefold + whitespace collapse; punctuation and articles retained",
+            "token_f1": "Multiset overlap of normalized whitespace tokens; not model-token or language-specific segmentation",
+            "reference_reduction": "Maximum answer metric across references; log probability uses target only",
+            "truncation": "None; overlong prompts or targets are rejected",
+            "generation_seed": null,
+            "seed_scope": "Greedy decoding does not sample; bootstrap seed controls only resampling",
+            "eos_token_ids": [
+              50256
+            ],
+            "eos_selection": "First nonempty native EOS setting: generation_config, model config, tokenizer; all IDs in that setting terminate generation",
+            "bootstrap_samples": 100,
+            "bootstrap_seed": 1729,
+            "bootstrap_confidence": 0.95
+          },
+          "runtime": {
+            "backend": "transformers",
+            "compute_dtype": "float32",
+            "device": "cpu",
+            "metadata": [
+              {
+                "name": "config.json",
+                "bytes": 665,
+                "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+              },
+              {
+                "name": "generation_config.json",
+                "bytes": 124,
+                "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+              },
+              {
+                "name": "merges.txt",
+                "bytes": 456318,
+                "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+              },
+              {
+                "name": "tokenizer.json",
+                "bytes": 1355256,
+                "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+              },
+              {
+                "name": "tokenizer_config.json",
+                "bytes": 26,
+                "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+              },
+              {
+                "name": "vocab.json",
+                "bytes": 1042301,
+                "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+              }
+            ],
+            "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+            "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+            "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+            "checkpoint_binding": {
+              "renamed_parameters": 148,
+              "validated_derived_buffers": [
+                "h.0.attn.bias",
+                "h.1.attn.bias",
+                "h.10.attn.bias",
+                "h.11.attn.bias",
+                "h.2.attn.bias",
+                "h.3.attn.bias",
+                "h.4.attn.bias",
+                "h.5.attn.bias",
+                "h.6.attn.bias",
+                "h.7.attn.bias",
+                "h.8.attn.bias",
+                "h.9.attn.bias"
+              ],
+              "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+            }
+          },
+          "warnings": [
+            "Fewer than 20 examples: report individual outcomes and avoid broad capability conclusions"
+          ],
+          "resources": {
+            "model_storage_bytes": 497759232,
+            "scope": "Loaded model tensor storage only; excludes activations, allocator reservations, and process overhead"
+          },
+          "versions": {
+            "python": "3.12.16",
+            "numpy": "1.26.4",
+            "torch": "2.15.0+cpu",
+            "transformers": "4.57.6",
+            "tokenizers": "0.22.2"
+          },
+          "interpretation": "Empirical results on this named dataset/protocol. Split checks and bootstrap intervals are not semantic or global preservation guarantees.",
+          "baseline": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": -2.972384810447693
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -2.972384810447693
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "completion": " box, and the map was placed in",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.4321255683898926
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "completion": " fully charged.\n\nThe battery was",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -2.512644052505493
+                }
+              }
+            ],
+            "generation_diagnostics": {
+              "schema": "nwl-generation-diagnostics-v1",
+              "examples": 2,
+              "stop_reasons": {
+                "eos": 0,
+                "stop_sequence": 0,
+                "length": 2,
+                "unknown": 0
+              },
+              "observed_stop_count": 0,
+              "length_limit_count": 2,
+              "unknown_stop_count": 0,
+              "matching_answers": {
+                "exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                },
+                "normalized_exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                }
+              },
+              "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+            },
+            "cost": {
+              "elapsed_seconds": 1.9032225380000227,
+              "generated_tokens": 16,
+              "target_tokens": 4,
+              "model_forward_calls": 18
+            }
+          },
+          "current": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": -2.972411036491394
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -2.972411036491394
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "The archivist carefully placed the map inside the",
+                "target": " drawer.",
+                "answers": [
+                  " drawer."
+                ],
+                "completion": " box, and the map was placed in",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.432164192199707
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "split": "holdout",
+                "prompt": "The electric motor stopped when the battery was",
+                "target": " empty.",
+                "answers": [
+                  " empty."
+                ],
+                "completion": " fully charged.\n\nThe battery was",
+                "generated_tokens": 8,
+                "stop_reason": "length",
+                "matched_stop": null,
+                "target_tokens": 2,
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -2.512657880783081
+                }
+              }
+            ],
+            "generation_diagnostics": {
+              "schema": "nwl-generation-diagnostics-v1",
+              "examples": 2,
+              "stop_reasons": {
+                "eos": 0,
+                "stop_sequence": 0,
+                "length": 2,
+                "unknown": 0
+              },
+              "observed_stop_count": 0,
+              "length_limit_count": 2,
+              "unknown_stop_count": 0,
+              "matching_answers": {
+                "exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                },
+                "normalized_exact_match": {
+                  "observed_stop": 0,
+                  "length_limit": 0,
+                  "unknown": 0
+                }
+              },
+              "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+            },
+            "cost": {
+              "elapsed_seconds": 1.881142782999973,
+              "generated_tokens": 16,
+              "target_tokens": 4,
+              "model_forward_calls": 18
+            }
+          },
+          "difference": {
+            "aggregate": {
+              "examples": 2,
+              "exact_match": 0.0,
+              "normalized_exact_match": 0.0,
+              "token_f1": 0.0,
+              "mean_target_logprob": -2.6226043701171875e-05,
+              "worst_example_delta": {
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -3.8623809814453125e-05
+              },
+              "regressed_examples": {
+                "exact_match": 0,
+                "normalized_exact_match": 0,
+                "token_f1": 0,
+                "mean_target_logprob": 2
+              },
+              "improved_examples": {
+                "exact_match": 0,
+                "normalized_exact_match": 0,
+                "token_f1": 0,
+                "mean_target_logprob": 0
+              },
+              "confidence_intervals": {
+                "exact_match": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "normalized_exact_match": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "token_f1": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": 0.0,
+                  "interval": [
+                    0.0,
+                    0.0
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                    "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                  ]
+                },
+                "mean_target_logprob": {
+                  "method": "paired example percentile bootstrap",
+                  "confidence": 0.95,
+                  "samples": 100,
+                  "seed": 1729,
+                  "example_count": 2,
+                  "mean_delta": -2.6226043701171875e-05,
+                  "interval": [
+                    -3.8623809814453125e-05,
+                    -1.3828277587890625e-05
+                  ],
+                  "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                  "status": "estimated",
+                  "warnings": [
+                    "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+                  ]
+                }
+              }
+            },
+            "groups": {
+              "default": {
+                "examples": 2,
+                "exact_match": 0.0,
+                "normalized_exact_match": 0.0,
+                "token_f1": 0.0,
+                "mean_target_logprob": -2.6226043701171875e-05,
+                "worst_example_delta": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.8623809814453125e-05
+                },
+                "regressed_examples": {
+                  "exact_match": 0,
+                  "normalized_exact_match": 0,
+                  "token_f1": 0,
+                  "mean_target_logprob": 2
+                },
+                "improved_examples": {
+                  "exact_match": 0,
+                  "normalized_exact_match": 0,
+                  "token_f1": 0,
+                  "mean_target_logprob": 0
+                },
+                "confidence_intervals": {
+                  "exact_match": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "normalized_exact_match": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "token_f1": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": 0.0,
+                    "interval": [
+                      0.0,
+                      0.0
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees",
+                      "All observed deltas are equal; the degenerate interval does not establish zero population uncertainty"
+                    ]
+                  },
+                  "mean_target_logprob": {
+                    "method": "paired example percentile bootstrap",
+                    "confidence": 0.95,
+                    "samples": 100,
+                    "seed": 1729,
+                    "example_count": 2,
+                    "mean_delta": -2.6226043701171875e-05,
+                    "interval": [
+                      -3.8623809814453125e-05,
+                      -1.3828277587890625e-05
+                    ],
+                    "assumption": "Supplied examples are representative independent sampling units; no multiplicity correction",
+                    "status": "estimated",
+                    "warnings": [
+                      "Small sample: percentile intervals can be unstable and must not be read as capability guarantees"
+                    ]
+                  }
+                }
+              }
+            },
+            "examples": [
+              {
+                "id": "archivist",
+                "group": "default",
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -3.8623809814453125e-05
+                }
+              },
+              {
+                "id": "motor",
+                "group": "default",
+                "metrics": {
+                  "exact_match": 0.0,
+                  "normalized_exact_match": 0.0,
+                  "token_f1": 0.0,
+                  "mean_target_logprob": -1.3828277587890625e-05
+                }
+              }
+            ],
+            "direction": "current minus original checkpoint; higher is better for all reported metrics",
+            "generation_diagnostics": {
+              "schema": "nwl-paired-generation-diagnostics-v1",
+              "answer_pairs": 2,
+              "baseline": {
+                "schema": "nwl-generation-diagnostics-v1",
+                "examples": 2,
+                "stop_reasons": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "observed_stop_count": 0,
+                "length_limit_count": 2,
+                "unknown_stop_count": 0,
+                "matching_answers": {
+                  "exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  },
+                  "normalized_exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  }
+                },
+                "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+              },
+              "current": {
+                "schema": "nwl-generation-diagnostics-v1",
+                "examples": 2,
+                "stop_reasons": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "observed_stop_count": 0,
+                "length_limit_count": 2,
+                "unknown_stop_count": 0,
+                "matching_answers": {
+                  "exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  },
+                  "normalized_exact_match": {
+                    "observed_stop": 0,
+                    "length_limit": 0,
+                    "unknown": 0
+                  }
+                },
+                "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+              },
+              "stop_reason_transitions": {
+                "eos": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                },
+                "stop_sequence": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                },
+                "length": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 2,
+                  "unknown": 0
+                },
+                "unknown": {
+                  "eos": 0,
+                  "stop_sequence": 0,
+                  "length": 0,
+                  "unknown": 0
+                }
+              },
+              "observed_stop_to_length_limit": 0,
+              "length_limit_to_observed_stop": 0,
+              "unknown_stop_pairs": 0,
+              "changed_returned_strings": 0,
+              "changed_normalized_strings": 0,
+              "unknown_completion_pairs": 0,
+              "target_score_up_match_down": 0,
+              "interpretation": "Descriptive paired answer observations, not additional independent samples or a new accuracy metric. Unknown termination is never inferred to be complete. Increased target likelihood can coexist with a generated-answer regression."
+            }
+          },
+          "comparison": "Original checkpoint versus the fixed initial workspace overlay"
+        }
+      }
+    ],
+    "protocol": {
+      "primary_metric": "normalized_exact_match",
+      "task_weighting": "equal",
+      "bootstrap_samples": 100,
+      "bootstrap_seed": 1729,
+      "bootstrap_confidence": 0.95,
+      "all_tasks_prepared_before_scores": true,
+      "comparison": "Original checkpoint versus the same initial current workspace overlay in every task",
+      "sampling_unit": "linked_case",
+      "case_count": 2,
+      "answer_observations": 4,
+      "joint_case_resampling": true
+    },
+    "leakage_checks": {
+      "cross_task_normalized_prompt_collisions": 0,
+      "token_check_requires_model": false,
+      "normalization": "Unicode NFKC, casefold, whitespace collapse; punctuation retained",
+      "scope": "All declared rows in this suite only. No semantic-paraphrase, external-use, or pretraining independence claim.",
+      "original_token_collisions": 0,
+      "rendered_token_collisions": 0,
+      "rendered_normalized_prompt_collisions": 0,
+      "declared_prompt_count": 4,
+      "prompt_fingerprint_scheme": "sha256-canonical-json-integer-list-v1",
+      "original_prompt_token_sha256": [
+        "f90ec7b2ee17b3f632d087284caaaadceb6e7c445486119f6a739f9129657dea",
+        "84e1a1a0e1b36aae1458fa5cb2a75c00399d11af12c4272000ebd17502c8f8b2",
+        "de09233a12507e1f233f34d46872686de1aca51278a6e14c474ddeeb00a0935e",
+        "58c72efb9772b1bc8609397dca96a2d20e829478d2d196e9728e395d166bca33"
+      ],
+      "rendered_prompt_token_sha256": [
+        "f90ec7b2ee17b3f632d087284caaaadceb6e7c445486119f6a739f9129657dea",
+        "84e1a1a0e1b36aae1458fa5cb2a75c00399d11af12c4272000ebd17502c8f8b2",
+        "de09233a12507e1f233f34d46872686de1aca51278a6e14c474ddeeb00a0935e",
+        "58c72efb9772b1bc8609397dca96a2d20e829478d2d196e9728e395d166bca33"
+      ]
+    },
+    "restoration": {
+      "initialized": true,
+      "restored": true,
+      "workspace_unchanged": true,
+      "snapshot_bytes": 12,
+      "edited_tensor_snapshots": 1,
+      "gradient_buffer_snapshots": 0,
+      "verification_error": null,
+      "scope": "Temporary edited-coordinate values, existing gradient buffers and flags, module training flags, absent forward hooks, executable/tokenizer identity, effective EOS IDs, source signatures, overlay, revision and history. Unedited model values are not cloned.",
+      "rng": {
+        "python": true,
+        "numpy": true,
+        "torch_cpu": true,
+        "initialized_cuda_devices": [],
+        "scope": "Python, NumPy, Torch CPU and already initialized CUDA RNG scopes; no new-device global-state claim."
+      }
+    },
+    "warnings": [
+      "Task labels do not identify independent abilities or establish a representative task sample.",
+      "Known text/token checks cover this invocation only; earlier observations outside it and model pretraining overlap remain unknown.",
+      "Reusing evaluated inputs to choose later edits can introduce adaptive selection bias; no reusable-holdout guarantee is implemented.",
+      "Linked cases are declared sampling units; distinct case IDs do not establish statistical independence or validate semantic relatedness."
+    ],
+    "sampling": {
+      "unit": "linked_case",
+      "cases": [
+        {
+          "id": "archivist",
+          "members": {
+            "instruction": "archivist",
+            "raw": "archivist"
+          }
+        },
+        {
+          "id": "motor",
+          "members": {
+            "instruction": "motor",
+            "raw": "motor"
+          }
+        }
+      ]
+    },
+    "sampling_sha256": "70a7b6c8deebab631d72945e835bd663177cadf1df53efea776a8d373ad25543",
+    "revision": 3,
+    "initial_patch_sha256": "6c6f37ac94453dce55b65d00d90eae720e6f84abe0fb22cc406ddbe5551ff7f6",
+    "initial_active_edit_count": 1,
+    "base_fingerprint": {
+      "sha256": "c404fb53eea36dd59e231a4183d32496bbf58d0be627d6ed850520594a685394",
+      "files": [
+        {
+          "name": "model.safetensors",
+          "size": 548105171,
+          "sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707"
+        }
+      ]
+    },
+    "runtime": {
+      "backend": "transformers",
+      "compute_dtype": "float32",
+      "device": "cpu",
+      "metadata": [
+        {
+          "name": "config.json",
+          "bytes": 665,
+          "sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4"
+        },
+        {
+          "name": "generation_config.json",
+          "bytes": 124,
+          "sha256": "ed0b32ac72c0f5f44a719abb2d7786ea5146c871f83717b7f2018065954de02b"
+        },
+        {
+          "name": "merges.txt",
+          "bytes": 456318,
+          "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"
+        },
+        {
+          "name": "tokenizer.json",
+          "bytes": 1355256,
+          "sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6"
+        },
+        {
+          "name": "tokenizer_config.json",
+          "bytes": 26,
+          "sha256": "5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f"
+        },
+        {
+          "name": "vocab.json",
+          "bytes": 1042301,
+          "sha256": "196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783"
+        }
+      ],
+      "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
+      "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+      "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
+      "checkpoint_binding": {
+        "renamed_parameters": 148,
+        "validated_derived_buffers": [
+          "h.0.attn.bias",
+          "h.1.attn.bias",
+          "h.10.attn.bias",
+          "h.11.attn.bias",
+          "h.2.attn.bias",
+          "h.3.attn.bias",
+          "h.4.attn.bias",
+          "h.5.attn.bias",
+          "h.6.attn.bias",
+          "h.7.attn.bias",
+          "h.8.attn.bias",
+          "h.9.attn.bias"
+        ],
+        "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."
+      }
+    },
+    "generation_diagnostics": {
+      "schema": "nwl-paired-generation-diagnostics-v1",
+      "answer_pairs": 4,
+      "baseline": {
+        "schema": "nwl-generation-diagnostics-v1",
+        "examples": 4,
+        "stop_reasons": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 4,
+          "unknown": 0
+        },
+        "observed_stop_count": 0,
+        "length_limit_count": 4,
+        "unknown_stop_count": 0,
+        "matching_answers": {
+          "exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          },
+          "normalized_exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          }
+        },
+        "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+      },
+      "current": {
+        "schema": "nwl-generation-diagnostics-v1",
+        "examples": 4,
+        "stop_reasons": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 4,
+          "unknown": 0
+        },
+        "observed_stop_count": 0,
+        "length_limit_count": 4,
+        "unknown_stop_count": 0,
+        "matching_answers": {
+          "exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          },
+          "normalized_exact_match": {
+            "observed_stop": 0,
+            "length_limit": 0,
+            "unknown": 0
+          }
+        },
+        "interpretation": "Answer scores compare the entire returned string and are unchanged. An observed EOS or declared stop does not prove semantic completeness or correctness. A token limit leaves further generation unobserved, even when the returned string matches. Missing or unrecognized termination metadata remains unknown."
+      },
+      "stop_reason_transitions": {
+        "eos": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 0,
+          "unknown": 0
+        },
+        "stop_sequence": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 0,
+          "unknown": 0
+        },
+        "length": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 4,
+          "unknown": 0
+        },
+        "unknown": {
+          "eos": 0,
+          "stop_sequence": 0,
+          "length": 0,
+          "unknown": 0
+        }
+      },
+      "observed_stop_to_length_limit": 0,
+      "length_limit_to_observed_stop": 0,
+      "unknown_stop_pairs": 0,
+      "changed_returned_strings": 0,
+      "changed_normalized_strings": 0,
+      "unknown_completion_pairs": 0,
+      "target_score_up_match_down": 0,
+      "interpretation": "Descriptive paired answer observations, not additional independent samples or a new accuracy metric. Unknown termination is never inferred to be complete. Increased target likelihood can coexist with a generated-answer regression.",
+      "task_count": 2,
+      "case_count": 2,
+      "counting": "Raw answer-observation counts across the fixed tasks, not the equal-task score or an independent sample count. Linked task answers remain members of their declared cases."
+    },
+    "elapsed_seconds": 8.061347884999918
+  },
+  "verification_error": {
+    "type": "ValueError",
+    "message": "Rendered prompt/token identity differs"
+  },
+  "cost": {
+    "elapsed_seconds": 22.79991534499993,
+    "process_peak_rss_bytes": 1644834816
+  }
+}

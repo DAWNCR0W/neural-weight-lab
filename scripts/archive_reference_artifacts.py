@@ -38,7 +38,10 @@ MAX_UNCOMPRESSED_BYTES = 128 * 1024 * 1024
 MAX_MEMBERS = 4096
 MAX_COMPRESSION_RATIO = 1000
 DOWNLOAD_TIMEOUT_SECONDS = 60
-TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".log", ".py", ".toml", ".yml", ".yaml", ".sha256", ".in"}
+# Frozen package sources include the shipped web UI. These extensions still
+# pass the same bounded UTF-8, NUL, path and compression validation as records.
+TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".txt", ".log", ".py", ".toml", ".yml", ".yaml", ".sha256", ".in",
+                 ".js", ".css", ".html", ".svg"}
 FORBIDDEN_SUFFIXES = {".safetensors", ".pt", ".pth", ".bin", ".gguf", ".onnx", ".ckpt", ".h5", ".hdf5",
                       ".npy", ".npz", ".pkl", ".pickle", ".parquet", ".arrow", ".zip", ".gz", ".tar"}
 MODEL_ASSET_NAMES = {"tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "config.json", "generation_config.json"}
@@ -172,6 +175,9 @@ def expected_artifacts(version, run_id):
     elif version == "0.7.0":
         prefix = "v07-linked-attempt01-"
         roles = ("shared-freeze", "generation-smollm2", "generation-qwen2.5")
+    elif version == "0.8.0":
+        prefix = "v08-runtime-attempt01-"
+        roles = ("integration-gpt2", "integration-smollm2", "integration-qwen2.5")
     else:
         raise ValueError("Raw archival requires an explicitly supported release protocol")
     return {prefix + role + "-" + run_id for role in roles}
@@ -238,6 +244,8 @@ def validate_zip(path, entry, manifest):
         raise ValueError("Original artifact name does not identify a declared workflow role")
     if manifest["version"] == "0.6.0":
         prefix, expected_ref = "v06-attempt03-", "refs/heads/research/v06-recovery-attempt03"
+    elif manifest["version"] == "0.8.0":
+        prefix, expected_ref = "v08-runtime-attempt01-", "refs/heads/research/v08-runtime-reference-attempt01"
     else:
         prefix, expected_ref = "v07-linked-attempt01-", "refs/heads/research/v07-linked-reference-attempt01"
     role = entry["name"].removeprefix(prefix).removesuffix("-" + manifest["run_id"])
@@ -297,6 +305,8 @@ def validate_zip(path, entry, manifest):
         raise ValueError("Original artifact must preserve its notice and workflow job observation")
     expected_schema = "nwl-hosted-job-observation-v1" if manifest["version"] == "0.6.0" else "nwl-linked-hosted-job-observation-v1"
     expected_attempt = "recovery-attempt03" if manifest["version"] == "0.6.0" else "linked-reference-attempt01"
+    if manifest["version"] == "0.8.0":
+        expected_schema, expected_attempt = "nwl-v08-hosted-job-observation-v1", "runtime-reference-attempt01"
     if (observation.get("schema") != expected_schema or observation.get("attempt") != expected_attempt
             or any(observation.get(field) != manifest[field] for field in ("repository", "run_id", "source_commit"))
             or observation.get("run_attempt") != "1" or observation.get("job") != expected_job

@@ -79,6 +79,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       const before=r.baseline?.aggregate||{},after=r.current?.aggregate||{},diff=r.difference?.aggregate||{};
       html+=evaluationUI.promptManifest(r.prompt_manifest);
       html+=`<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="numeric">Original</th><th class="numeric">Current</th><th class="numeric">Change</th></tr></thead><tbody>${['exact_match','normalized_exact_match','token_f1','mean_target_logprob'].map(k=>`<tr><td>${esc(k)}</td><td class="numeric">${number(before[k])}</td><td class="numeric">${number(after[k])}</td><td class="numeric">${number(typeof diff[k]==='number'?diff[k]:diff[k]?.mean_delta)}</td></tr>`).join('')}</tbody></table></div><p class="info-note">Accuracy and F1 range from 0 to 1. Log-probability gains and accuracy gains are separate metrics. Full measurements include confidence intervals, changes by group, and regressions.</p>`;
+      html+=evaluationUI.generationSummary(r)+evaluationUI.answerReview(r);
     }else if(s.kind==='evaluation_suite'){
       html+=evaluationUI.suiteResult(r);
     }else if(s.kind==='multiple_choice'){

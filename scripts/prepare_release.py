@@ -25,6 +25,8 @@ _BUNDLE_SPEC.loader.exec_module(_BUNDLE_MODULE)
 _SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
 sys.path.insert(0, _SCRIPT_DIRECTORY)
 try:
+    import v08_reference_contract as _V08_CONTRACT
+
     _LINKED_SPEC = importlib.util.spec_from_file_location(
         "nwl_release_linked_evidence", Path(__file__).with_name("publish_linked_evidence.py"))
     _LINKED_MODULE = importlib.util.module_from_spec(_LINKED_SPEC)
@@ -145,6 +147,38 @@ def main():
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}
     evidence_root = root / "docs" / "evidence"
+    if version == "0.8.0":
+        required.update(prefix + name for name in (
+            "docs/evidence/v0.8.0-runtime-predeclaration.json", "docs/validation-v0.8.md",
+            "docs/v0.8-runtime-reference.md", "docs/v0.8-research-sources.md",
+            "scripts/v08_reference_contract.py", "scripts/validate_v08_reference.py",
+            ".github/workflows/runtime-reference.yml", ".github/workflows/browser.yml",
+            "tests/ui/browser_smoke.py", "tests/ui/generation-diagnostics.mjs",
+            "docs/evidence/v0.8.0-local-attempt01-gpt2.json",
+            "docs/evidence/v0.8.0-local-attempt01-source-differences.json"))
+        retained_bytes = _BUNDLE_MODULE.read_regular(evidence_root / "v0.8.0-local-attempt01-gpt2.json")
+        retained = _BUNDLE_MODULE._json(retained_bytes)
+        differences = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(
+            evidence_root / "v0.8.0-local-attempt01-source-differences.json"))
+        if (retained.get("status") != "failed" or differences.get("status") != "failed"
+                or differences.get("summary_sha256") != _BUNDLE_MODULE.digest(retained_bytes)):
+            raise ValueError("The original failed local validation record must remain intact")
+        prior_sources = retained["plan"]["source_code_sha256"]
+        earlier = differences["changed_sources"]
+        if set(earlier) - set(prior_sources):
+            raise ValueError("Retained failed source archive contains unknown paths")
+        for name, expected_hash in prior_sources.items():
+            content = (earlier[name]["content"].encode("utf-8") if name in earlier else
+                       _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name)))
+            if _BUNDLE_MODULE.digest(content) != expected_hash:
+                raise ValueError("The failed validation source cannot be reconstructed: " + name)
+        for model in _V08_CONTRACT.MODELS:
+            name = f"docs/evidence/v0.8.0-runtime-{model}.json"
+            record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
+            if record.get("model_key") != model:
+                raise ValueError("The current reference file has a mismatched model identity")
+            _V08_CONTRACT.verify_record(record, root)
+            required.add(prefix + name)
     try:
         payload, evidence_files = _BUNDLE_MODULE.verify_bundle(evidence_root / "v0.6.0-generation-suite-summary.json")
         declaration_bytes = _BUNDLE_MODULE.read_regular(root / _BUNDLE_MODULE.HOSTED_DECLARATION)
@@ -159,17 +193,19 @@ def main():
     try:
         linked, linked_files = _LINKED_MODULE.verify_bundle(evidence_root / "v0.7.0-linked-reference-summary.json")
         if (linked.get("schema") != _LINKED_MODULE.PAYLOAD_SCHEMA or linked.get("status") != "completed"
-                or linked.get("attempt_id") != _LINKED_MODULE.ATTEMPT or linked.get("app_version") != version):
+                or linked.get("attempt_id") != _LINKED_MODULE.ATTEMPT
+                or linked.get("app_version") != ("0.7.0" if version == "0.8.0" else version)):
             raise ValueError("The release requires a completed linked reference for this package version")
         sources = linked.get("source_code_sha256")
         expected_sources = (set(_LINKED_MODULE.reference.CODE_FILES)
                             | set(_LINKED_MODULE.reference.source_contract()["record_files_sha256"]))
         if not isinstance(sources, dict) or set(sources) != expected_sources:
             raise ValueError("The linked reference must identify the complete scientific source set")
-        for name, expected_hash in sources.items():
-            content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
-            if _BUNDLE_MODULE.digest(content) != expected_hash:
-                raise ValueError("The linked reference predates a current source change: " + name)
+        if version != "0.8.0":
+            for name, expected_hash in sources.items():
+                content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
+                if _BUNDLE_MODULE.digest(content) != expected_hash:
+                    raise ValueError("The linked reference predates a current source change: " + name)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"Source linked evidence is incomplete, stale or invalid: {exc}") from exc
     required.update(prefix + "docs/evidence/" + name for name in linked_files)
