@@ -24,29 +24,35 @@ import v09_reference_contract as contract
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.9.0"
 REPOSITORY = "DAWNCR0W/neural-weight-lab"
-RUN_ID = "48478663439"
-SOURCE_COMMIT = "8bf3b2125268f0a3b0a5d3fe9a1af65660454804"
-SOURCE_PATH = ".github/workflows/runtime-reference-v09.yml"
-INVENTORY_SHA256 = "a2f3cbf834cc9f3e3cddaaf916ab22c368389c2eeb786e100bd7a6747c75ff11"
+RUN_ID = "48487566748"
+SOURCE_COMMIT = "94f2ff520b6f328304b4365cb23a6fadeff1d38f"
+INVENTORY_SHA256 = "3bba990025454269a9f5fe655d08f18c5d385a2e1b33ac59a7ffb79282291df3"
 RUN_URL = f"https://github.com/{REPOSITORY}/actions/runs/{RUN_ID}"
-SOURCE_URL = f"https://raw.githubusercontent.com/{REPOSITORY}/{SOURCE_COMMIT}/{SOURCE_PATH}"
 ARTIFACTS = {
     "gpt2": {
-        "id": 16368718575, "name": "v09-runtime-attempt01-integration-gpt2-48478663439",
-        "bytes": 325817, "sha256": "8ec0541038e2875ce9ea6f3aa5130d1f0265e68fd0e7d3ca746d84bc6d5fc7bc",
+        "id": 16373900855,
+        "name": "v09-runtime-attempt02-integration-gpt2-48487566748",
+        "bytes": 332926,
+        "sha256": "558216f9b885c798cb77fcc8e4d455b144b479d38015dda59d21328c8be3a3d5"
     },
     "smollm2": {
-        "id": 16369323951, "name": "v09-runtime-attempt01-integration-smollm2-48478663439",
-        "bytes": 329376, "sha256": "c33746ab948396c652abdd0449b1b5e5fe53cf183f323adbd2aa94dd8ff42e4b",
+        "id": 16373775190,
+        "name": "v09-runtime-attempt02-integration-smollm2-48487566748",
+        "bytes": 336503,
+        "sha256": "7a3d74abb147ca6e1c9105889e6eb7ac309cb8dd2f1b07901a06a7929231f659"
     },
     "qwen2.5": {
-        "id": 16370235044, "name": "v09-runtime-attempt01-integration-qwen2.5-48478663439",
-        "bytes": 327901, "sha256": "c771b04206c84357a21156ec7314e59bf76fe654b5f5919f89cbeaa79919d7b0",
+        "id": 16373825231,
+        "name": "v09-runtime-attempt02-integration-qwen2.5-48487566748",
+        "bytes": 335040,
+        "sha256": "c2751bdcdd46916676a7f1383ae7fdd86f5beee097c3a942ef64eaf89dc3b23b"
     },
     "browser": {
-        "id": 16369735093, "name": "rendered-browser-48478663439",
-        "bytes": 1844146, "sha256": "1b5e23403a315dc87f821a488f903bac979924ff31e766343295af10f3d62289",
-    },
+        "id": 16373830113,
+        "name": "rendered-browser-48487566748",
+        "bytes": 1843748,
+        "sha256": "84cb1da6e474e9560ae3804e80506c849b36e603cf92f419cf12b190e7a6aacf"
+    }
 }
 MAX_MEMBER_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_BYTES = 32 * 1024 * 1024
