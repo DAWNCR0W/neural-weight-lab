@@ -1,0 +1,714 @@
+/* Trace an input once. Commit only a draft that has been run through the full model. */
+window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight}) {
+  const $ = id => document.getElementById('ws-' + id);
+  let ko = ['#studio-ko','#studio-ko-example'].includes(location.hash) || (location.hash !== '#studio' && navigator.language?.startsWith('ko'));
+  const messages = window.NWLStudioKo;
+  const t = en => ko ? messages[en] : en;
+  const fmt = n => Number.isFinite(n) ? String(Number(n.toPrecision(5))) : '\u2014';
+  const signed = n => (n > 0 ? '+' : '') + fmt(n);
+  const pct = p => !Number.isFinite(p) ? '\u2014' : p > 0 && p < 0.0001 ? fmt(p * 100) + '%' :
+    p > 0.9999 && p < 1 ? '>99.99%' : Number((p * 100).toFixed(2)) + '%';
+  const points = n => (n > 0 ? '+' : '') + (Math.abs(n) >= .0001 ? Number((100*n).toFixed(2)) : fmt(n*100)) + ' pp';
+  const sign = n => n > 0 ? 'ws-up' : n < 0 ? 'ws-down' : '';
+  const token = x => x ? `<bdi class="ws-token" title="${esc(x.token)} \xb7 ID ${x.token_id}">${esc(
+    x.token?.replaceAll(' ', '\u2423').replaceAll('\n','\u21b5').replaceAll('\t','\u21e5') || '#' + x.token_id)}</bdi>` : '\u2014';
+  const coordinate = w => w.tensor + '[' + w.indices.join(', ') + ']';
+  const address = w => ({tensor:w.tensor, indices:[...w.indices]});
+  const button = (key, text, attrs = '', cls = '') =>
+    `<button type="button" class="${cls}" data-ws="${key}" ${attrs}>${text}</button>`;
+  const ctx = () => ({session_id:state.server.session_id,revision:state.server.model.revision});
+  const same = stamp => stamp?.session_id === state.server.session_id && stamp?.revision === state.server.model?.revision;
+  const traceRef = s => ({session_id:s.trace.session_id,revision:s.trace.revision,trace_id:s.trace.trace_id});
+  const traceTarget = s => ({...traceRef(s), target_id:s.trace.options.selected.token_id});
+  const isDemo = () => state.server.runtime?.demo;
+  const presets = () => isDemo() ? [
+    [t('Arithmetic'), '2 + 2 = ', '6', ['3 + 3 = ', '1 + 1 = ', 'the sky is ']],
+    [t('Greeting'), 'hello ', 'w', ['welcome ', 'good ', 'the sky is ']],
+    [t('Sky color'), 'the sky is ', 'f', ['the sun is ', '2 + 2 = ']]
+  ] : [
+    [t('Capitals'), 'The capital of France is', ' London', ["France's capital city is", 'The capital of Italy is', '7 + 5 = ']],
+    [t('Korean greeting'), '\uc0c1\uc0ac\uc5d0\uac8c \uacf5\uc190\ud558\uac8c \uc778\uc0ac\ud558\uc138\uc694. \uc548\ub155', '\ud558\uc2ed\uc2dc\uc624', ['\uc815\uc911\ud558\uac8c \uc778\uc0ac\ud574 \uc8fc\uc138\uc694. \uc548\ub155', '\uce5c\uad6c\uc5d0\uac8c \ubc18\ub9d0\ub85c \uc778\uc0ac\ud574. \uc548\ub155', '17 + 8 = ']],
+    [t('Arithmetic'), '2 + 2 = ', '5', ['Two plus two equals ', '4 + 3 = ', 'The capital of France is']]
+  ];
+  const qwenCase = () => state.server.model?.name==='Qwen2.5-1.5B' &&
+    state.tensors.some(w=>w.name==='model.layers.27.mlp.down_proj.weight' && w.shape[0]>752 && w.shape[1]>6305);
+  const comparisonLabel = s => `${t('Comparison prompts')} (${compareList(s).length}) \xb7 ${s.coord?esc(s.coord):t('Choose a specific weight')}`;
+  let current;
+  function reset(index = 0) {
+    clearTimeout(current?.timer);
+    const [, prompt, target, comparisons] = presets()[index===3 ? 1 : index];
+    current = {...ctx(), prompt, target, comparisons:comparisons.join('\n'), coord:'', preset:index,
+      trace:null, mode:'output', weight:null, layer:null, checked:null, flight:null, seq:0,
+      error:'', status:'', pending:false, custom:false, history:current?.session_id === ctx().session_id ? current.history : []};
+    if (index===3 && qwenCase()) {
+      current.coord='model.layers.27.mlp.down_proj.weight[752, 6305]';
+      current.target='\ud558\uc138\uc694';
+    }
+    return current;
+  }
+  function choose(weight, examples) {
+    const s = reset();
+    s.coord = coordinate(weight);
+    s.custom = true;
+    s.preset = null;
+    const rows = (examples || []).filter(row => row.prompt && !/[\r\n]/.test(row.prompt)).slice(0,8);
+    s.target = '';
+    if (rows.length) {
+      s.prompt = rows[0].prompt;
+      s.target = rows[0].target || '';
+      s.comparisons = rows.slice(1).map(x => x.prompt).join('\n');
+      s.imported = true;
+    }
+  }
+  function parseCoordinate(str) {
+    const m = /^(.+)\[([^\]]*)\]$/.exec(str.trim());
+    const indices = m && m[2].trim() !== '' ? m[2].split(',').map(x => /^\d+$/.test(x.trim()) ? Number(x) : NaN) : [];
+    if (!m || !indices.every(Number.isSafeInteger)) throw Error(t('Use tensor[row, column], such as head.weight[2, 3].'));
+    return {tensor:m[1].trim(), indices};
+  }
+  function compareList(s) { return s.comparisons.split(/\r?\n/).filter(x=>x.length); }
+
+  function inputs(s) {
+    const options = s.trace?.options;
+    const intro = !s.trace && !s.receipt;
+    return `<div class="ws-title"><h1>${t('Weight studio')}</h1>
+      <div class="ws-row">${button('language', ko?'English':messages.language, '', 'small ghost')}
+      ${s.history.length ? button('history',t('Saved trials')+` (${s.history.length})`, '', 'small') : ''}</div></div>
+      ${s.showHistory ? historyView(s) : ''}
+      <form id="ws-form" class="ws-prompt">
+        <div class="ws-row ws-presets"><span>${t('Try an example')}</span>
+          ${presets().map(([label],i)=>button('preset',label,`data-index="${i}" aria-pressed="${s.preset===i}"`,'small')).join('')}
+          ${qwenCase()?button('preset',t('Inside a Korean greeting'),`data-index="3" aria-pressed="${s.preset===3}"`,'small'):''}
+        </div>
+        <div class="ws-fields">
+          <label>${t('Start a sentence')}<input required id="ws-prompt" maxlength="8192" autocomplete="off" value="${esc(s.prompt)}"></label>
+          <label>${t('Next word to test')}<input id="ws-target" maxlength="2048" autocomplete="off" value="${esc(s.target)}" placeholder="${t('Top prediction')}"></label>
+          <button type="submit" id="ws-run" class="primary">${icon('play')}${t('Find weights')}</button>
+        </div>
+        <div class="ws-tools">
+          <details id="ws-settings" ${s.custom?'open':''}>
+            <summary>${comparisonLabel(s)}</summary>
+            <label>${t('One per line, up to seven. Keep leading and trailing spaces.')}
+              <textarea id="ws-comparisons" rows="3" maxlength="57350">${esc(s.comparisons)}</textarea></label>
+            <label>${t('Optional weight coordinate')}<input id="ws-coord" autocomplete="off" placeholder="model.layers.27.mlp.down_proj.weight[752, 6305]" value="${esc(s.coord)}"></label>
+            ${s.coord?button('clear',t('Find candidates automatically'),'','small'):''}
+          </details>
+          <span>${t('First token only \xb7 \u2423 means a space')}</span>
+        </div>
+        ${s.imported ? `<p class="ws-note">${t('Testing this coordinate on the current model with up to eight single-line examples as literal text.')}</p>`:''}
+        ${options ? tokenChoices(options) : ''}
+      </form>
+      ${intro && !s.pending ? `<section class="ws-intro"><h2>${t('What would change this answer?')}</h2>
+        <p>${t('Pick an example or type a sentence. The model tries a change to one weight and checks other sentences for side effects.')}</p>
+        <p>${isDemo()?t('This demo predicts one character at a time. Keep the space after the equals sign.'):t('The first run loads the model. Leave the next word empty to inspect the current winner.')}</p></section>`:''}`;
+  }
+  function tokenChoices(o) {
+    const top = o.choices.slice(0,5);
+    if (!top.some(x=>x.token_id===o.selected.token_id)) top.push(o.selected);
+    return `<div class="ws-row ws-choices"><span>${t('Current prediction')}</span>
+      ${top.map(x=>button('token',`${token(x)} <span>${pct(x.probability)}</span>`,`data-id="${x.token_id}" aria-pressed="${x.token_id===o.selected.token_id}"`)).join('')}
+      </div>
+      <span class="ws-note">${t('Token ID')} ${o.selected.token_id} \xb7 ${t('Rank')} ${o.selected.rank}</span>
+      ${o.remainder?`<p class="ws-note">${t('Tracking the first token')} ${token(o.selected)} \xb7 ${t('Remaining text excluded')} <bdi>${esc(o.remainder)}</bdi></p>`:''}`;
+  }
+  function candidateView(s) {
+    const o = s.trace.options, inside = s.mode==='inner';
+    const rows = inside ? s.inner.candidates : o.candidates;
+    const layers = s.trace.layers || [];
+    return `<div class="ws-choose">
+      <div class="ws-row">
+        ${button('output',t('Output weights'),`aria-pressed="${s.mode==='output'}"`)}
+        ${layers.length?`${button('inner',t('Inside the model'),`id="ws-inner" aria-pressed="${inside}"`)}
+          <select id="ws-layer" aria-label="${t('Internal layer')}">${layers.map(x=>`<option value="${x}" ${(s.layer??layers.at(-1))===x?'selected':''}>${t('Layer')} ${x}</option>`).join('')}</select>`:''}
+        ${s.mode==='manual'?`<strong>${t('Entered coordinate')}</strong>`:''}</div>
+      ${s.mode==='manual'?'':`<div class="ws-row ws-candidates">
+        ${rows.map((w,i)=>button('weight',
+          `${inside?`[${w.indices.join(', ')}]`:t('Channel ')+w.indices.at(-1)}<small>${inside?signed(w.delta_log_probability):
+            w.priority==='low_spillover'?t('Less spillover'):w.priority==='small_change'?t('Small change'):fmt(w.value)}</small>`,
+          `data-index="${i}" aria-pressed="${s.weight===w}" title="${esc(coordinate(w))}"`,'ws-candidate')).join('')}
+        </div>
+        ${inside?`<p class="ws-note">${t('Shortlist of')} ${s.inner.tested}${t(' connections. Ranked by measured change in log probability after setting each to zero.')}</p>`:''}
+        ${!rows.length?`<p class="ws-note">${t('No candidates here. Try another layer or enter a coordinate above.')}</p>`:''}`}
+      </div>`;
+  }
+  function formula(w, row, value) {
+    if (!row?.eligible || !Number.isFinite(value)) return null;
+    const logit = row.logit + (value - w.value) * row.activation;
+    const competitor = row.others[0];
+    const wins = logit > competitor.logit || (logit===competitor.logit && row.token_id < competitor.token_id);
+    return {top:wins?row:competitor, target:{probability:1/(1+Math.exp(row.logsumexp_other-logit))}};
+  }
+  const numberValue = s => s.value.trim()==='' ? NaN : Number(s.value);
+  function graphic(s) {
+    const w = s.weight, c = w.contexts?.[0];
+    if (!c?.eligible) return '';
+    const {lo, hi} = s;
+    const point = v => 4 + 392 * (v-lo)/(hi-lo);
+    const y = v => 65 - 60 * formula(w,c,v).target.probability;
+    const d = Array.from({length:121},(_,i)=>{
+      const v=lo+(hi-lo)*i/120;
+      return (i?'L':'M')+point(v).toFixed(2)+' '+y(v).toFixed(2);
+    }).join(' ');
+    const now = numberValue(s);
+    const x = point(now);
+    return `<svg class="ws-curve" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M4 5H396 M4 35H396 M4 65H396" stroke="var(--line)" stroke-dasharray="3,5"/>
+      <path d="${d} V65 H4Z" fill="var(--accent-dark)"/>
+      <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <path d="M${point(w.value)} 4V66" stroke="var(--muted)" stroke-dasharray="3,3"/>
+      <circle cx="${point(w.value)}" cy="${y(w.value)}" r="3" fill="var(--muted)"/>
+      ${x>=4&&x<=396?`<path d="M${x} 4V66" stroke="var(--positive)"/><circle cx="${x}" cy="${y(now)}" r="4" fill="var(--positive)"/>`:''}
+    </svg>`;
+  }
+  function explanation(s) {
+    const w=s.weight, m=w.mechanism, o=s.trace.options;
+    if (m) {
+      const layer=m.layer==null?'':t('Layer ')+m.layer+' \xb7 ';
+      if(ko) {
+        const role = messages.roles;
+        return `<strong>${layer}${m.token_id!=null?token(m):t('Channel ')+(m.channel??'\u2014')}</strong> ${role[m.kind]||messages.unknownRole}`;
+      }
+      return `<strong>${layer}${esc(m.title)} ${m.token_id!=null?token(m):''}</strong> ${esc(m.explanation)}`;
+    }
+    if (s.mode==='inner') return `${t('At')} ${token({token:w.position_token, token_id:w.position_token_id})}
+      ${t('this connection contributes')} <b>${signed(w.contribution)}</b>${t(' to this internal channel. The model check measures the downstream effect.')}`;
+    const direction=w.contribution===0?t('does not shift'):w.contribution>0?t('raises'):t('lowers');
+    return ko?`${token(o.selected)} ${messages.scoreEffect} <b>${direction} (${signed(w.contribution)})</b>`:
+      `This connection <b>${direction}</b> the score for ${token(o.selected)} on this prompt (${signed(w.contribution)}).`;
+  }
+  function editor(s) {
+    const w=s.weight;
+    const suggested = w.suggested_value!=null && s.mode==='output';
+    const label = s.trace.options.selected.rank === 1 ? t('Try runner-up') : t('Try making it first');
+    return `<div class="ws-editor">
+      <p>${explanation(s)}</p>
+      <div class="ws-editline">
+        <div><span>${t('Current weight')}</span><strong>${fmt(w.value)}</strong></div>${icon('arrow')}
+        <label>${t('Trial value')}<input id="ws-value" type="number" step="any" value="${esc(s.value)}"></label>
+      </div>
+      <div id="ws-chart">${graphic(s)}</div>
+      <input type="range" id="ws-slider" min="${s.lo}" max="${s.hi}" step="any" aria-label="${t('Trial weight')}" value="${esc(s.value)}">
+      <div class="ws-scale"><span>${fmt(s.lo)}</span><span>${w.eligible?t('Target probability \xb7 before / trial') :t('Release to run the model')}</span><span>${fmt(s.hi)}</span></div>
+      <div class="ws-row">
+        ${suggested?button('suggest',label,'','small'):''}
+        ${button('zero',t('Set to zero'),'','small')}
+        ${button('reverse',t('Flip sign'),'','small')}
+        ${button('reset',t('Reset'),'','small ghost')}
+        ${button('sweep',icon('graph')+t('Compare values'),'id="ws-sweep"','small')}
+      </div>
+      <details class="ws-tech"><summary>${esc(coordinate(w))}</summary>
+        <p>${w.original!=null?t('Original file')+' '+fmt(w.original)+' \xb7 ':''}${t('Selected token')} #${s.trace.options.selected.token_id}</p>
+        ${Number.isFinite(w.activation)?`<p>${t('Input signal \xd7 weight')}<br>${fmt(w.activation)} \xd7 ${fmt(w.value)} = ${signed(w.contribution)}</p>`:''}
+        ${s.mode==='output' && s.trace.options.tied?`<p>${t('This row also embeds the same token when it appears in the input.')}</p>`:''}
+        ${button('matrix',t('Open matrix'),'','small')}
+      </details>
+    </div>`;
+  }
+  function prediction(s) {
+    const w=s.weight, report=s.checked?.report, o=s.trace.options;
+    const measurement = report?.contexts[0];
+    const before = measurement?.before || {top:o.choices[0],target:o.selected};
+    const after = measurement?.after || formula(w,w.contexts?.[0],numberValue(s));
+    const p = before.target.probability, q = after?.target.probability;
+    const unchanged=after?.top?.token_id===before.top.token_id;
+    const name = report?t('Full model check'):after?t('Formula \xb7 before storage rounding'):t('Full check needed');
+    const probLine = (text,value,kind)=>`<div class="ws-bar ${kind}"><span>${text}</span><div><i style="width:${Number.isFinite(value)?value*100:0}%"></i></div><strong>${pct(value)}</strong></div>`;
+    return `<div class="ws-row ws-method">${report?icon('check'):icon('graph')}${name}</div>
+      ${unchanged?`<div class="ws-caption">${token(before.top)} · ${t('Still first')} · ${token(o.selected)} ${t('probability')}</div>
+        <div class="ws-winner ws-probability">${pct(p)} ${icon('arrow')} <strong class="${sign(q-p)}">${pct(q)}</strong></div>`:
+        `<div class="ws-caption">${t('Most likely next token')}</div>
+        <div class="ws-winner">${token(before.top)} ${icon('arrow')} <strong>${token(after?.top)}</strong></div>`}
+      <div class="ws-row ws-label"><span>${unchanged?t('Probability change'):token(o.selected)+' · '+t('probability')}</span>
+        ${after?`<strong class="${sign(q-p)}">${points(q-p)}</strong>`:''}</div>
+      ${probLine(t('Before'),p,'before')}${probLine(t('Trial'),q,'after')}
+      ${report?`<div class="ws-note">${t('Stored value')} <b>${esc(report.value)}</b> \xb7 ${esc(s.checked.preview.dtype)}</div>`:''}
+      ${after && !report ? `<p class="ws-note">${t('The curve uses the captured input. Check the stored value with the full model before applying.')}</p>`:''}`;
+  }
+  function actions(s) {
+    const valid=Number.isFinite(numberValue(s)), ready=valid && !!s.checked?.preview.changed && !s.flight;
+    return `<div class="ws-row">
+      ${button('check', t('Check'),`id="ws-check" ${valid&&!s.flight?'':'disabled'}`)}
+      ${button('generate',icon('play')+t('Compare text'),`id="ws-generate" ${valid&&!s.flight?'':'disabled'}`)}
+      ${button('apply', t('Apply 1 weight'),`id="ws-apply" ${ready?'':'disabled'}`,'primary')}
+    </div>
+    ${s.checked && !s.checked.preview.changed?`<p class="ws-note">${t('This value is unchanged at storage precision.')}</p>`:''}`;
+  }
+  function generationView(g) {
+    if (!g) return '';
+    const first = g.before_tokens.findIndex((x,i)=>x!==g.after_tokens[i]);
+    const pos = first>=0?first:g.before_tokens.length;
+    const repeat = g.after_tokens.some((id,i,a)=>i>=2&&a[i-1]===id&&a[i-2]===id);
+    return `<section id="ws-generation"><h3>${t('Greedy continuation')} \xb7 ${t('Up to ')}${g.max_tokens}${t(' tokens')}</h3>
+      <div><span>${t('Before')}</span><samp>${esc(g.before)||'\u2205'}</samp></div>
+      <div><span>${t('Trial')}</span><samp>${esc(g.after)||'\u2205'}</samp></div>
+      <p class="ws-note">${g.tokens_changed?t('First different token at ')+(pos+1):t('Same tokens within this limit.')}
+        ${repeat?`<strong class="ws-down">${t('A token repeats at least three times in a row.')}</strong>`:''}</p>
+    </section>`;
+  }
+  // Keep the tested token and the most affected token distinct, especially in hidden layers.
+  function interpretation(r) {
+    const changed=r.contexts.filter(x=>x.most_affected);
+    if(!changed.length)return t('No probability changed on these inputs.');
+    const strongest=changed.reduce((a,b)=>Math.abs(a.most_affected.change)>=Math.abs(b.most_affected.change)?a:b);
+    const x=strongest.most_affected;
+    const repeats=changed.filter(row=>row.most_affected.token_id===x.token_id && row.most_affected.change*x.change>0).length;
+    const effect=`<strong>${token(x)}</strong> \xb7 ${pct(x.before)} \u2192 ${pct(x.after)} <b class="${sign(x.change)}">(${points(x.change)})</b>`;
+    const source=r.value===0 && r.current!==0?t('When zeroed'):t('With this edit');
+    const sentence=ko?
+      `${source} <bdi>\u201c${esc(strongest.prompt)}\u201d</bdi> ${messages.strongest} ${effect}`:
+      `${source}, the largest shift follows <bdi>\u201c${esc(strongest.prompt)}\u201d</bdi> \xb7 ${effect}`;
+    const agreement=ko?`${r.contexts.length}${messages.outOf} ${repeats}${messages.sameDirection}`:
+      `This token moved most in the same direction on ${repeats} of ${r.contexts.length} prompts.`;
+    return `<div class="ws-finding">${sentence}<p>${agreement}</p></div>`;
+  }
+  function probesView(s) {
+    if (!s.probes) return '';
+    const ranked=s.probes.contexts.slice().sort((a,b)=>b.tv_distance-a.tv_distance);
+    return `<section class="ws-probes"><h3>${t('New contexts, same weight')}</h3>
+      <p class="ws-note">${t('Eight fixed prompts ranked by total variation. Each row shows its most affected token. Select a row to test the sentence.')}</p>
+      ${ranked.map(x=>{
+        const z=x.most_affected;
+        return button('probe-row',`<span>${esc(x.prompt)}</span><span>${token(z)}</span>
+          <b class="${sign(z?.change)}">${z?points(z.change):'0 pp'}</b>
+          <span class="ws-meter"><i style="width:${100*x.tv_distance}%"></i></span>`,
+          `data-index="${s.probes.contexts.indexOf(x)}" title="TV ${fmt(x.tv_distance)}"`,'ws-probe');
+      }).join('')}</section>`;
+  }
+  async function probe(s) {
+    const prompts=isDemo()?['hello ','good ','the sky is ','the sun is ','def greet(): ','2 + 2 = ','1 + 1 = ','welcome ']:
+      ['\uce5c\uad6c\uc5d0\uac8c \uc778\uc0ac\ud574. \uc548\ub155','\uc548\ub155','\uac10\uc0ac','The capital of France is','The capital of Japan is','12 + 5 = ','Python uses the keyword','The opposite of hot is'];
+    const ref=traceTarget(s);
+    s.pending=true;
+    s.status=t('Checking eight other contexts\u2026');
+    s.error='';
+    paint(s);
+    try {
+      const {trace_id}=await api('/studio/trace',{...ctx(),prompts,target_id:ref.target_id});
+      const result=await api('/studio/check',{...ref,trace_id,...address(s.weight),value:s.checked.report.value,tokens:0});
+      s.probes=result.report;
+    } catch(e) {s.error=e.message;}
+    finally {
+      s.status='';
+      s.pending=false;
+      paint(s);
+      if(current===s) document.querySelector('.ws-probes')?.scrollIntoView?.({block:'nearest'});
+    }
+  }
+  function evidence(s) {
+    const r=s.checked?.report;
+    if (!r) return '';
+    const [first,...rest]=r.contexts;
+
+    const w=s.weight;
+    const shifts = [...r.biggest_increases.slice(0,4),...r.biggest_decreases.slice(0,4)];
+    const item = row => `<div class="ws-observation">
+      <span>${esc(row.prompt)}</span><span>${token(row.before.top)} ${icon('arrow')} ${token(row.after.top)}</span>
+      <span>${pct(row.before.target.probability)} \u2192 ${pct(row.after.target.probability)}</span>
+      <strong class="${sign(row.target_change)}">${points(row.target_change)}</strong>
+    </div>`;
+    return `${generationView(r.generation)}
+      <section class="ws-proof">
+        <div class="ws-title"><h3>${t('Where else does it matter?')}</h3>
+          ${button('compare',t('Edit prompts'),'','small ghost')}</div>
+        <p class="ws-note">${t('Next-token winners and the probability of')} ${token(first.before.target)} ${t('on each input.')} \xb7
+          ${t('Other winners changed')} ${rest.filter(x=>x.top_changed).length}/${rest.length}</p>
+        ${r.contexts.map(item).join('')}
+        ${interpretation(r)}
+        <details class="ws-tech"><summary>${t('Which tokens gained or lost probability?')}</summary>
+          <p>${esc(first.prompt)}</p>
+          <div class="ws-row">${shifts.map(x=>`<span>${token(x)} <b class="${sign(x.change)}">${points(x.change)}</b></span>`).join('')||t('No measurable shift.')}</div>
+          ${r.contexts.map(x=>`<p><bdi>${esc(x.prompt)}</bdi> \xb7 TV ${fmt(x.tv_distance)} \xb7 \u0394 log p ${signed(x.target_log_probability_change)}${x.most_affected?` \xb7 ${token(x.most_affected)} ${points(x.most_affected.change)}`:''}</p>`).join('')}
+          <p>${t('TV is half the sum of absolute probability changes over the whole vocabulary. A single context cannot establish a universal role.')}</p>
+        </details>
+        ${probesView(s)}
+        <div class="ws-row ws-store">
+          ${button('probe',icon('search')+t('Test eight more contexts'),'id="ws-probe"','small')}
+          ${button('keep',t('Keep in this tab'),'','small')}
+          ${button('download',icon('down')+t('Download results'),'','small ghost')}
+          <code>${esc(coordinate(w))}</code></div>
+      </section>`;
+  }
+  function receipt(s) {
+    const a=s.receipt;
+    return `<div class="ws-receipt"><div><h2>${t('One weight applied')}</h2>
+      <code>${esc(coordinate(a.weight))} \xb7 ${fmt(a.before)} \u2192 ${fmt(a.after)}</code>
+      <p>${t('Only this session changed. Export to keep a separate checkpoint.')}</p>
+      <p>${esc(a.prompt)} ${token(a.effect.before.top)} \u2192 ${token(a.effect.after.top)}</p></div>
+      ${button('undo',icon('undo')+t('Undo this edit'),'id="ws-undo"','primary')}</div>`;
+  }
+  function historyView(s) {
+    return `<section class="ws-history"><label>${t('Find a saved trial in this tab')}<input type="search" id="ws-filter" placeholder="${t('Token, sentence or coordinate')}"></label>
+      <p class="ws-note">${t('Last 24 pinned trials. Choose one to test its value on the current revision. Download before refreshing.')}</p>
+      ${s.history.map((x,i)=>button('reopen',`r${x.revision} \xb7 ${esc(x.prompts[0])} ${token(x.report.contexts[0].before.top)} \u2192 ${token(x.report.contexts[0].after.top)} \xb7 ${token(x.report.contexts[0].before.target)} \xb7 ${esc(coordinate(x.report))} \xb7 ${fmt(x.report.value)}`,`data-index="${i}"`)).join('')}</section>`;
+  }
+  function sweepView(s) {
+    if(!s.sweep?.length) return '';
+    return `<section class="ws-values"><h3>${t('One weight at different values')}</h3>
+      <p class="ws-note">${t('Choose a measured result. Each bar is the probability of')} ${token(s.trace.options.selected)} · ${t('Other prompts show next-token flips.')}</p>
+      <div class="ws-points">${s.sweep.map((item,i)=>{
+        const report=item.report, row=report.contexts[0], other=report.contexts.slice(1);
+        const p=row.after.target.probability;
+        return button('point',`<span>${fmt(report.value)}</span>
+          <strong>${token(row.after.top)}</strong><span>${pct(p)}</span>
+          <span class="ws-meter"><i style="width:${100*p}%"></i></span>
+          <small>${t('Flips')} ${other.filter(x=>x.top_changed).length}/${other.length}</small>`,
+          `data-index="${i}" title="${report.value}" aria-pressed="${s.checked?.report.value===report.value}"`);
+      }).join('')}</div></section>`;
+  }
+  async function sweep(s) {
+    const ref=traceTarget(s), w=s.weight;
+    const proposed=numberValue(s);
+    const span=Math.max(Math.abs(w.value),Math.abs(w.suggested_value??0),Number.isFinite(proposed)?Math.abs(proposed):0,1e-4);
+    const values=[-span,0,w.value,span/2,span,span*1.5];
+    if (Number.isFinite(proposed)) values.push(proposed);
+    const trials=[...new Set(values)].sort((a,b)=>a-b);
+    s.pending=true;
+    s.error='';
+    s.sweep=[];
+    s.sweeping=true;
+    s.status=t('Running one weight at several values');
+    paint(s);
+    clearTimeout(s.timer);
+    try {
+      if(s.flight) await s.flight;
+      for(const [i,value] of trials.entries()) {
+        if(s!==current || !same(s) || state.tab!=='studio' || s.cancel) break;
+        s.status=t('Running one weight at several values')+' '+(i+1)+' / '+trials.length;
+        paint(s);
+        const item=s.checked?.preview.value===value?s.checked:
+          await api('/studio/check',{...ref,...address(w),value,tokens:0});
+        if(!s.sweep.some(x=>x.report.value===item.report.value))s.sweep.push(item);
+      }
+    } catch(e) {s.error=e.message;}
+    finally {
+      s.status='';
+      s.pending=false;
+      s.cancel=false;
+      s.sweeping=false;
+      paint(s);
+      if(current===s) document.querySelector('.ws-values')?.scrollIntoView?.({block:'nearest'});
+    }
+  }
+  function panel(s) {
+    if (!s.trace) return '';
+    return `${candidateView(s)}
+      ${s.weight?`<div class="ws-desk">
+        ${editor(s)}
+        <div class="ws-output"><div id="ws-result">${prediction(s)}</div>
+          <div id="ws-actions">${actions(s)}</div></div>
+      </div>
+      <div id="ws-values">${sweepView(s)}</div>
+      <div id="ws-evidence">${evidence(s)}</div>`:''}`;
+  }
+  function view() {
+    const s=same(current)?current:reset();
+    return `<div id="ws-root" lang="${ko?'ko':'en'}">
+      ${s.receipt?receipt(s):''}
+      ${s.sweeping?button('stop',t('Stop after this value'),'','small'):''}
+      <fieldset id="ws-controls"  ${s.pending?'disabled':''}>${inputs(s)}
+        <div id="ws-status" role="status">${status(s)}</div>
+        <div id="ws-panel">${panel(s)}</div>
+      </fieldset></div>`;
+  }
+  function status(s) {
+    if (s.error) return `<div class="ws-problem" role="alert">${esc(s.error)} ${button('retry',t('Refresh and retry'),'','small')}</div>`;
+    const label = s.status || (s.flight?t('Running the full model\u2026'):'');
+    return label?`<span class="spinner"></span> ${esc(label)}`:'';
+  }
+  function paint(s) {
+    if (current===s && state.tab==='studio') {
+      const focus = document.activeElement?.id;
+      render();
+      if(focus?.startsWith('ws-')) document.getElementById(focus)?.focus({preventScroll:true});
+    }
+  }
+  function update(s) {
+    if (current!==s || state.tab!=='studio' || !$('root')) return;
+    $('status').innerHTML=status(s);
+    if (!$('result')||!s.weight) return;
+    $('chart').innerHTML=graphic(s);
+    $('result').innerHTML=prediction(s);
+    $('actions').innerHTML=actions(s);
+    $('evidence').innerHTML=evidence(s);
+    $('values').innerHTML=sweepView(s);
+  }
+  function invalidate(s) {
+    clearTimeout(s.timer);
+    s.seq++;
+    s.checked=null;
+    s.probes=null;
+    s.error='';
+  }
+  async function check(s,tokens=0) {
+    if(!s.weight || !s.trace || !same(s) || state.tab!=='studio') return;
+    clearTimeout(s.timer);
+    const seq=++s.seq;
+    const value=numberValue(s);
+    if (!Number.isFinite(value)) return;
+    if(s.flight) await s.flight;
+    if(seq!==s.seq || current!==s || !same(s) || state.tab!=='studio') return;
+    const request = {...traceTarget(s),...address(s.weight),value,tokens};
+    s.error='';
+    s.flight=api('/studio/check',request).then(result=>{
+      if(s.seq===seq && same(s)) s.checked=result;
+    }).catch(e=>{
+      if(s.seq===seq) s.error=e.message;
+    }).finally(()=>{s.flight=null; update(s);});
+    update(s);
+    await s.flight;
+  }
+  function selectWeight(s, w, initial) {
+    invalidate(s);
+    s.weight=w;
+    s.sweep=null;
+    if (!w) return;
+    const proposed=initial??w.suggested_value??0;
+    s.value=String(proposed);
+    const distance=Math.max(Math.abs(w.value-proposed),Math.abs(w.value)*0.3,0.0001);
+    s.lo=Math.min(0,w.value,proposed)-distance*0.45;
+    s.hi=Math.max(0,w.value,proposed)+distance*0.45;
+  }
+  function editValue(s, input) {
+    invalidate(s);
+    s.value=input;
+    if ($('value').value!==input) $('value').value=input;
+    if(Number.isFinite(numberValue(s))) {
+      const slider=$('slider');
+      if(numberValue(s)<s.lo) slider.min=s.lo=numberValue(s);
+      if(numberValue(s)>s.hi) slider.max=s.hi=numberValue(s);
+      if(slider.value!==input) slider.value=input;
+      const scale=slider.nextElementSibling;
+      scale.firstElementChild.textContent=fmt(s.lo);
+      scale.lastElementChild.textContent=fmt(s.hi);
+      if(!s.dragging) s.timer=setTimeout(()=>check(s),450);
+    }
+    update(s);
+  }
+  async function prepare(s, label, task) {
+    if(s.pending || current!==s) return;
+    invalidate(s);
+    s.pending=true;
+    s.status=label;
+    s.weight=null;
+    paint(s);
+    let ok=false;
+    try {
+      if (s.flight) await s.flight;
+      if(current!==s || !same(s)) return;
+      await task();
+      ok=true;
+    } catch(e) { s.error=e.message; }
+    finally {
+      s.status='';
+      s.pending=false;
+      if(same(s) && current===s) paint(s);
+    }
+    if (ok && current===s && s.weight) await check(s);
+  }
+  async function run(stored=null) {
+    const s=current;
+    if(s.pending) return;
+    s.trace=null;
+    s.mode='output';
+    s.inner=null;
+    s.layer=null;
+    const prompts=[s.prompt,...compareList(s)];
+    await prepare(s,t('Reading the model and comparing prompts\u2026'),async()=>{
+      if (prompts.length>8) throw Error(t('Choose at most seven comparison prompts.'));
+      const coord=s.coord.trim()?parseCoordinate(s.coord):null;
+      if(stored) s.targetId=stored.report.target_id;
+      const selection = s.targetId!=null ? {target_id:s.targetId} : {target:s.target};
+      s.trace=await api('/studio/trace',{...ctx(),prompts,...selection});
+      if (coord) {
+        s.mode='manual';
+        const info=await api('/studio/inspect',{...traceRef(s),...coord});
+        if (!s.target && !stored && ['output','tied'].includes(info.mechanism.kind)) {
+          s.trace.options=(await api('/studio/select',{...traceRef(s),target_id:info.mechanism.token_id})).options;
+        }
+        selectWeight(s,{...info,value:info.current},stored?.report.value);
+      } else selectWeight(s,s.trace.options.candidates[0]);
+    });
+  }
+  function selectToken(s, id) {
+    return prepare(s,t('Reading candidate weights\u2026'),async()=>{
+      const next=await api('/studio/select',{...traceRef(s),target_id:id});
+      s.trace.options=next.options;
+      s.targetId=id;
+      s.target=next.options.selected.token;
+      s.mode='output';
+      s.preset=null;
+      s.coord='';
+      s.imported=false;
+      selectWeight(s,next.options.candidates[0]);
+    });
+  }
+  function findInner(s) {
+    return prepare(s,t('Testing individual internal weights\u2026'),async()=>{
+      const inner=await api('/studio/inner',{...traceTarget(s),layer:s.layer});
+      s.inner=inner;
+      s.mode='inner';
+      s.layer=inner.layer;
+      s.coord='';
+      selectWeight(s,inner.candidates[0]);
+    });
+  }
+  function snapshot(s) {
+    return {...traceRef(s),model:state.server.model.name,execution_dtype:s.trace.options.execution_dtype,
+      prompts:s.trace.prompts, target:s.target, sweep:s.sweep?.map(x=>x.report)||[], probes:s.probes||null, ...s.checked};
+  }
+  function download(s) {
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot(s),null,2)],{type:'application/json'}));
+    a.download='weight-studio-r'+s.revision+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  function apply(s, undo) {
+    if(s.flight || s.pending || !same(s)) return;
+    const checked=s.checked;
+    if(!undo && (!checked?.preview.changed || checked.preview.value!==numberValue(s))) return;
+    if(undo && !s.receipt) return;
+    return action(undo?t('Restoring\u2026'):t('Applying one weight\u2026'),async()=>{
+      const result = undo ? await api('/undo',s.receipt.context) :
+        await api('/weight-apply',{...checked.preview.request,preview_id:checked.preview.preview_id});
+      const next = reset();
+      const receipt = undo?null:{weight:address(s.weight),before:checked.report.current,after:checked.report.value,
+        prompt:s.prompt, effect:checked.report.contexts[0],context:{session_id:s.session_id,revision:result.revision}};
+      Object.assign(next,{prompt:s.prompt,target:s.target,comparisons:s.comparisons,coord:s.coord,
+        preset:s.preset,targetId:s.targetId,receipt,revision:result.revision});
+      if(result.state_refresh_required) {
+        state.manualApplied={session:s.session_id,revision:result.revision,changes:1,refreshWarning:result.warning,reopenRequired:true};
+        throw Error(result.warning);
+      }
+      await refreshAfterEdit();
+      if(undo) toast(t('Restored the previous weight.'));
+    });
+  }
+  async function dispatch(b) {
+    const s=current, key=b.dataset.ws, i=Number(b.dataset.index);
+    if(key==='stop' && s.pending) {s.cancel=true;b.disabled=true;return;}
+    if (!same(s) || s.pending || state.busy) return;
+    if(key==='sweep') return sweep(s);
+    if(key==='point') {
+      if(s.flight) return;
+      const item=s.sweep[i];
+      invalidate(s);
+      s.value=String(item.preview.value);
+      s.lo=Math.min(s.lo,item.preview.value);
+      s.hi=Math.max(s.hi,item.preview.value);
+      s.checked=item;
+      paint(s);
+      return;
+    }
+    if(key==='language') {ko=!ko; paint(s);}
+    if(key==='preset') {
+      invalidate(s);
+      if(s.flight) await s.flight;
+      if(current!==s || state.tab!=='studio') return;
+      reset(i);
+      await run();
+    }
+    if(key==='clear') {s.coord='';s.imported=false;await run();}
+    if(key==='retry') await run();
+    if(key==='compare') {s.custom=true;$('settings').open=true;$('comparisons').focus();}
+    if(key==='token') await selectToken(s,Number(b.dataset.id));
+    if(key==='inner') await findInner(s);
+    if(key==='weight'||key==='output') {
+      if(key==='output') {s.mode='output';s.coord='';}
+      const rows=s.mode==='inner'?s.inner.candidates:s.trace.options.candidates;
+      selectWeight(s,rows[key==='weight'?i:0]);
+      paint(s);
+      await check(s);
+    }
+    if(key==='matrix') {
+      clearTimeout(s.timer);
+      if(s.flight)await s.flight;
+      if(current===s && state.tab==='studio')await openWeight(s.weight);
+    }
+    if(key==='zero') editValue(s,'0');
+    if(key==='reverse') editValue(s,String(-s.weight.value));
+    if(key==='suggest') editValue(s,String(s.weight.suggested_value));
+    if(key==='reset') editValue(s,String(s.weight.value));
+    if(key==='check'||key==='generate') await check(s,key==='generate'?8:0);
+    if(key==='apply'||key==='undo') await apply(s,key==='undo');
+    if(key==='download' && s.checked) download(s);
+    if(key==='probe' && s.checked && !s.flight) return probe(s);
+    if(key==='probe-row' && s.probes && !s.flight) {
+      const row=s.probes.contexts[i];
+      const next=reset();
+      const watch=row.most_affected||row.before.target;
+      Object.assign(next,{prompt:row.prompt,target:watch.token,targetId:watch.token_id,
+        comparisons:s.trace.prompts.filter(p=>p!==row.prompt).slice(0,7).join('\n'),
+        coord:coordinate(s.weight),preset:null});
+      await run({report:{value:s.probes.value,target_id:watch.token_id}});
+    }
+    if(key==='keep' && s.checked) {
+      s.history=[snapshot(s),...s.history].slice(0,24);
+      paint(s);
+      toast(t('Saved in this tab until refresh.'));
+    }
+    if(key==='reopen') {
+      const entry=s.history[i];
+      if(s.flight) await s.flight;
+      const draft=reset();
+      Object.assign(draft,{prompt:entry.prompts[0],target:entry.target,comparisons:entry.prompts.slice(1).join('\n'),
+        coord:coordinate(entry.report),preset:null});
+      await run(entry);
+    }
+    if(key==='history') {s.showHistory=!s.showHistory;paint(s);}
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('#ws-root [data-ws]');
+    if(b && !b.disabled) dispatch(b).catch(err=>toast(err.message,true));
+  });
+  document.addEventListener('submit',e=>{
+    if(e.target.id!=='ws-form')return;
+    e.preventDefault();
+    if(!current.pending && !state.busy) run();
+  });
+  document.addEventListener('change',e=>{
+    if(e.target.id==='ws-layer') {
+      current.layer=Number(e.target.value);
+      findInner(current);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    if (e.target.id==='ws-slider') {
+      current.dragging=true;
+      clearTimeout(current.timer);
+    }
+  });
+  function endDrag() {
+    if (!current?.dragging) return;
+    current.dragging=false;
+    if (!current.checked) check(current);
+  }
+  document.addEventListener('pointerup',endDrag);
+  document.addEventListener('pointercancel',endDrag);
+  document.addEventListener('input',e=>{
+    if(!e.target.closest('#ws-root') || !same(current)) return;
+    const s=current, key=e.target.id.slice(3), v=e.target.value;
+    if(key==='filter') {
+      document.querySelectorAll('[data-ws=reopen]').forEach(b=>{b.hidden=!b.textContent.toLowerCase().includes(v.toLowerCase());});
+    } else if(key==='slider'||key==='value') editValue(s,v);
+    else if(['prompt','target','comparisons','coord'].includes(key)) {
+      invalidate(s);
+      s[key]=v;
+      if(key==='target') s.targetId=null;
+      $('settings').querySelector('summary').innerHTML=comparisonLabel(s);
+      s.preset=null;
+      s.custom=$('settings').open;
+      s.weight=s.trace=null;
+      s.imported=false;
+      $('panel').innerHTML='';
+      $('status').innerHTML='';
+      $('form').querySelectorAll('.ws-choices,.ws-note').forEach(x=>x.remove());
+      $('form').querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'));
+    }
+  });
+  function startExample() {
+    reset(qwenCase()?3:0);
+    return run();
+  }
+  return {choose,run,view,startExample};
+};

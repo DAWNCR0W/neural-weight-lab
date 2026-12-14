@@ -1,5 +1,5 @@
 /* The Atlas connects whole-model scores to direct evidence for selected weights. */
-window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast, icon, openWeight, openTool, verify, openEvidence}) {
+window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast, icon, openWeight, openStudio, openTool, verify, openEvidence}) {
   const maxExamples = 128;
   const pageSize = 8;
   const blank = () => ({prompt: '', target: '', group: ''});
@@ -40,7 +40,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   };
   let mode = startingMode();
   const exact = window.NWLExact?.({
-    state, api, esc, count, bytes, time, render, icon, openWeight, focus,
+    state, api, esc, count, bytes, time, render, icon, openWeight, openStudio, focus,
     available: () => state.tab === 'atlas' && mode === 'exact',
     context: () => ({inventory: data.inventory, scan: data.scan, draft: data.draft, estimatesBusy: busy()}),
     readyToSubmit: () => finishReads(data)
@@ -582,6 +582,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
         </button>`).join('')}</div>
       </details>` : ''}
       <div class="atlas-actions">
+        ${button('studio', 'Try in studio', data.handoff ? 'disabled' : '')}
         ${button('open-weight', 'Open in Weights', data.handoff ? 'disabled' : '')}
         ${exact ? button('exact-coordinate', 'Analyze this weight exactly', busy() ? 'disabled' : '') : ''}
         ${button('pin', pinned ? 'Remove from verification' : 'Add to verification',
@@ -1493,6 +1494,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       if (key === 'evidence' && openEvidence && current.evidence?.hits[index]) {
         return await handoff(() => openEvidence(current.evidence.hits[index]));
       }
+      if (key === 'studio' && active) return await handoff(() => openStudio(active, data.scan.examples));
       if (key === 'open-weight' && active) return await handoff(() => openWeight(active));
       if (['patch', 'sae'].includes(key) && active && openTool) {
         return await handoff(() => openTool(key, [{tensor: active.tensor, indices: active.indices,

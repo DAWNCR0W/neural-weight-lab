@@ -26,6 +26,7 @@ The tests exit nonzero on failure. The common DOM suite reports **57 named check
 - Metadata-only eligibility excludes oversized and read-only tensors from guided gradients; this check does not allocate or execute a large embedding.
 - Keyboard matrix selection uses one tab stop and arrow navigation with restored focus. Changed proposal inputs disable application until the measured settings are restored. A proposal submitted outside the current UI must load its actual recorded inputs and receive explicit review before application.
 
+- Weight studio captures competing tokens and links a proposal to full-model checks. The demo verifies internal discovery, an arbitrary coordinate, a multi-value comparison, eight extra prompts, generated continuations, stale input invalidation, apply, and undo.
 - Rendered values match the real checkpoint, including coordinate selection and basic control accessibility attributes.
 - A UI edit produces the exact dtype-rounded value in the backend; undo and redo update the revision and restore the values correctly.
 - Sensitivity compares actual autograd derivatives with an actual temporary intervention, and restores the model afterward.

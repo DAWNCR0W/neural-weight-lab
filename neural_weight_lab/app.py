@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import uuid
+from collections import OrderedDict
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -292,6 +293,7 @@ class Lab:
         # Immutable pre-intervention metadata lets a reloaded browser reconnect
         # without inspecting the temporary model state while an exact job runs.
         self.exact_snapshot = None
+        self.studio_traces = OrderedDict()
         self.token = secrets.token_urlsafe(32)
         self.workspace: TensorWorkspace | None = None
         self.runtime: ResearchRuntime | None = None
@@ -366,6 +368,7 @@ class Lab:
             candidate.close()
             raise
         old = self.workspace
+        self.studio_traces.clear()
         self.workspace, self.runtime = candidate, runtime
         self.current_path, self.session_id = relative, uuid.uuid4().hex
         if old:
@@ -857,6 +860,9 @@ def create_app(
         if not path.is_file() or path.is_symlink():
             raise FileNotFoundError("Weight snapshot was not found.")
         return FileResponse(path, media_type="application/json", filename=f"weight-state-{snapshot_id[:12]}.json")
+
+    from .studio_api import register_studio_routes
+    register_studio_routes(app, lab, manual_metadata_guard)
 
     from .research_api import register_research_routes
     register_research_routes(app, lab)
