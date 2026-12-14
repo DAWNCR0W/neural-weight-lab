@@ -14,7 +14,7 @@
 
 ## 快速开始
 
-使用 Python 3.11 或 3.12，并新建一个虚拟环境。请从克隆的仓库运行，以使用本文展示的开发版功能。
+克隆仓库后，使用 Python 3.11 或 3.12 创建新的虚拟环境，再安装 Neural Weight Lab。
 
 ```sh
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git

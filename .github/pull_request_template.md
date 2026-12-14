@@ -1,3 +1,5 @@
+<!-- Target develop for changes. Only release/X.Y.Z and hotfix/X.Y.Z target main. See CONTRIBUTING.md. -->
+
 ## What changed?
 
 <!-- Describe what users can do differently. Link the issue if there is one. -->

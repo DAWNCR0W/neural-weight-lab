@@ -14,7 +14,7 @@ Pick a prediction, change one weight and see what the model says next. **Compare
 
 ## Quick start
 
-Use Python 3.11 or 3.12 in a fresh environment. Run from the checkout to get the development features shown here.
+Clone the repository and install Neural Weight Lab in a fresh virtual environment with Python 3.11 or 3.12.
 
 ```sh
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git
