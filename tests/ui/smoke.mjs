@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
 import { checkAtlas, checkPreciseAtlas } from './atlas-smoke.mjs';
 import { checkExact } from './exact-smoke.mjs';
+import { checkStudio } from './studio-smoke.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const staticRoot = path.join(repoRoot, 'neural_weight_lab/static');
@@ -47,6 +48,7 @@ const jobSnapshots=[];
 const pollingMetadataConflicts=[];
 const directMetadataConflicts=[];
 const atlasReadConflicts=new Set();
+const studioResponses = [];
 let pollingStateRefreshes=0;
 let deferModelCheck=false,releaseModelCheckResponse;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -153,6 +155,9 @@ try {
       ...(endpoint.pathname.endsWith('/validations') ? { query: Object.fromEntries(endpoint.searchParams) } : {}),
       ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
+    if (response.ok && endpoint.pathname.startsWith('/api/studio/')) {
+      studioResponses.push({ path: endpoint.pathname, result: await response.clone().json() });
+    }
     if (response.ok && (!options.method || options.method === 'GET')) atlasReadConflicts.delete(endpoint.pathname + endpoint.search);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
     if(response.ok&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0)for(const conflict of pollingMetadataConflicts)if(conflict.resolvedAtRequest===null)conflict.resolvedAtRequest=uiRequests.length;
@@ -201,6 +206,8 @@ try {
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas-analysis.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'exact.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'studio-ko.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'studio.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
   assert.ok($('.readiness-card'));
@@ -1253,6 +1260,9 @@ try {
   checks.push('FP32 Atlas with controlled behavior search, multi-step measurements, and saved validation');
   checks.push('Atlas full demo coverage, behavior search, coordinate lookup, direct intervention, and persistence');
   assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);
+
+  await checkStudio({ $, api, click, input, idle, waitUntil, studioResponses });
+  checks.push('Studio links a prompt and competing tokens to a scalar, runs both model states, applies the checked value, and reverts it');
 
   await waitUntil(()=>pollingMetadataConflicts.every(conflict=>conflict.resolvedAtRequest!==null),'documented polling lock conflicts resolve through a successful refresh');
   const finalSources = await sourceHashes(modelsRoot);

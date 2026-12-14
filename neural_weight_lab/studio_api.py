@@ -1,0 +1,134 @@
+"""Short-lived prompt traces and reversible scalar experiments for Weight Studio."""
+
+from contextlib import contextmanager
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import HTTPException
+from pydantic import Field, FiniteFloat
+
+from .app import Input, SessionId
+from . import studio_inner, studio_readout, studio_replay
+from .weight_preview import preview_weight_change
+
+
+MAX_STUDIO_TRACES = 4
+StudioIndex = Annotated[int, Field(ge=0, strict=True)]
+
+
+class StudioContext(Input):
+    session_id: SessionId
+    revision: StudioIndex
+
+    @property
+    def context(self):
+        return self.session_id, self.revision
+
+
+class StudioTarget(Input):
+    target_id: StudioIndex | None = None
+    target: str = Field(default="", max_length=2048, strict=True)
+
+
+class StudioTraceInput(StudioContext, StudioTarget):
+    prompts: list[Annotated[str, Field(max_length=8192, strict=True)]] = Field(min_length=1, max_length=8)
+
+
+class StudioTraceReference(StudioContext):
+    trace_id: str = Field(pattern=r"^[a-f0-9]{32}$", strict=True)
+
+
+class StudioSelectInput(StudioTraceReference, StudioTarget):
+    pass
+
+
+class StudioInnerInput(StudioTraceReference):
+    target_id: StudioIndex
+    layer: StudioIndex | None = None
+
+
+class StudioInspectInput(StudioTraceReference):
+    tensor: str = Field(min_length=1, max_length=2048, strict=True)
+    indices: list[StudioIndex] = Field(max_length=32)
+
+
+class StudioCheckInput(StudioInspectInput):
+    value: FiniteFloat = Field(strict=True)
+    target_id: StudioIndex
+    tokens: int = Field(default=0, ge=0, le=16, strict=True)
+
+
+def register_studio_routes(app, lab, manual_metadata_guard):
+    @contextmanager
+    def active_model(data):
+        # Full replays temporarily change the executing parameter. All access
+        # here uses the same exclusion as permanent edits and model switches.
+        with lab.idle():
+            lab.check_model_context(data.context)
+            runtime = lab.require_runtime()
+
+            def check_source():
+                runtime.workspace._ensure_unchanged()
+                manual_metadata_guard(runtime)
+
+            check_source()
+            yield runtime, check_source
+
+    def current_trace(data):
+        entry = lab.studio_traces.get(data.trace_id)
+        if entry is None or entry[0] != data.context:
+            raise HTTPException(409, "This prompt trace expired or belongs to older weights. Analyze the prompts again.")
+        lab.studio_traces.move_to_end(data.trace_id)
+        return entry[1]
+
+    @app.post("/api/studio/trace")
+    def trace_prompts(data: StudioTraceInput):
+        with active_model(data) as (runtime, check_source):
+            trace = studio_readout.capture(runtime, data.prompts)
+            options = trace.options(data.target_id, data.target)
+            layers = studio_inner.available_inner_layers(runtime)
+            check_source()
+            expired = [key for key, (context, _) in lab.studio_traces.items() if context != data.context]
+            for key in expired:
+                del lab.studio_traces[key]
+            if len(lab.studio_traces) >= MAX_STUDIO_TRACES:
+                lab.studio_traces.popitem(last=False)
+            trace_id = uuid4().hex
+            lab.studio_traces[trace_id] = (data.context, trace)
+            return {"trace_id": trace_id, "session_id": data.session_id, "revision": data.revision,
+                    "prompts": list(trace.prompts), "options": options, "layers": layers}
+
+    @app.post("/api/studio/select")
+    def select_token(data: StudioSelectInput):
+        with active_model(data) as (_, check_source):
+            options = current_trace(data).options(data.target_id, data.target)
+            check_source()
+            return {"options": options}
+
+    @app.post("/api/studio/inner")
+    def find_internal_weights(data: StudioInnerInput):
+        with active_model(data) as (runtime, check_source):
+            report = studio_inner.discover_inner(runtime, current_trace(data), data.target_id, layer=data.layer)
+            check_source()
+            return report
+
+    @app.post("/api/studio/inspect")
+    def inspect_weight(data: StudioInspectInput):
+        with active_model(data) as (runtime, check_source):
+            report = studio_replay.inspect_coordinate(runtime, current_trace(data), data.tensor, data.indices)
+            check_source()
+            return report
+
+    @app.post("/api/studio/check")
+    def check_replacement(data: StudioCheckInput):
+        with active_model(data) as (runtime, check_source):
+            trace = current_trace(data)
+            request = {"session_id": data.session_id, "revision": data.revision,
+                       "tensor": data.tensor, "indices": data.indices, "scope": "cell",
+                       "operation": "set", "value": data.value}
+            preview = preview_weight_change(runtime.workspace, request, session_id=data.session_id)
+            effective = preview["samples"][0]["after"]
+            report = studio_replay.verify(runtime, trace, data.tensor, data.indices, effective, data.target_id,
+                                          tokens=data.tokens)
+            check_source()
+            return {"preview": preview, "report": report}

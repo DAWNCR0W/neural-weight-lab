@@ -1,5 +1,5 @@
 /* Local influence studies use the serialized job queue. All drafts stay in this tab. */
-window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,icon,openWeight,openTool,followRoute}) {
+window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,icon,openWeight,openStudio,openTool,followRoute}) {
   const row = (prompt='',target='',group='target',split='discover') => ({prompt,target,group,split});
   const copyExamples=rows=>rows.map(x=>({...x}));
   const presets = {
@@ -197,6 +197,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     const module=candidate.module;
     return `<section class="impact-detail">
       <div class="impact-line"><h2 tabindex="-1" id="impact-coordinate">${esc(coord(w))}</h2>
+        ${isCurrent()?action('studio','Try in studio'):''}
         ${isCurrent()?action('matrix','Open in Weights '+icon('arrow')):''}</div>
       ${connection?`<p>Direct ${esc(connection.role)} connection to token <code>${connection.token===null?'#'+connection.token_id:token(connection.token)}</code> (#${connection.token_id}).</p>`:''}
       <div class="impact-conclusion"><strong>${esc(p.summary)}</strong>
@@ -412,6 +413,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
           format:f.mode,system:f.system,template:f.template_name||'',thinking:f.enable_thinking==null?'':f.enable_thinking?'on':'off'});
         show();followRoute();return;
       }
+      if(key==='studio'&&isCurrent())return await openStudio(s.result.weights[s.selected],s.result.examples);
       if(key==='matrix'&&isCurrent())return await openWeight(s.result.weights[s.selected]);
       if(['patch','sae'].includes(key)&&isCurrent())return await openTool(key,s.result,s.selected);
       show();

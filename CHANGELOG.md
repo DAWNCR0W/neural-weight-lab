@@ -2,6 +2,11 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Add English and Korean Weight studio views. Inspect a token or coordinate,
+  compare multiple single-weight replacements, measure spillover across
+  prompts, generate paired continuations and apply or undo one verified edit.
+  Enable handoff from Weights, both Atlas modes and current Influence results.
+
 - Add exact single-weight intervention scans to the workbench and CLI.
   Measure each executable scalar with finite formulas or model replay,
   pair results with full forwards and search partial coverage. Resume

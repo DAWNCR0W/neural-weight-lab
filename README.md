@@ -6,6 +6,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 
 | Start here | What you can do |
 |---|---|
+| **[Weight studio](docs/why-edit-this-weight.md)** | Pick a next token or a single weight, compare trial values across prompts and preview actual text before applying one reversible edit |
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
 | **[Weight atlas](docs/atlas-precision.md)** | Scan every eligible scalar, search across behavior groups, and measure how selected effects change as weights approach zero |
@@ -14,9 +15,30 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
 
-Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Repository files, interface text and reports are in English.
+Advanced research tools are grouped by purpose and can be opened when needed. Original checkpoint files remain unchanged; export writes a separate checkpoint. Weight studio is available in English and Korean. The rest of the workbench uses English.
 
 > **Scope of v0.9.0:** Expert-oriented navigation for exact native MoE layouts and server-computed previews before numerical edits. A percentage changes the displayed weights, not an entire expert's strength or semantic ability. Generated-answer comparisons retain all current edits and distinguish observed stopping from token limits. These bounded checks do not establish broad model-quality gains or preservation of unmeasured abilities.
+
+## Try editing one prediction
+
+Run `nwl serve --demo` after [installing the development workspace](#try-the-development-workspace).
+Choose **Weight studio → Arithmetic**. Slide one value, watch the next character
+and compare actual continuations with **Compare text**. The demo uses a
+trained character model. To use a local language model, open your checkpoint
+and try **Capitals** or **Korean greeting**.
+
+![Weight studio selecting a next token and comparing an output weight on a local Qwen checkpoint](docs/images/weight-studio.png)
+
+Use **Inside the model** to find internal MLP connections, or **Try in studio**
+from a selected cell, Atlas result or current Influence map. Choose **Compare
+values** to measure several replacements for the same weight. **Test eight
+more contexts** exposes which other predictions move. **Apply 1 weight**
+uses the checked, storage-rounded value. **Undo this edit** restores it.
+
+The [experiment guide](docs/why-edit-this-weight.md) covers the selection
+method, limitations and research. The pictured intervention is a deliberately
+wrong alternative to expose a failure mode. Inspect the generated continuation
+and controls even if the desired token becomes the winner.
 
 ### Choose an expert without knowing its tensor name
 
@@ -518,4 +540,4 @@ Public research repository. All rights reserved; dependency licenses remain sepa
 
 ## Repository language and history
 
-All repository prose, UI labels, comments, authored examples, pull-request text and release notes are maintained in English. See [repository instructions](AGENTS.md) and the [history and verification record](docs/history-and-language.md) for the rewritten historical commits, actual reference reruns and contributor guidance.
+Repository prose, source comments, pull-request text and release notes are maintained in English. Weight studio includes localized labels and multilingual model inputs. See [repository instructions](AGENTS.md) and the [history and verification record](docs/history-and-language.md) for the rewritten historical commits, actual reference reruns and contributor guidance.

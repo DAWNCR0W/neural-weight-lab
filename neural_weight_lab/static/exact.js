@@ -1,5 +1,5 @@
 /* An exact intervention always zeroes one coordinate at a time. */
-window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWeight, focus,
+window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWeight, openStudio, focus,
   available, context, readyToSubmit}) {
   const sourceLabels = {
     head: 'Output formula', tail: 'Final-layer formula', full: 'Full forward',
@@ -411,6 +411,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
       input('targetAddress', 'tensor', 'Tensor name', data.targetAddress.tensor, 'required maxlength="2048" list="exact-tensor-list"') +
       input('targetAddress', 'indices', 'Zero-based indices', data.targetAddress.indices, 'placeholder="752, 6305" maxlength="768"') +
       '</div><div class="atlas-actions"><button type="submit" ' + disabled() + '>Look up weight</button>' +
+      (p && openStudio && !state.server?.exact_running ? button('studio', 'Try in studio', disabled(), 'small') : '') +
       (p && openWeight && !state.server?.exact_running ? button('open-weight', 'Open in Weights', disabled(), 'small') : '') + '</div></form>' +
       (data.profileLoading ? '<p class="caption" role="status">Reading stored evidence…</p>' : '') +
       (p ? '<div class="exact-coordinate" id="exact-profile-result" tabindex="-1">' +
@@ -869,6 +870,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
         ...(key === 'check-coordinate' ? {verify_priority: true} : {}),
         ...(key === 'measure-example' ? {example_indices: [idx]} : {})});
     }
+    if (key === 'studio' && data.profile) return openStudio(data.profile, data.scan.examples);
     if (key === 'open-weight' && data.profile) return openWeight(data.profile);
     paint();
     if (key === 'new' || key === 'continue') focus('exact-new-heading');
