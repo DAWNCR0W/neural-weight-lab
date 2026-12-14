@@ -1,6 +1,6 @@
 # AI assistance in Weight Studio
 
-In Weight Studio, open **Plan with AI** to draft an editable next-token experiment or **Explain with AI** to interpret an existing comparison. Choose Korean or English for the explanation.
+In Weight Studio, open **Plan with AI** to draft an editable next-token experiment or **Explain with AI** to interpret an existing comparison. The workbench language setting requests explanations and draft notes in English, Korean, Japanese, Simplified Chinese, or Spanish. The literal prompt, tokens, and continuations keep their original text. You can request experiment examples in any language your checkpoint supports.
 
 For a goal such as “Increase the chance of a polite Korean ending and check an unrelated arithmetic prompt,” ask for a draft, review the raw prompt and short continuation, then import them into the experiment fields. Adjust the examples before running the experiment. If the target contains several tokens, Studio scores the first token in this workflow.
 

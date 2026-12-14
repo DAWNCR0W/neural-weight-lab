@@ -1,16 +1,16 @@
 /* Trace an input once. Commit only a draft that has been run through the full model. */
 window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant}) {
   const $ = id => document.getElementById('ws-' + id);
-  let ko = ['#studio-ko','#studio-ko-example'].includes(location.hash) || (location.hash !== '#studio' && navigator.language?.startsWith('ko'));
-  const messages = window.NWLStudioKo;
-  const t = en => ko ? messages[en] : en;
+  const t = window.NWLI18n?.translator('studio') ??
+    ((key, values = {}) => key.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match));
+  const locale = () => window.NWLI18n?.locale ?? 'en';
   const fmt = n => Number.isFinite(n) ? String(Number(n.toPrecision(5))) : '\u2014';
   const signed = n => (n > 0 ? '+' : '') + fmt(n);
   const pct = p => !Number.isFinite(p) ? '\u2014' : p > 0 && p < 0.0001 ? fmt(p * 100) + '%' :
     p > 0.9999 && p < 1 ? '>99.99%' : Number((p * 100).toFixed(2)) + '%';
-  const points = n => (n > 0 ? '+' : '') + (Math.abs(n) >= .0001 ? Number((100*n).toFixed(2)) : fmt(n*100)) + ' pp';
+  const points = n => t('{n} pp', {n:(n > 0 ? '+' : '') + (Math.abs(n) >= .0001 ? Number((100*n).toFixed(2)) : fmt(n*100))});
   const sign = n => n > 0 ? 'ws-up' : n < 0 ? 'ws-down' : '';
-  const token = x => x ? `<bdi class="ws-token" title="${esc(x.token)} \xb7 ID ${x.token_id}">${esc(
+  const token = x => x ? `<bdi class="ws-token" title="${esc(x.token)} \xb7 ${esc(t('Token ID'))} ${x.token_id}">${esc(
     x.token?.replaceAll(' ', '\u2423').replaceAll('\n','\u21b5').replaceAll('\t','\u21e5') || '#' + x.token_id)}</bdi>` : '\u2014';
   const coordinate = w => w.tensor + '[' + w.indices.join(', ') + ']';
   const address = w => ({tensor:w.tensor, indices:[...w.indices]});
@@ -32,14 +32,17 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   ];
   const qwenCase = () => /^(Qwen2\.5-1\.5B|qwen-qwen2-5-1-5b--[0-9a-f]{12}--[0-9a-f]{14})$/i.test(state.server.model?.name) &&
     state.tensors.some(w=>w.name==='model.layers.27.mlp.down_proj.weight' && w.shape[0]>752 && w.shape[1]>6305);
-  const comparisonLabel = s => `${t('Comparison prompts')} (${compareList(s).length}) \xb7 ${s.coord?esc(s.coord):t('Choose a specific weight')}`;
+  const comparisonLabel = s => t('Comparison prompts ({count}) \xb7 {coordinate}', {
+    count:compareList(s).length, coordinate:s.coord?esc(s.coord):t('Choose a specific weight')
+  });
   let current;
   function reset(index = 0) {
     clearTimeout(current?.timer);
     const [, prompt, target, comparisons] = presets()[index===3 ? 1 : index];
     current = {...ctx(), prompt, target, comparisons:comparisons.join('\n'), coord:'', preset:index,
       trace:null, mode:'output', weight:null, layer:null, checked:null, flight:null, seq:0,
-      error:'', status:'', pending:false, custom:false, history:current?.session_id === ctx().session_id ? current.history : []};
+      error:'', status:'', pending:false, custom:false, historyFilter:'',
+      history:current?.session_id === ctx().session_id ? current.history : []};
     if (index===3 && qwenCase()) {
       current.coord='model.layers.27.mlp.down_proj.weight[752, 6305]';
       current.target='\ud558\uc138\uc694';
@@ -66,7 +69,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   function parseCoordinate(str) {
     const m = /^(.+)\[([^\]]*)\]$/.exec(str.trim());
     const indices = m && m[2].trim() !== '' ? m[2].split(',').map(x => /^\d+$/.test(x.trim()) ? Number(x) : NaN) : [];
-    if (!m || !indices.every(Number.isSafeInteger)) throw Error(t('Use tensor[row, column], such as head.weight[2, 3].'));
+    if (!m || !indices.every(Number.isSafeInteger)) throw Error('Use tensor[row, column], such as head.weight[2, 3].');
     return {tensor:m[1].trim(), indices};
   }
   function compareList(s) { return s.comparisons.split(/\r?\n/).filter(x=>x.length); }
@@ -75,9 +78,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const options = s.trace?.options;
     const intro = !s.trace && !s.receipt;
     return `<div class="ws-title"><h1>${t('Weight studio')}</h1>
-      <div class="ws-row">${button('ai-plan',icon('flask')+(ko?'AI\ub85c \uc2e4\ud5d8 \uc124\uacc4':'Plan with AI'),'','small ghost')}
-      ${button('language', ko?'English':messages.language, '', 'small ghost')}
-      ${s.history.length ? button('history',t('Saved trials')+` (${s.history.length})`, '', 'small') : ''}</div></div>
+      <div class="ws-row">${button('ai-plan',icon('flask')+t('Plan with AI'),'','small ghost')}
+      ${s.history.length ? button('history',t('Saved trials ({count})',{count:s.history.length}), '', 'small') : ''}</div></div>
       ${s.showHistory ? historyView(s) : ''}
       <form id="ws-form" class="ws-prompt">
         <div class="ws-row ws-presets"><span>${t('Try an example')}</span>
@@ -86,7 +88,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         </div>
         <div class="ws-fields">
           <label>${t('Start a sentence')}<input required id="ws-prompt" maxlength="8192" autocomplete="off" value="${esc(s.prompt)}"></label>
-          <label>${t('Next word to test')}<input id="ws-target" maxlength="2048" autocomplete="off" value="${esc(s.target)}" placeholder="${t('Top prediction')}"></label>
+          <label>${t('Next word to test')}<input id="ws-target" maxlength="2048" autocomplete="off" value="${esc(s.target)}" placeholder="${esc(t('Top prediction'))}"></label>
           <button type="submit" id="ws-run" class="primary">${icon('play')}${t('Find weights')}</button>
         </div>
         <div class="ws-tools">
@@ -112,8 +114,10 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     return `<div class="ws-row ws-choices"><span>${t('Current prediction')}</span>
       ${top.map(x=>button('token',`${token(x)} <span>${pct(x.probability)}</span>`,`data-id="${x.token_id}" aria-pressed="${x.token_id===o.selected.token_id}"`)).join('')}
       </div>
-      <span class="ws-note">${t('Token ID')} ${o.selected.token_id} \xb7 ${t('Rank')} ${o.selected.rank}</span>
-      ${o.remainder?`<p class="ws-note">${t('Tracking the first token')} ${token(o.selected)} \xb7 ${t('Remaining text excluded')} <bdi>${esc(o.remainder)}</bdi></p>`:''}`;
+      <span class="ws-note">${t('Token ID {id} \xb7 Rank {rank}',{id:o.selected.token_id,rank:o.selected.rank})}</span>
+      ${o.remainder?`<p class="ws-note">${t('Tracking the first token {token} \xb7 Remaining text excluded {remainder}',{
+        token:token(o.selected),remainder:`<bdi>${esc(o.remainder)}</bdi>`
+      })}</p>`:''}`;
   }
   function candidateView(s) {
     const o = s.trace.options, inside = s.mode==='inner';
@@ -123,15 +127,15 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <div class="ws-row">
         ${button('output',t('Output weights'),`aria-pressed="${s.mode==='output'}"`)}
         ${layers.length?`${button('inner',t('Inside the model'),`id="ws-inner" aria-pressed="${inside}"`)}
-          <select id="ws-layer" aria-label="${t('Internal layer')}">${layers.map(x=>`<option value="${x}" ${(s.layer??layers.at(-1))===x?'selected':''}>${t('Layer')} ${x}</option>`).join('')}</select>`:''}
+          <select id="ws-layer" aria-label="${esc(t('Internal layer'))}">${layers.map(x=>`<option value="${x}" ${(s.layer??layers.at(-1))===x?'selected':''}>${t('Layer {n}',{n:x})}</option>`).join('')}</select>`:''}
         ${s.mode==='manual'?`<strong>${t('Entered coordinate')}</strong>`:''}</div>
       ${s.mode==='manual'?'':`<div class="ws-row ws-candidates">
         ${rows.map((w,i)=>button('weight',
-          `${inside?`[${w.indices.join(', ')}]`:t('Channel ')+w.indices.at(-1)}<small>${inside?signed(w.delta_log_probability):
+          `${inside?`[${w.indices.join(', ')}]`:t('Channel {n}',{n:w.indices.at(-1)})}<small>${inside?signed(w.delta_log_probability):
             w.priority==='low_spillover'?t('Less spillover'):w.priority==='small_change'?t('Small change'):fmt(w.value)}</small>`,
           `data-index="${i}" aria-pressed="${s.weight===w}" title="${esc(coordinate(w))}"`,'ws-candidate')).join('')}
         </div>
-        ${inside?`<p class="ws-note">${t('Shortlist of')} ${s.inner.tested}${t(' connections. Ranked by measured change in log probability after setting each to zero.')}</p>`:''}
+        ${inside?`<p class="ws-note">${t('Shortlist of {n} connections. Ranked by measured change in log probability after setting each to zero.',{n:s.inner.tested})}</p>`:''}
         ${!rows.length?`<p class="ws-note">${t('No candidates here. Try another layer or enter a coordinate above.')}</p>`:''}`}
       </div>`;
   }
@@ -167,18 +171,16 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   function explanation(s) {
     const w=s.weight, m=w.mechanism, o=s.trace.options;
     if (m) {
-      const layer=m.layer==null?'':t('Layer ')+m.layer+' \xb7 ';
-      if(ko) {
-        const role = messages.roles;
-        return `<strong>${layer}${m.token_id!=null?token(m):t('Channel ')+(m.channel??'\u2014')}</strong> ${role[m.kind]||messages.unknownRole}`;
-      }
-      return `<strong>${layer}${esc(m.title)} ${m.token_id!=null?token(m):''}</strong> ${esc(m.explanation)}`;
+      const layer=m.layer==null?'':esc(t('Layer {n}',{n:m.layer}))+' \xb7 ';
+      return `<strong>${layer}${esc(t(m.title))} ${m.token_id!=null?token(m):''}</strong> ${esc(t(m.explanation))}`;
     }
-    if (s.mode==='inner') return `${t('At')} ${token({token:w.position_token, token_id:w.position_token_id})}
-      ${t('this connection contributes')} <b>${signed(w.contribution)}</b>${t(' to this internal channel. The model check measures the downstream effect.')}`;
-    const direction=w.contribution===0?t('does not shift'):w.contribution>0?t('raises'):t('lowers');
-    return ko?`${token(o.selected)} ${messages.scoreEffect} <b>${direction} (${signed(w.contribution)})</b>`:
-      `This connection <b>${direction}</b> the score for ${token(o.selected)} on this prompt (${signed(w.contribution)}).`;
+    if (s.mode==='inner') return t('At {token}, this connection contributes {effect} to this internal channel. The model check measures the downstream effect.',{
+      token:token({token:w.position_token, token_id:w.position_token_id}),effect:`<b>${signed(w.contribution)}</b>`
+    });
+    const params={token:token(o.selected),effect:`<b>${signed(w.contribution)}</b>`};
+    if (w.contribution===0) return t('This connection does not shift the score for {token} on this prompt ({effect}).',params);
+    if (w.contribution>0) return t('This connection raises the score for {token} on this prompt ({effect}).',params);
+    return t('This connection lowers the score for {token} on this prompt ({effect}).',params);
   }
   function editor(s) {
     const w=s.weight;
@@ -192,7 +194,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         <label>${t('Trial value')}<input id="ws-value" type="number" step="any" value="${esc(s.value)}"></label>
       </div>
       <div id="ws-chart">${graphic(s)}</div>
-      <input type="range" id="ws-slider" min="${s.lo}" max="${s.hi}" step="any" aria-label="${t('Trial weight')}" value="${esc(s.value)}">
+      <input type="range" id="ws-slider" min="${s.lo}" max="${s.hi}" step="any" aria-label="${esc(t('Trial weight'))}" value="${esc(s.value)}">
       <div class="ws-scale"><span>${fmt(s.lo)}</span><span>${w.eligible?t('Target probability \xb7 before / trial') :t('Release to run the model')}</span><span>${fmt(s.hi)}</span></div>
       <div class="ws-row">
         ${suggested?button('suggest',label,'','small'):''}
@@ -201,7 +203,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         ${button('reset',t('Reset'),'','small ghost')}
         ${button('sweep',icon('graph')+t('Compare values'),'id="ws-sweep"','small')}
       </div>
-      <details class="ws-tech"><summary>${ko?'\uacc4\uc0b0 \ubc29\uc2dd\uacfc \uc6d0\ubcf8 \ud589\ub82c':'Calculation and source matrix'}</summary>
+      <details class="ws-tech"><summary>${t('Calculation and source matrix')}</summary>
         <p>${w.original!=null?t('Original file')+' '+fmt(w.original)+' \xb7 ':''}${t('Selected token')} #${s.trace.options.selected.token_id}</p>
         ${Number.isFinite(w.activation)?`<p>${t('Input signal \xd7 weight')}<br>${fmt(w.activation)} \xd7 ${fmt(w.value)} = ${signed(w.contribution)}</p>`:''}
         ${s.mode==='output' && s.trace.options.tied?`<p>${t('This row also embeds the same token when it appears in the input.')}</p>`:''}
@@ -219,11 +221,11 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const name = report?t('Full model check'):after?t('Formula \xb7 before storage rounding'):t('Full check needed');
     const probLine = (text,value,kind)=>`<div class="ws-bar ${kind}"><span>${text}</span><div><i style="width:${Number.isFinite(value)?value*100:0}%"></i></div><strong>${pct(value)}</strong></div>`;
     return `<div class="ws-row ws-method">${report?icon('check'):icon('graph')}${name}</div>
-      ${unchanged?`<div class="ws-caption">${token(before.top)} · ${t('Still first')} · ${token(o.selected)} ${t('probability')}</div>
+      ${unchanged?`<div class="ws-caption">${token(before.top)} · ${t('Still first')} · ${t('{token} probability',{token:token(o.selected)})}</div>
         <div class="ws-winner ws-probability">${pct(p)} ${icon('arrow')} <strong class="${sign(q-p)}">${pct(q)}</strong></div>`:
         `<div class="ws-caption">${t('Most likely next token')}</div>
         <div class="ws-winner">${token(before.top)} ${icon('arrow')} <strong>${token(after?.top)}</strong></div>`}
-      <div class="ws-row ws-label"><span>${unchanged?t('Probability change'):token(o.selected)+' · '+t('probability')}</span>
+      <div class="ws-row ws-label"><span>${unchanged?t('Probability change'):t('{token} probability',{token:token(o.selected)})}</span>
         ${after?`<strong class="${sign(q-p)}">${points(q-p)}</strong>`:''}</div>
       ${probLine(t('Before'),p,'before')}${probLine(t('Trial'),q,'after')}
       ${report?`<div class="ws-note">${t('Stored value')} <b>${esc(report.value)}</b> \xb7 ${esc(s.checked.preview.dtype)}</div>`:''}
@@ -243,10 +245,10 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const first = g.before_tokens.findIndex((x,i)=>x!==g.after_tokens[i]);
     const pos = first>=0?first:g.before_tokens.length;
     const repeat = g.after_tokens.some((id,i,a)=>i>=2&&a[i-1]===id&&a[i-2]===id);
-    return `<section id="ws-generation"><h3>${t('Greedy continuation')} \xb7 ${t('Up to ')}${g.max_tokens}${t(' tokens')}</h3>
+    return `<section id="ws-generation"><h3>${t('Greedy continuation \xb7 Up to {n} tokens',{n:g.max_tokens})}</h3>
       <div><span>${t('Before')}</span><samp>${esc(g.before)||'\u2205'}</samp></div>
       <div><span>${t('Trial')}</span><samp>${esc(g.after)||'\u2205'}</samp></div>
-      <p class="ws-note">${g.tokens_changed?t('First different token at ')+(pos+1):t('Same tokens within this limit.')}
+      <p class="ws-note">${g.tokens_changed?t('First different token at {n}',{n:pos+1}):t('Same tokens within this limit.')}
         ${repeat?`<strong class="ws-down">${t('A token repeats at least three times in a row.')}</strong>`:''}</p>
     </section>`;
   }
@@ -258,12 +260,13 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const x=strongest.most_affected;
     const repeats=changed.filter(row=>row.most_affected.token_id===x.token_id && row.most_affected.change*x.change>0).length;
     const effect=`<strong>${token(x)}</strong> \xb7 ${pct(x.before)} \u2192 ${pct(x.after)} <b class="${sign(x.change)}">(${points(x.change)})</b>`;
-    const source=r.value===0 && r.current!==0?t('When zeroed'):t('With this edit');
-    const sentence=ko?
-      `${source} <bdi>\u201c${esc(strongest.prompt)}\u201d</bdi> ${messages.strongest} ${effect}`:
-      `${source}, the largest shift follows <bdi>\u201c${esc(strongest.prompt)}\u201d</bdi> \xb7 ${effect}`;
-    const agreement=ko?`${r.contexts.length}${messages.outOf} ${repeats}${messages.sameDirection}`:
-      `This token moved most in the same direction on ${repeats} of ${r.contexts.length} prompts.`;
+    const response={prompt:`<bdi>\u201c${esc(strongest.prompt)}\u201d</bdi>`,effect};
+    const sentence=r.value===0 && r.current!==0
+      ? t('When zeroed, the largest shift follows {prompt} \xb7 {effect}', response)
+      : t('With this edit, the largest shift follows {prompt} \xb7 {effect}', response);
+    const agreement=t('This token moved most in the same direction on {matched} of {total} prompts.',{
+      matched:repeats,total:r.contexts.length
+    });
     return `<div class="ws-finding">${sentence}<p>${agreement}</p></div>`;
   }
   function probesView(s) {
@@ -274,7 +277,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       ${ranked.map(x=>{
         const z=x.most_affected;
         return button('probe-row',`<span>${esc(x.prompt)}</span><span>${token(z)}</span>
-          <b class="${sign(z?.change)}">${z?points(z.change):'0 pp'}</b>
+          <b class="${sign(z?.change)}">${points(z?.change??0)}</b>
           <span class="ws-meter"><i style="width:${100*x.tv_distance}%"></i></span>`,
           `data-index="${s.probes.contexts.indexOf(x)}" title="TV ${fmt(x.tv_distance)}"`,'ws-probe');
       }).join('')}</section>`;
@@ -284,7 +287,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       ['\uce5c\uad6c\uc5d0\uac8c \uc778\uc0ac\ud574. \uc548\ub155','\uc548\ub155','\uac10\uc0ac','The capital of France is','The capital of Japan is','12 + 5 = ','Python uses the keyword','The opposite of hot is'];
     const ref=traceTarget(s);
     s.pending=true;
-    s.status=t('Checking eight other contexts\u2026');
+    s.status='Checking eight other contexts\u2026';
     s.error='';
     paint(s);
     try {
@@ -315,9 +318,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <section class="ws-proof">
         <div class="ws-title"><h3>${t('Where else does it matter?')}</h3>
           <div class="ws-row">${button('compare',t('Edit prompts'),'','small ghost')}
-            ${button('ai-explain',icon('flask')+(ko?'AI\ub85c \uacb0\uacfc \ud574\uc11d':'Explain with AI'),'','small')}</div></div>
-        <p class="ws-note">${t('Next-token winners and the probability of')} ${token(first.before.target)} ${t('on each input.')} \xb7
-          ${t('Other winners changed')} ${rest.filter(x=>x.top_changed).length}/${rest.length}</p>
+            ${button('ai-explain',icon('flask')+t('Explain with AI'),'','small')}</div></div>
+        <p class="ws-note">${t('Next-token winners and the probability of {token} on each input.',{token:token(first.before.target)})} \xb7
+          ${t('Other winners changed {changed}/{total}',{changed:rest.filter(x=>x.top_changed).length,total:rest.length})}</p>
         ${r.contexts.map(item).join('')}
         ${interpretation(r)}
         <details class="ws-tech"><summary>${t('Which tokens gained or lost probability?')}</summary>
@@ -343,21 +346,32 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       ${button('undo',icon('undo')+t('Undo this edit'),'id="ws-undo"','primary')}</div>`;
   }
   function historyView(s) {
-    return `<section class="ws-history"><label>${t('Find a saved trial in this tab')}<input type="search" id="ws-filter" placeholder="${t('Token, sentence or coordinate')}"></label>
+    return `<section class="ws-history"><label>${t('Find a saved trial in this tab')}<input type="search" id="ws-filter" placeholder="${esc(t('Token, sentence or coordinate'))}" value="${esc(s.historyFilter)}"></label>
       <p class="ws-note">${t('Last 24 pinned trials. Choose one to test its value on the current revision. Download before refreshing.')}</p>
-      ${s.history.map((x,i)=>button('reopen',`r${x.revision} \xb7 ${esc(x.prompts[0])} ${token(x.report.contexts[0].before.top)} \u2192 ${token(x.report.contexts[0].after.top)} \xb7 ${token(x.report.contexts[0].before.target)} \xb7 ${esc(coordinate(x.report))} \xb7 ${fmt(x.report.value)}`,`data-index="${i}"`)).join('')}</section>`;
+      ${s.history.map((entry,i)=>{
+        const row=entry.report.contexts[0], report=entry.report;
+        const text=`r${entry.revision} \xb7 ${esc(entry.prompts[0])} ${token(row.before.top)} \u2192 ${token(row.after.top)}
+          \xb7 ${token(row.before.target)} \xb7 ${esc(coordinate(report))} \xb7 ${fmt(report.value)}`;
+        return button('reopen',text,`data-index="${i}" ${matchesTrial(entry,s.historyFilter)?'':'hidden'}`);
+      }).join('')}</section>`;
+  }
+  function matchesTrial(entry, query) {
+    const {before,after}=entry.report.contexts[0];
+    return [`r${entry.revision}`,entry.prompts[0],before.top.token,after.top.token,before.target.token,
+      coordinate(entry.report),fmt(entry.report.value)].join(' ').toLowerCase().includes(query.toLowerCase());
   }
   function sweepView(s) {
     if(!s.sweep?.length) return '';
     return `<section class="ws-values"><h3>${t('One weight at different values')}</h3>
-      <p class="ws-note">${t('Choose a measured result. Each bar is the probability of')} ${token(s.trace.options.selected)} · ${t('Other prompts show next-token flips.')}</p>
+      <p class="ws-note">${t('Choose a measured result. Each bar shows the probability of {token}.',{token:token(s.trace.options.selected)})}
+        ${t('Other prompts show next-token flips.')}</p>
       <div class="ws-points">${s.sweep.map((item,i)=>{
         const report=item.report, row=report.contexts[0], other=report.contexts.slice(1);
         const p=row.after.target.probability;
         return button('point',`<span>${fmt(report.value)}</span>
           <strong>${token(row.after.top)}</strong><span>${pct(p)}</span>
           <span class="ws-meter"><i style="width:${100*p}%"></i></span>
-          <small>${t('Flips')} ${other.filter(x=>x.top_changed).length}/${other.length}</small>`,
+          <small>${t('Flips {changed}/{total}',{changed:other.filter(x=>x.top_changed).length,total:other.length})}</small>`,
           `data-index="${i}" title="${report.value}" aria-pressed="${s.checked?.report.value===report.value}"`);
       }).join('')}</div></section>`;
   }
@@ -372,14 +386,15 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     s.error='';
     s.sweep=[];
     s.sweeping=true;
-    s.status=t('Running one weight at several values');
+    s.status='Running one weight at several values';
     paint(s);
     clearTimeout(s.timer);
     try {
       if(s.flight) await s.flight;
       for(const [i,value] of trials.entries()) {
         if(s!==current || !same(s) || state.tab!=='studio' || s.cancel) break;
-        s.status=t('Running one weight at several values')+' '+(i+1)+' / '+trials.length;
+        s.status='Running one weight at several values {current} / {total}';
+        s.statusValues={current:i+1,total:trials.length};
         paint(s);
         const item=s.checked?.preview.value===value?s.checked:
           await api('/studio/check',{...ref,...address(w),value,tokens:0});
@@ -400,9 +415,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const candidates=candidateView(s);
     return `${s.weight?`<div class="ws-toolbar">
       <details data-disclosure="studio-candidates" class="ws-picker">
-        <summary>${icon('layers')}${ko?'\ub2e4\ub978 \uac00\uc911\uce58 \ucc3e\uae30':'Choose another weight'}</summary>
+        <summary>${icon('layers')}${t('Choose another weight')}</summary>
         ${candidates}</details>
-      <span class="ws-caption">${ko?'\uc2dc\ud5d8 \uc911\uc778 \uac12\uc740 \uc801\uc6a9 \uc804\uae4c\uc9c0 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.':'Trial only. Apply to change this session.'}</span>
+      <span class="ws-caption">${t('Trial only. Apply to change this session.')}</span>
     </div>`:candidates}
       ${s.weight?`<div class="ws-desk">
         ${editor(s)}
@@ -413,9 +428,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <div id="ws-evidence">${evidence(s)}</div>`:''}`;
   }
   function view() {
-    ko=state.uiKo??ko;
     const s=same(current)?current:reset();
-    return `<div id="ws-root" lang="${ko?'ko':'en'}">
+    return `<div id="ws-root" lang="${esc(locale())}">
       ${s.receipt?receipt(s):''}
       ${s.sweeping?button('stop',t('Stop after this value'),'','small'):''}
       <fieldset id="ws-controls"  ${s.pending?'disabled':''}>${inputs(s)}
@@ -423,9 +437,27 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         <div id="ws-panel">${panel(s)}</div>
       </fieldset></div>`;
   }
+  function errorLabel(message) {
+    const dynamic = [
+      [/^Use prompts of at most (?<n>\d+) tokens for next-token analysis\.$/,'Use prompts of at most {n} tokens for next-token analysis.'],
+      [/^Internal weight search supports a primary prompt of up to (?<n>\d+) tokens\.$/,'Internal weight search supports a primary prompt of up to {n} tokens.'],
+      [/^Target text must fit within (?<n>\d+) characters\.$/,'Target text must fit within {n} characters.'],
+      [/^Provide one to (?<n>\d+) prompts with at most (?<max>\d+) characters each\.$/,'Provide one to {n} prompts with at most {max} characters each.'],
+      [/^Unknown tensor: (?<tensor>.+)$/s,'Unknown tensor: {tensor}'],
+      [/^Indices must contain (?<n>\d+) dimensions for (?<tensor>.+)\.$/s,'Indices must contain {n} dimensions for {tensor}.'],
+      [/^Tensor index out of bounds: (?<index>.+)$/s,'Tensor index out of bounds: {index}'],
+      [/^(?<tensor>.+) is not an executable model parameter$/s,'{tensor} is not an executable model parameter']
+    ];
+    for (const [pattern, key] of dynamic) {
+      const match=pattern.exec(message);
+      if (match) return t(key,match.groups);
+    }
+    return t(message);
+  }
   function status(s) {
-    if (s.error) return `<div class="ws-problem" role="alert">${esc(s.error)} ${button('retry',t('Refresh and retry'),'','small')}</div>`;
-    const label = s.status || (s.flight?t('Running the full model\u2026'):'');
+    if (s.error) return `<div class="ws-problem" role="alert">${esc(errorLabel(s.error))} ${button('retry',t('Refresh and retry'),'','small')}</div>`;
+    const key = s.status || (s.flight?'Running the full model\u2026':'');
+    const label = key ? t(key,s.statusValues) : '';
     return label?`<span class="spinner"></span> ${esc(label)}`:'';
   }
   function paint(s) {
@@ -526,8 +558,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     s.inner=null;
     s.layer=null;
     const prompts=[s.prompt,...compareList(s)];
-    await prepare(s,t('Reading the model and comparing prompts\u2026'),async()=>{
-      if (prompts.length>8) throw Error(t('Choose at most seven comparison prompts.'));
+    await prepare(s,'Reading the model and comparing prompts\u2026',async()=>{
+      if (prompts.length>8) throw Error('Choose at most seven comparison prompts.');
       const coord=s.coord.trim()?parseCoordinate(s.coord):null;
       if(stored) s.targetId=stored.report.target_id;
       const selection = s.targetId!=null ? {target_id:s.targetId} : {target:s.target};
@@ -543,7 +575,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     });
   }
   function selectToken(s, id) {
-    return prepare(s,t('Reading candidate weights\u2026'),async()=>{
+    return prepare(s,'Reading candidate weights\u2026',async()=>{
       const next=await api('/studio/select',{...traceRef(s),target_id:id});
       s.trace.options=next.options;
       s.targetId=id;
@@ -556,7 +588,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     });
   }
   function findInner(s) {
-    return prepare(s,t('Testing individual internal weights\u2026'),async()=>{
+    return prepare(s,'Testing individual internal weights\u2026',async()=>{
       const inner=await api('/studio/inner',{...traceTarget(s),layer:s.layer});
       s.inner=inner;
       s.mode='inner';
@@ -601,8 +633,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const s=current, key=b.dataset.ws, i=Number(b.dataset.index);
     if(key==='stop' && s.pending) {s.cancel=true;b.disabled=true;return;}
     if (!same(s) || s.pending || state.busy) return;
-    if(key==='ai-plan') return openAssistant('plan',null,ko?'ko':'en');
-    if(key==='ai-explain' && s.checked) return openAssistant('explain',s.checked.report,ko?'ko':'en');
+    if(key==='ai-plan') return openAssistant('plan',null,locale());
+    if(key==='ai-explain' && s.checked) return openAssistant('explain',s.checked.report,locale());
     if(key==='sweep') return sweep(s);
     if(key==='point') {
       if(s.flight) return;
@@ -615,7 +647,6 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       paint(s);
       return;
     }
-    if(key==='language') {state.uiKo=ko=!ko; paint(s);}
     if(key==='preset') {
       invalidate(s);
       if(s.flight) await s.flight;
@@ -674,7 +705,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('#ws-root [data-ws]');
-    if(b && !b.disabled) dispatch(b).catch(err=>toast(err.message,true));
+    if(b && !b.disabled) dispatch(b).catch(err=>toast(errorLabel(err.message),true));
   });
   document.addEventListener('submit',e=>{
     if(e.target.id!=='ws-form')return;
@@ -687,6 +718,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       findInner(current);
     }
   });
+  document.addEventListener('toggle',e=>{
+    if(e.target===$('settings') && same(current)) current.custom=e.target.open;
+  },true);
   document.addEventListener('pointerdown',e=>{
     if (e.target.id==='ws-slider') {
       current.dragging=true;
@@ -704,7 +738,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if(!e.target.closest('#ws-root') || !same(current)) return;
     const s=current, key=e.target.id.slice(3), v=e.target.value;
     if(key==='filter') {
-      document.querySelectorAll('[data-ws=reopen]').forEach(b=>{b.hidden=!b.textContent.toLowerCase().includes(v.toLowerCase());});
+      s.historyFilter=v;
+      document.querySelectorAll('[data-ws=reopen]').forEach(b=>{b.hidden=!matchesTrial(s.history[Number(b.dataset.index)],v);});
     } else if(key==='slider'||key==='value') editValue(s,v);
     else if(['prompt','target','comparisons','coord'].includes(key)) {
       invalidate(s);

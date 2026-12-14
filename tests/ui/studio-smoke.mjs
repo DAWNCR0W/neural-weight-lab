@@ -44,9 +44,20 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.ok($('#ws-generation').textContent.includes(generation.after));
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'Generating a comparison does not apply the draft');
 
-  click('[data-ws=language]');
-  assert.ok(!$('#ws-root').textContent.includes('undefined'), 'All localized controls have translations');
-  click('[data-ws=language]');
+  const checkedCount = studioResponses.length;
+  const prompt = $('#ws-prompt').value;
+  for (const lang of ['ko','es','ja','zh-CN','en']) {
+    const picker = $('#nwl-language');
+    picker.value = lang;
+    picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change', {bubbles:true}));
+    assert.equal($('#ws-root').lang, lang);
+    assert.equal($('#nwl-language').value, lang);
+    assert.equal($('#ws-prompt').value, prompt);
+    assert.ok(!$('#ws-root').textContent.includes('undefined'), 'All localized controls have translations');
+    assert.ok(!$('#ws-apply').disabled, 'Measured draft is still ready');
+    assert.ok($('#ws-generation').textContent.includes(generation.after));
+  }
+  assert.equal(studioResponses.length, checkedCount, 'Switching language does not rerun inference');
   click('#ws-probe');
   await waitUntil(() => $('.ws-probe') && !$('#ws-controls').disabled, 'New context bank rendered');
   const more = studioResponses.findLast(response => response.path === '/api/studio/check')?.result;

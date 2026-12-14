@@ -1,111 +1,11 @@
 /* Download a pinned model snapshot, then open, convert, or manage the local copy. */
-window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render, toast, openModel, loadModels, convertModel}) {
-  const korean = {
-    "Model library": "\ubaa8\ub378 \ub77c\uc774\ube0c\ub7ec\ub9ac",
-    "Find and download": "\ubaa8\ub378 \ucc3e\uae30 \ubc0f \ub2e4\uc6b4\ub85c\ub4dc",
-    "On this machine": "\uc774 \ucef4\ud4e8\ud130\uc758 \ubaa8\ub378",
-    "Open demo": "\ub370\ubaa8 \uc5f4\uae30",
-    "Find a model on Hugging Face or open a checkpoint from this computer.": "Hugging Face\uc5d0\uc11c \ubaa8\ub378\uc744 \ucc3e\uac70\ub098 \uc774 \ucef4\ud4e8\ud130\uc758 \uccb4\ud06c\ud3ec\uc778\ud2b8\ub97c \uc5ec\uc138\uc694.",
-    "Find a Hugging Face model": "Hugging Face \ubaa8\ub378 \ucc3e\uae30",
-    "Search by model name or paste a repository ID.": "\ubaa8\ub378 \uc774\ub984 \ub610\ub294 \uc800\uc7a5\uc18c ID\ub97c \uc785\ub825\ud558\uc138\uc694.",
-    "Model name or repository ID": "\ubaa8\ub378 \uc774\ub984 \ub610\ub294 \uc800\uc7a5\uc18c ID",
-    "Search Hub": "\ubaa8\ub378 \uac80\uc0c9",
-    "Popular models": "\uc778\uae30 \ubaa8\ub378",
-    "Search results": "\uac80\uc0c9 \uacb0\uacfc",
-    "Searching Hugging Face…": "Hugging Face\uc5d0\uc11c \uac80\uc0c9 \uc911\uc785\ub2c8\ub2e4\u2026",
-    "No models matched. Search by publisher or repository name.": "\uc77c\uce58\ud558\ub294 \ubaa8\ub378\uc774 \uc5c6\uc2b5\ub2c8\ub2e4. \uac8c\uc2dc\uc790 \ub610\ub294 \uc800\uc7a5\uc18c \uc774\ub984\uc73c\ub85c \uac80\uc0c9\ud558\uc138\uc694.",
-    "Review files": "\ud30c\uc77c \ud655\uc778",
-    "Review a repository directly": "\uc800\uc7a5\uc18c \uc9c1\uc811 \uc9c0\uc815",
-    "Repository ID": "\uc800\uc7a5\uc18c ID",
-    "Revision": "\ub9ac\ube44\uc804",
-    "Review download": "\ub2e4\uc6b4\ub85c\ub4dc \uac80\ud1a0",
-    "Access token": "\uc811\uadfc \ud1a0\ud070",
-    "Hugging Face access token": "Hugging Face \uc811\uadfc \ud1a0\ud070",
-    "Only required for private or gated models. Kept in memory until you clear it or switch checkpoints.": "\ube44\uacf5\uac1c \ub610\ub294 \uc811\uadfc \uc81c\ud55c \ubaa8\ub378\uc5d0\ub9cc \ud544\uc694\ud569\ub2c8\ub2e4. \uc9c0\uc6b0\uac70\ub098 \uccb4\ud06c\ud3ec\uc778\ud2b8\ub97c \ubc14\uafc0 \ub54c\uae4c\uc9c0 \uba54\ubaa8\ub9ac\uc5d0\ub9cc \ubcf4\uad00\ud569\ub2c8\ub2e4.",
-    "Clear token": "\ud1a0\ud070 \uc9c0\uc6b0\uae30",
-    "Token set for this page": "\uc774 \ud398\uc774\uc9c0\uc5d0 \ud1a0\ud070\uc774 \uc124\uc815\ub418\uc5b4 \uc788\uc2b5\ub2c8\ub2e4.",
-    "Gated": "\uc811\uadfc \uc81c\ud55c",
-    "Private": "\ube44\uacf5\uac1c",
-    "downloads": "\ub2e4\uc6b4\ub85c\ub4dc",
-    "likes": "\uc88b\uc544\uc694",
-    "Repository on Hugging Face": "Hugging Face \uc800\uc7a5\uc18c",
-    "Checking repository files…": "\uc800\uc7a5\uc18c \ud30c\uc77c\uc744 \ud655\uc778\ud558\ub294 \uc911\uc785\ub2c8\ub2e4\u2026",
-    "Download review": "\ub2e4\uc6b4\ub85c\ub4dc \uac80\ud1a0",
-    "Files and destination are checked before starting the transfer.": "\uc804\uc1a1 \uc804\uc5d0 \ud30c\uc77c\uacfc \uc800\uc7a5 \uacbd\ub85c\ub97c \ud655\uc778\ud569\ub2c8\ub2e4.",
-    "Change revision or file": "\ub9ac\ube44\uc804 \ub610\ub294 \ud30c\uc77c \ubc14\uafb8\uae30",
-    "Download format": "\ub2e4\uc6b4\ub85c\ub4dc \ud615\uc2dd",
-    "Automatic": "\uc790\ub3d9 \uc120\ud0dd",
-    "Select a GGUF file": "GGUF \ud30c\uc77c \uc120\ud0dd",
-    "Free disk space": "\ub0a8\uc740 \ub514\uc2a4\ud06c \uacf5\uac04",
-    "Download size": "\ub2e4\uc6b4\ub85c\ub4dc \ud06c\uae30",
-    "Known size": "\ud655\uc778\ub41c \ud06c\uae30",
-    "Commit": "\ucee4\ubc0b",
-    "Destination": "\uc800\uc7a5 \uacbd\ub85c",
-    "Files to download": "\ub2e4\uc6b4\ub85c\ub4dc\ud560 \ud30c\uc77c",
-    "Download checkpoint": "\uccb4\ud06c\ud3ec\uc778\ud2b8 \ub2e4\uc6b4\ub85c\ub4dc",
-    "Download GGUF file": "GGUF \ud30c\uc77c \ub2e4\uc6b4\ub85c\ub4dc",
-    "This GGUF file can be stored locally. Native analysis requires a supported SafeTensors checkpoint.": "GGUF \ud30c\uc77c\uc744 \uc774 \ucef4\ud4e8\ud130\uc5d0 \ubcf4\uad00\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4. \uac00\uc911\uce58 \ubd84\uc11d\uc740 \uc9c0\uc6d0\ub418\ub294 SafeTensors \uccb4\ud06c\ud3ec\uc778\ud2b8\uc5d0\uc11c \uc2e4\ud589\ud569\ub2c8\ub2e4.",
-    "Request repository access on Hugging Face, then set a read token and review the files again.": "Hugging Face\uc5d0\uc11c \uc800\uc7a5\uc18c \uc811\uadfc\uc744 \uc2b9\uc778\ubc1b\uc740 \ub4a4 \uc77d\uae30 \ud1a0\ud070\uc744 \uc124\uc815\ud558\uace0 \ub2e4\uc2dc \ud655\uc778\ud558\uc138\uc694.",
-    "This checkpoint is already in the local library.": "\uc774 \uccb4\ud06c\ud3ec\uc778\ud2b8\ub294 \uc774\ubbf8 \ub85c\uceec \ub77c\uc774\ube0c\ub7ec\ub9ac\uc5d0 \uc788\uc2b5\ub2c8\ub2e4.",
-    "This checkpoint is in the trash. Restore it from your local library.": "\uc774 \uccb4\ud06c\ud3ec\uc778\ud2b8\ub294 \ud734\uc9c0\ud1b5\uc5d0 \uc788\uc2b5\ub2c8\ub2e4. \ub85c\uceec \ub77c\uc774\ube0c\ub7ec\ub9ac\uc5d0\uc11c \ubcf5\uc6d0\ud558\uc138\uc694.",
-    "Close review": "\uac80\ud1a0 \ub2eb\uae30",
-    "This model is not ready to download.": "\uc774 \ubaa8\ub378\uc740 \uc544\uc9c1 \ub2e4\uc6b4\ub85c\ub4dc\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.",
-    "Unknown size": "\ud06c\uae30 \ubbf8\ud655\uc778",
-    "includes files with unknown size": "\ud06c\uae30\ub97c \ud655\uc778\ud558\uc9c0 \ubabb\ud55c \ud30c\uc77c\uc774 \uc788\uc2b5\ub2c8\ub2e4.",
-    "Downloads": "\ub2e4\uc6b4\ub85c\ub4dc \ub0b4\uc5ed",
-    "Download history": "\ub2e4\uc6b4\ub85c\ub4dc\u0020\uae30\ub85d",
-    "Hide status": "\ub2e4\uc6b4\ub85c\ub4dc\u0020\uc0c1\ud0dc\u0020\uc228\uae30\uae30",
-    "Cancel download": "\ub2e4\uc6b4\ub85c\ub4dc \ucde8\uc18c",
-    "Waiting to cancel": "\ucde8\uc18c\ud558\ub294 \uc911",
-    "Queued": "\ub300\uae30 \uc911",
-    "Downloading": "\ub2e4\uc6b4\ub85c\ub4dc \uc911",
-    "Ready": "\uc644\ub8cc",
-    "Cancelled": "\ucde8\uc18c\ub428",
-    "Failed": "\uc2e4\ud328",
-    "Download stopped. Review the files before trying again.": "\ub2e4\uc6b4\ub85c\ub4dc\uac00 \uc911\ub2e8\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uae30 \uc804\uc5d0 \ud30c\uc77c\uc744 \ud655\uc778\ud558\uc138\uc694.",
-    "Show local models": "\ub85c\uceec \ubaa8\ub378 \ubcf4\uae30",
-    "Refresh": "\uc0c8\ub85c \uace0\uce68",
-    "No checkpoints yet": "\ub2e4\uc6b4\ub85c\ub4dc\ub41c \uccb4\ud06c\ud3ec\uc778\ud2b8\uac00 \uc5c6\uc2b5\ub2c8\ub2e4.",
-    "Download a model, use the demo, or open your own model below.": "\ubaa8\ub378\uc744 \ub2e4\uc6b4\ub85c\ub4dc\ud558\uac70\ub098 \ub370\ubaa8\ub97c \uc5f4\uac70\ub098 \uc544\ub798\uc5d0\uc11c \uc9c1\uc811 \ubaa8\ub378\uc744 \uc5ec\uc138\uc694.",
-    "Open checkpoint": "\uccb4\ud06c\ud3ec\uc778\ud2b8 \uc5f4\uae30",
-    "Open": "\uc5f4\uae30",
-    "Convert format": "\ud615\uc2dd \ubcc0\ud658",
-    "Convert GGUF": "GGUF \ubcc0\ud658",
-    "Move to trash": "\ud734\uc9c0\ud1b5\uc73c\ub85c \uc774\ub3d9",
-    "Move this downloaded checkpoint to the library trash? It can be restored later.": "\ub2e4\uc6b4\ub85c\ub4dc\ud55c \uccb4\ud06c\ud3ec\uc778\ud2b8\ub97c \ud734\uc9c0\ud1b5\uc5d0 \uc62e\uae38\uae4c\uc694? \ub098\uc911\uc5d0 \ubcf5\uc6d0\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
-    "Restore": "\ubcf5\uc6d0",
-    "Recently removed": "\ucd5c\uadfc \uc0ad\uc81c\ud55c \ubaa8\ub378",
-    "Restored checkpoint": "\uccb4\ud06c\ud3ec\uc778\ud2b8\ub97c \ubcf5\uc6d0\ud588\uc2b5\ub2c8\ub2e4.",
-    "Moved to library trash": "\ub77c\uc774\ube0c\ub7ec\ub9ac \ud734\uc9c0\ud1b5\uc73c\ub85c \uc62e\uacbc\uc2b5\ub2c8\ub2e4.",
-    "Trash keeps the checkpoint files so they can be restored.": "\ud734\uc9c0\ud1b5\uc5d0 \uc788\ub294 \uccb4\ud06c\ud3ec\uc778\ud2b8 \ud30c\uc77c\uc740 \ub2e4\uc2dc \ubcf5\uc6d0\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
-    "In use": "\uc0ac\uc6a9 \uc911",
-    "Close or switch models before moving this checkpoint to trash.": "\ud604\uc7ac \ubaa8\ub378\uc744 \ub2eb\uac70\ub098 \ub2e4\ub978 \ubaa8\ub378\uc744 \uc5f0 \ub4a4 \ud734\uc9c0\ud1b5\uc73c\ub85c \uc62e\uae30\uc138\uc694.",
-    "Managed download": "\ub77c\uc774\ube0c\ub7ec\ub9ac \ub2e4\uc6b4\ub85c\ub4dc",
-    "Local checkpoint": "\ub85c\uceec \uccb4\ud06c\ud3ec\uc778\ud2b8",
-    "Loading local models…": "\ub85c\uceec \ubaa8\ub378\uc744 \uc77d\ub294 \uc911\uc785\ub2c8\ub2e4\u2026",
-    "Open a local path": "\ub85c\uceec \uacbd\ub85c\uc5d0\uc11c \uc5f4\uae30",
-    "Enter a SafeTensors file or checkpoint folder under the configured models directory.": "\uc124\uc815\ub41c \ubaa8\ub378 \ub514\ub809\ud130\ub9ac \uc544\ub798\uc758 SafeTensors \ud30c\uc77c \ub610\ub294 \uccb4\ud06c\ud3ec\uc778\ud2b8 \ud3f4\ub354\ub97c \uc785\ub825\ud558\uc138\uc694.",
-    "Relative model path": "\ubaa8\ub378 \uc0c1\ub300 \uacbd\ub85c",
-    "Enter a path under the configured models directory.": "\uc124\uc815\ub41c \ubaa8\ub378 \ub514\ub809\ud130\ub9ac \uc544\ub798\uc758 \uacbd\ub85c\ub97c \uc785\ub825\ud558\uc138\uc694.",
-    "Opening checkpoint…": "\uccb4\ud06c\ud3ec\uc778\ud2b8\ub97c \uc5ec\ub294 \uc911\uc785\ub2c8\ub2e4\u2026",
-    "Pass a relative checkpoint path without parent-directory steps.": "\uc0c1\uc704 \ud3f4\ub354 \uc774\ub3d9 \uc5c6\uc774 \uccb4\ud06c\ud3ec\uc778\ud2b8\uc758 \uc0c1\ub300 \uacbd\ub85c\ub97c \uc785\ub825\ud558\uc138\uc694.",
-    "Model files are being listed.": "\ubaa8\ub378 \ud30c\uc77c \ubaa9\ub85d\uc744 \uc77d\ub294 \uc911\uc785\ub2c8\ub2e4.",
-    "Download monitoring is temporarily unavailable. Refresh downloads to reconnect.": "\ub2e4\uc6b4\ub85c\ub4dc \uc0c1\ud0dc\ub97c \uac00\uc838\uc62c \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc0c8\ub85c \uace0\uce68\ud558\uc5ec \ub2e4\uc2dc \uc5f0\uacb0\ud558\uc138\uc694.",
-    "files": "\ud30c\uc77c",
-    "Waiting for the server to confirm cancellation.": "\uc11c\ubc84\uc758 \ucde8\uc18c \ud655\uc778\uc744 \uae30\ub2e4\ub9ac\ub294 \uc911\uc785\ub2c8\ub2e4.",
-    "Packing or verifying the local files.": "\ub85c\uceec \ud30c\uc77c\uc744 \uc815\ub9ac\ud558\uac70\ub098 \uac80\uc99d\ud558\ub294 \uc911\uc785\ub2c8\ub2e4.",
-    "Open local library": "\ub85c\uceec \ub77c\uc774\ube0c\ub7ec\ub9ac \uc5f4\uae30",
-    "Choose a GGUF file before starting this download.": "\ub2e4\uc6b4\ub85c\ub4dc\ub97c \uc2dc\uc791\ud558\uae30 \uc804\uc5d0 GGUF \ud30c\uc77c\uc744 \uc120\ud0dd\ud558\uc138\uc694.",
-    "Hugging Face page": "Hugging Face \ud398\uc774\uc9c0",
-    "Review the files again after changing download settings.": "\ub2e4\uc6b4\ub85c\ub4dc \uc124\uc815\uc744 \ubc14\uafb8\uba74 \ud30c\uc77c\uc744 \ub2e4\uc2dc \ud655\uc778\ud574 \uc8fc\uc138\uc694.",
-    "English": "English",
-    "Korean": "\ud55c\uad6d\uc5b4",
-    "Download activity": "\ub2e4\uc6b4\ub85c\ub4dc \uc0c1\ud0dc",
-    "Model sources": "\ubaa8\ub378 \uc800\uc7a5 \uc704\uce58",
-    "Enter a Hugging Face repository ID such as Qwen/Qwen2.5-0.5B-Instruct.": "\uc608\uc2dc\ucc98\ub7fc Hugging Face \uc800\uc7a5\uc18c ID\ub97c \uc785\ub825\ud558\uc138\uc694. Qwen/Qwen2.5-0.5B-Instruct"
-  };
-  const t = english => ko ? korean[english] || english : english;
-  const text = english => esc(t(english));
+window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, loadModels, convertModel}) {
+  const t = window.NWLI18n?.translator('library') ?? ((key, values) => {
+    if (!values) return key;
+    return key.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
+  });
+  const text = (key, values) => esc(t(key, values));
+  const locale = () => window.NWLI18n?.locale || 'en';
   const $ = id => document.getElementById('library-' + id);
   const list = items => Array.isArray(items) ? items : [];
   const status = {queued: 'Queued', running: 'Downloading', succeeded: 'Ready', failed: 'Failed', cancelled: 'Cancelled'};
@@ -116,7 +16,6 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
   const scope = () => String(state.server?.models_dir ?? '') + '/' + String(state.server?.session_id ?? '');
   const disabled = expression => expression ? 'disabled' : '';
   let d, token = '', timer, visible = false;
-  let ko = location.hash === '#library-ko' || (location.hash !== '#library-en' && navigator.language?.startsWith('ko'));
 
   function reset() {
     clearTimeout(timer);
@@ -133,7 +32,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
     if (!d || d.scope !== scope()) reset();
   }
   function safeError(error) {
-    const message = String(error?.message || error || '');
+    const message = String(error?.rawMessage || error?.message || error || '');
     const masked = token ? message.replaceAll(token, '[redacted]') : message;
     return masked.replace(/\bBearer\s+[\w.-]+/gi, 'Bearer [redacted]').replace(/\bhf_[a-zA-Z0-9_-]+\b/g, '[redacted]');
   }
@@ -147,7 +46,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
   }
   const heading = id => 'id="library-' + id + '" tabindex="-1"';
   const path = value => esc(String(value ?? ''));
-  const count = number => new Intl.NumberFormat(ko ? 'ko-KR' : 'en-US').format(number || 0);
+  const count = number => new Intl.NumberFormat(locale()).format(number || 0);
   function bytes(value) {
     if (!Number.isFinite(value) || value < 0) return t('Unknown size');
     let n = value;
@@ -157,7 +56,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
       n /= 1024;
       unit += 1;
     }
-    return new Intl.NumberFormat(ko ? 'ko-KR' : 'en-US', {maximumFractionDigits: unit ? 2 : 0}).format(n) + ' ' + units[unit];
+    return new Intl.NumberFormat(locale(), {maximumFractionDigits: unit ? 2 : 0}).format(n) + ' ' + units[unit];
   }
   function repoLink(repo, label) {
     return '<a href="https://huggingface.co/' + path(String(repo).split('/').map(encodeURIComponent).join('/')) +
@@ -168,7 +67,10 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
       (model.gated ? '<span class="badge warn">' + text('Gated') + '</span>' : '');
   }
   function notice(message) {
-    return message ? '<p class="library-error callout warning" role="alert">' + esc(message) + '</p>' : '';
+    if (!message) return '';
+    const managed = /^The managed (.+) directory is (unavailable or is a symbolic link|a symbolic link)\.$/.exec(message);
+    const localized = managed ? t('The managed {name} directory is ' + managed[2] + '.', {name: managed[1]}) : t(message);
+    return '<p class="library-error callout warning" role="alert">' + esc(localized) + '</p>';
   }
   function progress(max, position, label) {
     return '<progress aria-label="' + text(label) + '"' +
@@ -206,15 +108,15 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
   function searchResults() {
     if (d.searchPending && !d.hasSearched)
       return '<p class="caption" role="status">' + text('Searching Hugging Face…') + '</p>';
-    if (!d.hasSearched) return '<p class="caption">' + (ko ? '\ube44\uc6cc \ub450\uace0 \uac80\uc0c9\ud558\uba74 \uc778\uae30 \ubaa8\ub378\uc744 \ubcfc \uc218 \uc788\uc2b5\ub2c8\ub2e4.' : 'Search with an empty field to see popular models.') + '</p>';
+    if (!d.hasSearched) return '<p class="caption">' + text('Search with an empty field to see popular models.') + '</p>';
     if (!d.matches.length) return '<p class="caption" role="status">' + text('No models matched. Search by publisher or repository name.') + '</p>';
     return '<div class="library-results" aria-busy="' + d.searchPending + '"><h3 ' + heading('results-heading') + '>' +
       text(d.searchedQuery ? 'Search results' : 'Popular models') + '</h3><ul class="library-list">' +
       d.matches.map((model, i) => '<li class="library-model-row"><div><strong>' + esc(model.id) + '</strong>' +
         '<div class="library-meta">' + flag(model) + (model.pipeline_tag ? '<span>' + esc(model.pipeline_tag) + '</span>' : '') +
-        (Number.isFinite(model.downloads) ? '<span>' + count(model.downloads) + ' ' + text('downloads') + '</span>' : '') +
-        (Number.isFinite(model.likes) ? '<span>' + count(model.likes) + ' ' + text('likes') + '</span>' : '') + '</div></div>' +
-        button('review', text('Review files'), 'data-index="' + i + '" aria-label="' + text('Review files') + ' ' + esc(model.id) +
+        (Number.isFinite(model.downloads) ? '<span>' + text('{n} downloads', {n: count(model.downloads)}) + '</span>' : '') +
+        (Number.isFinite(model.likes) ? '<span>' + text('{n} likes', {n: count(model.likes)}) + '</span>' : '') + '</div></div>' +
+        button('review', text('Review files'), 'data-index="' + i + '" aria-label="' + text('Review files {repo}', {repo: model.id}) +
           '" ' + disabled(d.planPending || d.operations.has('download')), 'small') + '</li>').join('') + '</ul></div>';
   }
   function renderPlan() {
@@ -351,7 +253,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
     return '<li class="library-transfer"><div class="library-heading"><div><strong>' + path(job.repo_id) + '</strong>' +
       '<div class="library-meta"><span class="badge ' + (finished ? 'accent' : job.status === 'failed' ? 'warn' : 'neutral') + '">' +
       text(cancelled ? 'Waiting to cancel' : status[job.status] || 'Queued') + '</span>' +
-      (job.files_total ? '<span>' + count(job.files_done) + ' / ' + count(job.files_total) + ' ' + text('files') + '</span>' : '') + '</div></div>' +
+      (job.files_total ? '<span>' + text('{done} / {total} files', {done: count(job.files_done), total: count(job.files_total)}) + '</span>' : '') + '</div></div>' +
       '<div class="library-actions">' +
       (isActive ? button('cancel', text('Cancel download'), 'data-id="' + path(job.id) +
       '" ' + disabled(cancelled || d.operations.has('cancel:' + job.id)), 'small') :
@@ -368,14 +270,12 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
       '</li>';
   }
   function view() {
-    ko=state.uiKo??ko;
     ensure();
-    return '<div id="library-root" class="model-library" lang="' + (ko ? 'ko' : 'en') + '">' +
+    return '<div id="library-root" class="model-library" lang="' + esc(locale()) + '">' +
       '<div class="library-heading"><div><h1 ' + heading('heading') + '>' + text('Model library') + '</h1>' +
       '<p class="caption">' + text('Find a model on Hugging Face or open a checkpoint from this computer.') + '</p></div>' +
-      '<div class="library-actions">' + button('language', ko ? 'English' : text('Korean'), 'aria-label="' +
-      (ko ? 'Use English' : '\ud55c\uad6d\uc5b4\ub85c \ubcf4\uae30') + '"', 'small ghost') +
-      '<button type="button" class="small" data-action="demo">' + icon('play') + text('Open demo') + '</button></div></div>' +
+      '<div class="library-actions"><button type="button" class="small" data-action="demo">' +
+      icon('play') + text('Open demo') + '</button></div></div>' +
       '<nav class="library-mode" aria-label="' + text('Model sources') + '">' +
       button('hub', icon('search') + text('Find and download'), 'id="library-hub" aria-pressed="' + (d.pane === 'hub') + '"') +
       button('local', icon('folder') + text('On this machine'), 'id="library-local" aria-pressed="' + (d.pane === 'local') + '"') +
@@ -387,13 +287,13 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
     if (/^https?:/i.test(repo)) {
       const url = new URL(repo);
       if (url.protocol !== 'https:' || url.host !== 'huggingface.co' || url.username || url.password) {
-        throw new Error(t('Enter a Hugging Face repository ID such as Qwen/Qwen2.5-0.5B-Instruct.'));
+        throw new Error('Enter a Hugging Face repository ID such as Qwen/Qwen2.5-0.5B-Instruct.');
       }
       repo = url.pathname.split('/').filter(Boolean).slice(0, 2).map(decodeURIComponent).join('/');
     }
     if (!/^[a-z\d][a-z\d._-]*\/[a-z\d][a-z\d._-]*$/i.test(repo) || repo.length > 192 ||
         repo.includes('..') || repo.includes('--') || repo.endsWith('.git')) {
-      throw new Error(t('Enter a Hugging Face repository ID such as Qwen/Qwen2.5-0.5B-Instruct.'));
+      throw new Error('Enter a Hugging Face repository ID such as Qwen/Qwen2.5-0.5B-Instruct.');
     }
     return repo;
   }
@@ -495,7 +395,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
         if (installed) current.plan = {...current.plan, installed: true, ready: false};
       }
     } catch (error) {
-      if (d === current) current.jobsError = safeError(error) || t('Download monitoring is temporarily unavailable. Refresh downloads to reconnect.');
+      if (d === current) current.jobsError = safeError(error) || 'Download monitoring is temporarily unavailable. Refresh downloads to reconnect.';
     } finally {
       if (d === current) {
         current.jobsPending = false;
@@ -568,7 +468,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
     if (base && relative.startsWith(base + '/')) relative = relative.slice(base.length + 1);
     else if (base && relative === base) relative = '.';
     if (!relative || relative.startsWith('/') || /^[A-Za-z]:/.test(relative) || relative.split('/').includes('..')) {
-      throw new Error(t('Pass a relative checkpoint path without parent-directory steps.'));
+      throw new Error('Pass a relative checkpoint path without parent-directory steps.');
     }
     return relative;
   }
@@ -633,9 +533,6 @@ window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render
     const row = () => localModels()[Number(node.dataset.index)];
     const job = () => d.jobs.find(item => item.id === node.dataset.id);
     switch (value) {
-      case 'language':
-        state.uiKo=ko=!ko;
-        return renderShell();
       case 'hub': case 'local':
         return selectPane(value);
       case 'review': {

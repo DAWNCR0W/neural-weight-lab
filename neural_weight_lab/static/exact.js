@@ -1,10 +1,39 @@
 /* An exact intervention always zeroes one coordinate at a time. */
 window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWeight, openStudio, focus,
   available, context, readyToSubmit}) {
+  const interpolate = (key, values = {}) => key.replace(/\{(\w+)\}/g, (match, name) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match);
+  const t = window.NWLI18n?.translator('exact') ?? interpolate;
+  const issue = window.NWLI18n?.translator('issues') ?? interpolate;
+  const h = (key, values) => esc(t(key, values));
+  const placeholder = (key, attributes) => `placeholder="${h(key)}" ${attributes}`;
+  const choices = items => items.map(([value, label]) => [value, t(label)]);
+  const localError = (key, values) => Object.assign(new Error(interpolate(key, values)), {localeKey: key, values});
+  const errorText = error => {
+    if (error?.localeKey) {
+      const values = error.values;
+      return t(error.localeKey, values?.field ? {...values, field: t(values.field)} : values);
+    }
+    const raw = String(error?.message || error);
+    if (!window.NWLI18n || window.NWLI18n.locale === 'en') return raw;
+    const plain = raw.replace(/^(?:ValueError|RuntimeError|FileNotFoundError|NotImplementedError): /, '');
+    const translated = t(plain);
+    if (translated !== plain) return translated;
+    const shared = issue(plain);
+    if (shared !== plain) return shared;
+    const tokens = /^Shorten each prompt and target to (\d+) tokens or fewer\.$/.exec(plain);
+    if (tokens) return t('Shorten each prompt and target to {n} tokens or fewer.', {n: tokens[1]});
+    const missingBehavior = /^No unambiguous behavior named (.+) in this atlas\.$/.exec(plain);
+    if (missingBehavior) return t('No unambiguous behavior named {name} in this atlas.', {name: missingBehavior[1]});
+    const missingControl = /^No control behavior matches (.+)\. Select its group or add examples\.$/.exec(plain);
+    if (missingControl) return t('No control behavior matches {name}. Select its group or add examples.', {name: missingControl[1]});
+    return raw;
+  };
   const sourceLabels = {
     head: 'Output formula', tail: 'Final-layer formula', full: 'Full forward',
     replay: 'Replay from changed layer', batch: 'Independent batch', zero: 'Unchanged value', pending: 'Pending'
   };
+  const sourceLabel = source => sourceLabels[source] ? t(sourceLabels[source]) : source || t('Exact evidence');
   const kinds = ['atlas_exact', 'atlas_exact_search'];
   const maxExamples = 128;
   const active = job => ['queued', 'running'].includes(job?.status);
@@ -13,7 +42,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
   const choice = (value, label, selected) =>
     '<option value="' + esc(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + esc(label) + '</option>';
   const idPath = id => '/exact/' + encodeURIComponent(id);
-  const layer = key => key === 'other' ? 'Other tensors' : 'Layer ' + key;
+  const layer = key => key === 'other' ? t('Other tensors') : t('Layer {n}', {n: key});
   const blank = () => ({prompt: '', target: '', group: ''});
   const editingExamples = rows => rows.slice(0, maxExamples).map(row => ({
     prompt: row.prompt, target: row.target, group: row.group
@@ -32,9 +61,9 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     : '0%';
   const duration = seconds => {
     if (!Number.isFinite(seconds) || seconds < 0) return '—';
-    const units = [[31536000, 'yr'], [86400, 'd'], [3600, 'hr'], [60, 'min']];
-    for (const [size, label] of units) if (seconds >= size) return Number((seconds / size).toPrecision(2)) + ' ' + label;
-    return Math.max(1, Math.round(seconds)) + ' sec';
+    const units = [[31536000, '{n} yr'], [86400, '{n} d'], [3600, '{n} hr'], [60, '{n} min']];
+    for (const [size, label] of units) if (seconds >= size) return t(label, {n: Number((seconds / size).toPrecision(2))});
+    return t('{n} sec', {n: Math.max(1, Math.round(seconds))});
   };
   const button = (key, name, attr = '', style = '') =>
     '<button type="button" class="' + style + '" data-exact="' + key + '" ' + attr + '>' + name + '</button>';
@@ -56,7 +85,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
 
   function paint() { if (available()) render(); }
   function fail(error) {
-    data.error = String(error.message || error);
+    data.error = error;
     paint();
   }
   function busy() {
@@ -110,79 +139,82 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
   }
   function input(bucket, field, label, value, attributes = '') {
     const id = 'exact-' + (bucket === 'draft' ? '' : bucket + '-') + (field === 'start' ? 'offset-start' : field);
-    return '<label class="atlas-field" for="' + id + '">' + label +
+    return '<label class="atlas-field" for="' + id + '">' + h(label) +
       '<input id="' + id + '" data-exact-field="' + field + '" data-exact-bucket="' + bucket + '" ' +
       'value="' + esc(value) + '" ' + attributes + '></label>';
   }
   function select(bucket, field, label, values, current, attributes = '') {
     const id = 'exact-' + (bucket === 'draft' ? '' : bucket + '-') + field;
-    return '<label class="atlas-field" for="' + id + '">' + label +
+    return '<label class="atlas-field" for="' + id + '">' + h(label) +
       '<select id="' + id + '" data-exact-field="' + field + '" data-exact-bucket="' + bucket + '" ' + attributes + '>' +
       values.map(([name, text]) => choice(name, text, current)).join('') + '</select></label>';
   }
   function coverage() {
     const scan = data.liveCoverage || data.scan;
     if (!scan) return '<section class="panel exact-section exact-start" aria-labelledby="exact-heading">' +
-      '<div><h2 id="exact-heading" tabindex="-1">Exact analysis</h2>' +
-      '<p class="atlas-copy">Find out how the model responds when one weight is set to zero. ' +
-      'Use formulas where supported and run the model for the remaining weights.</p></div>' +
+      '<div><h2 id="exact-heading" tabindex="-1">' + h('Exact analysis') + '</h2>' +
+      '<p class="atlas-copy">' + h('Find out how the model responds when one weight is set to zero. Use formulas where supported and run the model for the remaining weights.') + '</p></div>' +
       '<div class="exact-number"><strong>' + (data.inventory?.coordinates == null ? '—' : count(data.inventory.coordinates)) +
-      '</strong><span>checkpoint weights</span></div></section>';
+      '</strong><span>' + h('checkpoint weights') + '</span></div></section>';
     const completed = scan.completed || 0, total = scan.total || 0;
     const rate = scan.rate;
     return '<section class="panel exact-section exact-coverage" aria-labelledby="exact-heading">' +
-      '<header class="atlas-heading"><div><h2 id="exact-heading" tabindex="-1">Exact analysis</h2>' +
+      '<header class="atlas-heading"><div><h2 id="exact-heading" tabindex="-1">' + h('Exact analysis') + '</h2>' +
       '<p class="atlas-copy">' + esc(scan.name) + '</p></div>' +
       '<span class="badge ' + (scan.complete ? 'accent' : 'neutral') + '">' +
-        (scan.complete ? 'Full coverage' : completed ? 'Partial coverage' : 'Ready to measure') + '</span></header>' +
-      '<div class="exact-tally"><strong>' + count(completed) + '</strong><span>of ' + count(total) +
-        ' weight–example cases saved</span><span class="exact-percent">' + esc(percent(completed, total)) + '</span></div>' +
-      progressBar(completed, total, 'Coverage across all weights and examples') +
-      '<dl class="exact-facts"><div><dt>Eligible weights</dt><dd>' + count(scan.coordinates || 0) + '</dd></div>' +
-      '<div><dt>Examples</dt><dd>' + count(array(scan.examples).length) + '</dd></div>' +
-      '<div><dt>Pending cases</dt><dd>' + count(scan.pending ?? (total - completed)) + '</dd></div>' +
-      '<div><dt>Stored evidence</dt><dd>' + bytes(scan.storage_bytes || 0) + '</dd></div>' +
-      (rate ? '<div><dt>Last run</dt><dd>' + humanNumber(rate) + ' cases/sec</dd></div>' : '') + '</dl>' +
-      (scan.execution ? '<p class="caption">Execution on ' + esc(scan.execution.device || 'the local device') + ' with ' +
-        esc(scan.execution.compute_dtype || 'checkpoint precision') + '. ' +
-        (scan.strategy === 'full' ? 'Independent full forwards.' : 'Uses exact formulas or runs the changed model.') +
+        h(scan.complete ? 'Full coverage' : completed ? 'Partial coverage' : 'Ready to measure') + '</span></header>' +
+      '<div class="exact-tally"><strong>' + count(completed) + '</strong><span>' +
+        h('of {total} weight–example cases saved', {total: count(total)}) +
+        '</span><span class="exact-percent">' + esc(percent(completed, total)) + '</span></div>' +
+      progressBar(completed, total, t('Coverage across all weights and examples')) +
+      '<dl class="exact-facts"><div><dt>' + h('Eligible weights') + '</dt><dd>' + count(scan.coordinates || 0) + '</dd></div>' +
+      '<div><dt>' + h('Examples') + '</dt><dd>' + count(array(scan.examples).length) + '</dd></div>' +
+      '<div><dt>' + h('Pending cases') + '</dt><dd>' + count(scan.pending ?? (total - completed)) + '</dd></div>' +
+      '<div><dt>' + h('Stored evidence') + '</dt><dd>' + bytes(scan.storage_bytes || 0) + '</dd></div>' +
+      (rate ? '<div><dt>' + h('Last run') + '</dt><dd>' + h('{rate} cases/sec', {rate: humanNumber(rate)}) + '</dd></div>' : '') + '</dl>' +
+      (scan.execution ? '<p class="caption">' + h('Execution on {device} with {dtype}.', {
+        device: scan.execution.device || t('the local device'), dtype: scan.execution.compute_dtype || t('checkpoint precision')
+      }) + ' ' + h(scan.strategy === 'full' ? 'Independent full forwards.' : 'Uses exact formulas or runs the changed model.') +
         '</p>' : '') +
-      (Number.isFinite(scan.eta_seconds) && !scan.complete ? '<p class="caption">At the last run’s rate, about ' +
-        esc(duration(scan.eta_seconds)) + ' remain. Formula and forward speeds can differ substantially.</p>' : '') +
+      (Number.isFinite(scan.eta_seconds) && !scan.complete ? '<p class="caption">' +
+        h('At the last run’s rate, about {time} remain. Formula and forward speeds can differ substantially.', {time: duration(scan.eta_seconds)}) +
+        '</p>' : '') +
       coverageDetails(scan) + '</section>';
   }
   function coverageDetails(scan) {
     const layers = array(scan.layers), cases = array(scan.by_example), excluded = array(scan.skipped);
     const counts = scan.counts || {};
-    return '<details class="exact-disclosure" data-disclosure="exact-coverage"><summary>Coverage by layer and method</summary>' +
+    return '<details class="exact-disclosure" data-disclosure="exact-coverage"><summary>' + h('Coverage by layer and method') + '</summary>' +
       '<dl class="exact-facts exact-sources">' + Object.entries(sourceLabels)
         .filter(([source]) => source !== 'pending').map(([source, label]) =>
-          '<div><dt>' + label + '</dt><dd>' + count(counts[source] || 0) + '</dd></div>').join('') + '</dl>' +
-      (scan.checked ? '<p class="caption">Full forward cross-checks ' + count(scan.checked) +
-        ' · Maximum absolute difference ' + esc(humanNumber(scan.max_error)) + '</p>' : '') +
-      (scan.projected_bytes ? '<p class="caption">Full coverage requires at least ' + bytes(scan.projected_bytes) +
-        ' for stored scores. Allow additional disk space for bookkeeping.</p>' : '') +
-      (layers.length ? '<ul class="exact-layer-list" aria-label="Layer completion">' + layers.map(item =>
+          '<div><dt>' + h(label) + '</dt><dd>' + count(counts[source] || 0) + '</dd></div>').join('') + '</dl>' +
+      (scan.checked ? '<p class="caption">' + h('Full forward cross-checks {n} · Maximum absolute difference {error}', {
+        n: count(scan.checked), error: humanNumber(scan.max_error)
+      }) + '</p>' : '') +
+      (scan.projected_bytes ? '<p class="caption">' + h('Full coverage requires at least {size} for stored scores. Allow additional disk space for bookkeeping.', {
+        size: bytes(scan.projected_bytes)
+      }) + '</p>' : '') +
+      (layers.length ? '<ul class="exact-layer-list" aria-label="' + h('Layer completion') + '">' + layers.map(item =>
         '<li><span>' + esc(layer(item.layer)) + '</span>' + progressBar(item.completed, item.total, layer(item.layer)) +
         '<span>' + count(item.completed) + ' / ' + count(item.total) + '</span></li>').join('') + '</ul>' : '') +
-      (cases.length ? '<details><summary>Coverage by example</summary><ul class="exact-layer-list">' + cases.map(item => {
-        const label = 'Example ' + (item.example_index + 1) + ' · ' + (scan.examples[item.example_index]?.group || '');
+      (cases.length ? '<details><summary>' + h('Coverage by example') + '</summary><ul class="exact-layer-list">' + cases.map(item => {
+        const label = t('Example {n}', {n: item.example_index + 1}) + ' · ' + (scan.examples[item.example_index]?.group || '');
         return '<li><span>' + esc(label) + '</span>' + progressBar(item.completed, item.total, label) +
           '<span>' + count(item.completed) + ' / ' + count(item.total) + '</span></li>';
       }).join('') + '</ul></details>' : '') +
-      (excluded.length ? '<details><summary>Excluded checkpoint storage</summary><ul class="exact-list">' +
+      (excluded.length ? '<details><summary>' + h('Excluded checkpoint storage') + '</summary><ul class="exact-list">' +
         excluded.map(row => '<li><code>' + esc(row.tensor) + '</code> ' + count(row.count) +
-          ' · ' + esc((row.reason || 'unsupported').replaceAll('_', ' ')) + '</li>').join('') + '</ul></details>' : '') +
+          ' · ' + h((row.reason || 'unsupported').replaceAll('_', ' ')) + '</li>').join('') + '</ul></details>' : '') +
       '</details>';
   }
   function library() {
     if (!data.scans.length && !data.scan && !data.loading) return '';
-    const saved = data.scans.length ? '<label class="atlas-field">Saved exact analyses<select id="exact-scan" ' + disabled() +
-      '><option value="">Choose an analysis</option>' + data.scans.map(scan => choice(scan.id, scan.name +
-         ' · ' + percent(scan.completed, scan.total) + ' saved', data.scan?.id)).join('') + '</select></label>' : '';
+    const saved = data.scans.length ? '<label class="atlas-field">' + h('Saved exact analyses') + '<select id="exact-scan" ' + disabled() +
+      '><option value="">' + h('Choose an analysis') + '</option>' + data.scans.map(scan => choice(scan.id, scan.name +
+         ' · ' + t('{completion} saved', {completion: percent(scan.completed, scan.total)}), data.scan?.id)).join('') + '</select></label>' : '';
     return '<div class="exact-library">' + saved + '<div class="atlas-actions">' +
-      button('refresh', icon('refresh') + ' Refresh saved analyses', data.loading || active(data.job) ? 'disabled' : '', 'small ghost') +
-      (data.scan ? button('new', 'New exact analysis', data.compose === 'new' ? 'disabled' : '', 'small') : '') +
+      button('refresh', icon('refresh') + ' ' + h('Refresh saved analyses'), data.loading || active(data.job) ? 'disabled' : '', 'small ghost') +
+      (data.scan ? button('new', h('New exact analysis'), data.compose === 'new' ? 'disabled' : '', 'small') : '') +
       '</div></div>';
   }
   function status() {
@@ -199,27 +231,35 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const progress = p.total_tasks > 0 && p.phase !== 'preflight';
     const stage = {head: 'Output formulas', tail: 'Final-layer formulas', direct: 'Model forwards', priority: 'Selected weights'}[p.method];
     const rate = progress && p.phase_rate > 0 ? p.phase_rate : null;
-    const details = job.cancel_requested && running ? 'The current calculation is finishing. Saved results stay available.' :
-      job.status === 'queued' ? 'Starts after the current model task completes.' :
-      running && progress ? count(p.completed_tasks) + ' of ' + count(p.total_tasks) +
-        (searchJob ? ' positions examined' : ' cases processed in this run') :
-      running ? 'Opening the checkpoint and preparing the work.' :
-      job.status === 'failed' ? esc(job.error || 'The process stopped. Check the settings and try again.') :
-      job.status === 'cancelled' ? (searchJob ? 'Search the saved evidence again at any time.' :
-        'Saved cases stay available. Continue from the same analysis when ready.') : esc(data.notice);
-    return '<section class="atlas-status exact-status" aria-label="Exact analysis job">' +
-      '<div class="atlas-heading"><strong>' + esc(titles[job.status] || 'Analysis status') + '</strong>' +
-      '<div class="atlas-actions">' + (running ? button('pause', searchJob ? 'Stop search' : 'Pause analysis',
+    const details = job.cancel_requested && running ? t('The current calculation is finishing. Saved results stay available.') :
+      job.status === 'queued' ? t('Starts after the current model task completes.') :
+      running && progress ? t(searchJob ? '{done} of {total} positions examined' : '{done} of {total} cases processed in this run',
+        {done: count(p.completed_tasks), total: count(p.total_tasks)}) :
+      running ? t('Opening the checkpoint and preparing the work.') :
+      job.status === 'failed' ? (job.error ? errorText(job.error) : t('The process stopped. Check the settings and try again.')) :
+      job.status === 'cancelled' ? t(searchJob ? 'Search the saved evidence again at any time.' :
+        'Saved cases stay available. Continue from the same analysis when ready.') : noticeText(data.notice);
+    return '<section class="atlas-status exact-status" aria-label="' + h('Exact analysis job') + '">' +
+      '<div class="atlas-heading"><strong>' + h(titles[job.status] || 'Analysis status') + '</strong>' +
+      '<div class="atlas-actions">' + (running ? button('pause', h(searchJob ? 'Stop search' : 'Pause analysis'),
         'id="exact-pause" ' + (job.cancel_requested ? 'disabled' : ''), 'small') :
-        button('clear-job', 'Dismiss status', '', 'small ghost')) +
-      (data.pollErrors ? button('reconnect', 'Reconnect', '', 'small') : '') + '</div></div>' +
-      (running ? progressBar(progress ? p.completed_tasks : null, progress ? p.total_tasks : null, 'Current run progress') : '') +
-      '<p class="caption" role="status">' + details + '</p>' +
-      (running && stage && !job.cancel_requested ? '<p class="caption">' + stage +
-        (rate ? ' · ' + humanNumber(rate) + ' cases/sec' : '') + '</p>' : '') +
-      (running && p.method === 'direct' && rate && !job.cancel_requested ? '<p class="caption">About ' +
-        duration((p.total_tasks - p.completed_tasks) / rate) + ' remaining at the current forward speed.</p>' : '') +
+        button('clear-job', h('Dismiss status'), '', 'small ghost')) +
+      (data.pollErrors ? button('reconnect', h('Reconnect'), '', 'small') : '') + '</div></div>' +
+      (running ? progressBar(progress ? p.completed_tasks : null, progress ? p.total_tasks : null, t('Current run progress')) : '') +
+      '<p class="caption" role="status">' + esc(details) + '</p>' +
+      (running && stage && !job.cancel_requested ? '<p class="caption">' + h(stage) +
+        (rate ? ' · ' + h('{rate} cases/sec', {rate: humanNumber(rate)}) : '') + '</p>' : '') +
+      (running && p.method === 'direct' && rate && !job.cancel_requested ? '<p class="caption">' +
+        h('About {time} remaining at the current forward speed.', {time: duration((p.total_tasks - p.completed_tasks) / rate)}) + '</p>' : '') +
       '</section>';
+  }
+  function noticeText(notice) {
+    if (!notice) return '';
+    return [
+      t('{n} new cases saved.', {n: count(notice.saved)}),
+      notice.checked ? t('{n} full forward cross-checks recorded.', {n: count(notice.checked)}) : '',
+      t(notice.complete ? 'All eligible cases are complete.' : 'Continue this analysis to cover more weights.')
+    ].filter(Boolean).join(' ');
   }
   function runScope(bucket, settings, priority = []) {
     const scopes = [
@@ -235,34 +275,32 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
       analytic: 'Calculate eligible effects by formula. Other cases stay available for a later run.',
       all: 'Process all eligible weights on the chosen examples. Large runs can be paused and resumed.',
       priorities: 'Calculate the selected weights on each chosen example.'
-    }[settings.scope];
+    }[settings.scope] || '';
     return '<div class="exact-grid">' +
-      select(bucket, 'scope', 'Run scope', scopes, settings.scope) +
+      select(bucket, 'scope', 'Run scope', choices(scopes), settings.scope) +
       (settings.scope === 'pilot' ? input(bucket, 'cases', 'Maximum cases this run', settings.cases,
         'required type="number" min="1" max="9007199254740991" step="1"') : '') +
       (bucket === 'draft' ? select(bucket, 'precision', 'Model precision',
-        [['reference', 'FP32 reference'], ['native', 'Checkpoint native'], ['current', 'Server default']], settings.precision) : '') +
-      '</div><p class="caption">' + text + '</p>' +
-      '<details class="exact-disclosure" data-disclosure="exact-advanced-' + bucket + '"><summary>Run settings</summary>' +
+        choices([['reference', 'FP32 reference'], ['native', 'Checkpoint native'], ['current', 'Server default']]), settings.precision) : '') +
+      '</div><p class="caption">' + h(text) + '</p>' +
+      '<details class="exact-disclosure" data-disclosure="exact-advanced-' + bucket + '"><summary>' + h('Run settings') + '</summary>' +
       '<div class="exact-grid">' +
       (bucket === 'draft' ? select('draft', 'strategy', 'Calculation method',
-          [['auto', 'Formulas and model replay'], ['full', 'Full model forward for every case']], settings.strategy) +
+          choices([['auto', 'Formulas and model replay'], ['full', 'Full model forward for every case']]), settings.strategy) +
         (settings.strategy === 'auto' ? input(bucket, 'batch', 'Independent variants per batch', settings.batch,
           'type="number" min="1" max="128" step="1" required') : '') +
         input(bucket, 'check', 'Cross-check every Nth coordinate', settings.check,
           'type="number" min="0" step="1" required') : '') +
-      input(bucket, 'exampleSelection', 'Example numbers', settings.exampleSelection, 'placeholder="All examples" maxlength="768"') +
+      input(bucket, 'exampleSelection', 'Example numbers', settings.exampleSelection, placeholder('All examples', 'maxlength="768"')) +
       (settings.scope !== 'priorities' ? input(bucket, 'tensor', 'Limit to a tensor', settings.tensor,
-          'placeholder="Full checkpoint" maxlength="2048" list="exact-tensor-list"') +
+          placeholder('Full checkpoint', 'maxlength="2048" list="exact-tensor-list"')) +
         input(bucket, 'start', 'Start offset (inclusive)', settings.start, 'type="number" min="0" step="1" placeholder="0"') +
-        input(bucket, 'stop', 'End offset (exclusive)', settings.stop, 'type="number" min="1" step="1" placeholder="End"') +
+        input(bucket, 'stop', 'End offset (exclusive)', settings.stop, placeholder('End', 'type="number" min="1" step="1"')) +
         input(bucket, 'workers', 'Total workers', settings.workers, 'required type="number" min="1" step="1"') +
         input(bucket, 'worker', 'This worker’s number', settings.worker, 'required type="number" min="1" step="1"') : '') +
-      '</div><p class="caption">Enter example numbers as shown in the plan, separated by commas.' +
-      (settings.scope !== 'priorities' ? ' Offsets count from zero within the chosen tensor or across the checkpoint. ' +
-        'Use matching run settings with different worker numbers to divide the range.' : '') +
-      (bucket === 'draft' ? ' Cross-checks run the full model independently. Enter 0 to skip them. ' +
-        'Larger batches use more memory and can have different rounding.' : '') + '</p></details>';
+      '</div><p class="caption">' + h('Enter example numbers as shown in the plan, separated by commas.') +
+      (settings.scope !== 'priorities' ? ' ' + h('Offsets count from zero within the chosen tensor or across the checkpoint. Use matching run settings with different worker numbers to divide the range.') : '') +
+      (bucket === 'draft' ? ' ' + h('Cross-checks run the full model independently. Enter 0 to skip them. Larger batches use more memory and can have different rounding.') : '') + '</p></details>';
   }
   function plan() {
     if (!data.compose) return '';
@@ -272,59 +310,61 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const availablePresets = array(data.inventory?.presets);
     const maxCases = (data.inventory?.coordinates || 0) * exampleCount;
     return '<section class="panel exact-section" aria-labelledby="exact-new-heading">' +
-      '<div class="atlas-heading"><div><h2 id="exact-new-heading" tabindex="-1">' + (resuming ? 'Continue analysis' : 'Plan an exact analysis') +
-      '</h2><p class="atlas-copy">' + (resuming ? 'The analysis skips cases that are already saved.' :
+      '<div class="atlas-heading"><div><h2 id="exact-new-heading" tabindex="-1">' + h(resuming ? 'Continue analysis' : 'Plan an exact analysis') +
+      '</h2><p class="atlas-copy">' + h(resuming ? 'The analysis skips cases that are already saved.' :
         'Choose a prompt and a target continuation for every behavior you want to test.') + '</p></div>' +
-      (scan ? button('hide-plan', 'Close plan', '', 'small ghost') : '') + '</div>' +
+      (scan ? button('hide-plan', h('Close plan'), '', 'small ghost') : '') + '</div>' +
       '<form id="' + (resuming ? 'exact-resume-plan' : 'exact-plan') + '" class="exact-form">' +
       (resuming ? '' : '<div class="exact-grid">' +
-        input('draft', 'name', 'Analysis name', draft.name, 'required maxlength="80" placeholder="Language and arithmetic"') +
-        select('draft', 'preset', 'Example preset', [['', 'Choose examples'],
-          ...availablePresets.map((value, i) => [i, value.name])], draft.preset) + '</div>' +
+        input('draft', 'name', 'Analysis name', draft.name, placeholder('Language and arithmetic', 'required maxlength="80"')) +
+        select('draft', 'preset', 'Example preset', [['', t('Choose examples')],
+          ...availablePresets.map((value, i) => [i, t(value.name)])], draft.preset) + '</div>' +
         (legacy || existingDraft?.examples.some(row => row.group && row.target) ?
-          '<div class="atlas-actions">' + (legacy ? button('from-estimates', 'Use examples from ' + esc(legacy.name), '', 'small') : '') +
+          '<div class="atlas-actions">' + (legacy ? button('from-estimates', h('Use examples from {name}', {name: legacy.name}), '', 'small') : '') +
           (existingDraft?.examples.some(row => row.group && row.target) ?
-            button('from-estimate-draft', 'Use examples from the estimate draft', '', 'small') : '') + '</div>' : '') +
+            button('from-estimate-draft', h('Use examples from the estimate draft'), '', 'small') : '') + '</div>' : '') +
         '<details class="exact-disclosure" data-disclosure="exact-prompts"' +
-        (!draft.examples.some(row => row.target) ? ' open' : '') + '><summary>Prompts and target continuations (' + count(exampleCount) + ')</summary>' +
-        '<p class="caption">Keep any leading space that belongs to the continuation.</p>' +
-        (draft.examples.length > 4 ? '<p class="caption">Preset rows are editable. Edit a specific row by opening it below.</p>' : '') +
+        (!draft.examples.some(row => row.target) ? ' open' : '') + '><summary>' +
+        h('Prompts and target continuations ({n})', {n: count(exampleCount)}) + '</summary>' +
+        '<p class="caption">' + h('Keep any leading space that belongs to the continuation.') + '</p>' +
+        (draft.examples.length > 4 ? '<p class="caption">' + h('Preset rows are editable. Edit a specific row by opening it below.') + '</p>' : '') +
         '<div class="exact-examples">' + draft.examples.map(exampleRow).join('') + '</div>' +
-        '<div class="atlas-actions">' + button('add-example', 'Add example', exampleCount >= maxExamples ? 'disabled' : '', 'small') +
-          '<label class="atlas-field">Import examples as JSON<input id="exact-import" type="file" accept=".json,application/json"></label></div>' +
+        '<div class="atlas-actions">' + button('add-example', h('Add example'), exampleCount >= maxExamples ? 'disabled' : '', 'small') +
+          '<label class="atlas-field">' + h('Import examples as JSON') + '<input id="exact-import" type="file" accept=".json,application/json"></label></div>' +
         '</details>' +
         (data.priority.length ? '<details class="exact-disclosure" data-disclosure="exact-priority">' +
-          '<summary>Selected weights (' + count(data.priority.length) + ')</summary><ul class="exact-list">' +
+          '<summary>' + h('Selected weights ({n})', {n: count(data.priority.length)}) + '</summary><ul class="exact-list">' +
           data.priority.map(item => '<li><code>' + esc(address(item)) + '</code></li>').join('') + '</ul>' +
-          '<p class="caption">Each selected weight is zeroed in a separate intervention.</p></details>' : '')) +
+          '<p class="caption">' + h('Each selected weight is zeroed in a separate intervention.') + '</p></details>' : '')) +
       runScope(resuming ? 'resume' : 'draft', resuming ? data.resume : draft, resuming ? [] : data.priority) +
       '<div class="atlas-actions"><button type="submit" id="exact-start" class="primary" ' + disabled() + '>' +
-      icon('play') + (resuming ? 'Start next run' : 'Start exact analysis') + '</button>' +
+      icon('play') + h(resuming ? 'Start next run' : 'Start exact analysis') + '</button>' +
       (!resuming && maxCases && draft.scope === 'all' ?
-        '<span class="caption">Whole checkpoint coverage can require ' + count(maxCases) + ' cases and at least ' +
-        bytes(maxCases * 8) + ' before exclusions and storage overhead.</span>' : '') + '</div></form></section>';
+        '<span class="caption">' + h('Whole checkpoint coverage can require {n} cases and at least {size} before exclusions and storage overhead.', {
+          n: count(maxCases), size: bytes(maxCases * 8)
+        }) + '</span>' : '') + '</div></form></section>';
   }
   function exampleRow(row, index) {
     const suffix = String(index);
     return '<details class="exact-example"' + (data.draft.examples.length <= 2 ? ' open' : '') +
-      ' data-disclosure="exact-prompt-' + suffix + '"><summary>Example ' + (index + 1) +
+      ' data-disclosure="exact-prompt-' + suffix + '"><summary>' + h('Example {n}', {n: index + 1}) +
       (row.group ? ' · ' + esc(row.group) : '') + '</summary><div class="exact-example-fields">' +
       [['prompt', 'Prompt', 8192], ['target', 'Target continuation', 2048], ['group', 'Behavior', 80]]
         .map(([key, label, limit]) => {
           const attr = 'id="exact-example-' + suffix + '-' + key + '" data-exact-example="' + suffix +
-            '" data-exact-part="' + key + '" maxlength="' + limit + '" aria-label="' + label + ' ' + (index + 1) + '"';
-          return '<label class="atlas-field">' + label + (key === 'group' ?
+            '" data-exact-part="' + key + '" maxlength="' + limit + '" aria-label="' + h('{field} {n}', {field: t(label), n: index + 1}) + '"';
+          return '<label class="atlas-field">' + h(label) + (key === 'group' ?
             '<input ' + attr + ' value="' + esc(row[key]) + '">' :
             '<textarea ' + attr + ' rows="2" spellcheck="false">' + esc(row[key]) + '</textarea>') + '</label>';
         }).join('') +
-      button('remove-example', 'Remove example', 'data-index="' + suffix + '" ' +
+      button('remove-example', h('Remove example'), 'data-index="' + suffix + '" ' +
         (data.draft.examples.length < 2 ? 'disabled' : ''), 'small ghost') + '</div></details>';
   }
   function savedExampleList(scan) {
-    return '<details class="exact-disclosure" data-disclosure="exact-saved-examples"><summary>Saved examples (' +
-      count(scan.examples.length) + ')</summary><ol class="exact-list">' + scan.examples.map(example =>
-        '<li><strong>' + esc(example.group) + '</strong><span class="exact-preserve-space">' + esc(example.prompt || 'Empty prompt') +
-        '</span><span class="caption">Target</span><code>' + esc(example.target) + '</code></li>').join('') +
+    return '<details class="exact-disclosure" data-disclosure="exact-saved-examples"><summary>' +
+      h('Saved examples ({n})', {n: count(scan.examples.length)}) + '</summary><ol class="exact-list">' + scan.examples.map(example =>
+        '<li><strong>' + esc(example.group) + '</strong><span class="exact-preserve-space">' + esc(example.prompt || t('Empty prompt')) +
+        '</span><span class="caption">' + h('Target') + '</span><code>' + esc(example.target) + '</code></li>').join('') +
       '</ol></details>';
   }
   function search() {
@@ -333,39 +373,38 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const f = data.search, groups = [...new Set(scan.examples.map(r => r.group))];
     const layers = array(scan.layers).map(entry => [entry.layer, layer(entry.layer)]);
     return '<section class="panel exact-section" aria-labelledby="exact-search-heading">' +
-      '<div class="atlas-heading"><div><h2 id="exact-search-heading" tabindex="-1">Search exact evidence</h2>' +
-      '<p class="atlas-copy">Find weights by the behaviors that change when you remove them. ' +
-      'Coverage counts show how many weights have evidence for your filters.</p></div>' +
-      (!scan.complete ? button('continue', 'Continue analysis', 'id="exact-continue" ' +
+      '<div class="atlas-heading"><div><h2 id="exact-search-heading" tabindex="-1">' + h('Search exact evidence') + '</h2>' +
+      '<p class="atlas-copy">' + h('Find weights by the behaviors that change when you remove them. Coverage counts show how many weights have evidence for your filters.') + '</p></div>' +
+      (!scan.complete ? button('continue', h('Continue analysis'), 'id="exact-continue" ' +
         (busy() || data.compose === 'resume' ? 'disabled' : ''), 'small') : '') + '</div>' +
       '<form id="exact-search" class="exact-form">' +
       input('search', 'query', 'Query or coordinate', f.query,
-        'type="search" maxlength="1024" placeholder="Korean politeness while preserving addition"') +
+        placeholder('Korean politeness while preserving addition', 'type="search" maxlength="1024"')) +
       '<div class="exact-grid">' +
-      select('search', 'target', 'Target behavior', [['', 'From query or all behaviors'], ...groups.map(g => [g, g])], f.target) +
-      select('search', 'source', 'Evidence source', [['preferred', 'Use full checks first'], ['any', 'Original exact results'],
+      select('search', 'target', 'Target behavior', [['', t('From query or all behaviors')], ...groups.map(g => [g, g])], f.target) +
+      select('search', 'source', 'Evidence source', choices([['preferred', 'Use full checks first'], ['any', 'Original exact results'],
         ['analytic', 'Formulas'], ['measured', 'Model runs'], ['checked', 'Cross-checked by full forward'],
-        ['opposite', 'Opposite signs in full replay'], ['zero', 'Zero change']], f.source) +
+        ['opposite', 'Opposite signs in full replay'], ['zero', 'Zero change']]), f.source) +
       select('search', 'direction', 'Effect of removal',
-        [['any', 'Either direction'], ['negative', 'Lowers target score'], ['positive', 'Raises target score']], f.direction) +
-      '</div><details class="exact-disclosure" data-disclosure="exact-search-filters"><summary>Controls and search filters</summary>' +
+        choices([['any', 'Either direction'], ['negative', 'Lowers target score'], ['positive', 'Raises target score']]), f.direction) +
+      '</div><details class="exact-disclosure" data-disclosure="exact-search-filters"><summary>' + h('Controls and search filters') + '</summary>' +
       '<div class="exact-grid">' +
-      select('search', 'control', 'Keep behavior stable', [['', 'No control behavior'], ...groups.filter(g => g !== f.target).map(g => [g, g])], f.control) +
+      select('search', 'control', 'Keep behavior stable', [['', t('No control behavior')], ...groups.filter(g => g !== f.target).map(g => [g, g])], f.control) +
       (f.control ? input('search', 'ceiling', 'Largest allowed control change', f.ceiling, 'type="number" min="0" step="any" required') : '') +
-      select('search', 'layer', 'Model layer', [['', 'All layers'], ...layers], f.layer) +
+      select('search', 'layer', 'Model layer', [['', t('All layers')], ...layers], f.layer) +
       input('search', 'tensor', 'Tensor name', f.tensor, 'maxlength="2048" list="exact-tensor-list"') +
-      input('search', 'examples', 'Example numbers', f.examples, 'maxlength="768" placeholder="All examples"') +
+      input('search', 'examples', 'Example numbers', f.examples, placeholder('All examples', 'maxlength="768"')) +
       input('search', 'minExamples', 'Minimum measured examples per target', f.minExamples, 'type="number" min="1" max="128" step="1" required') +
       input('search', 'minimum', 'Minimum effect size', f.minimum, 'type="number" min="0" step="any" required') +
       input('search', 'stability', 'Minimum direction agreement (%)', f.stability, 'type="number" min="0" max="100" step="any" required') +
       input('search', 'epsilon', 'Neutral tolerance', f.epsilon, 'type="number" min="0" step="any" required') +
-      '</div><p class="caption">The control limit applies to every selected example in that behavior. ' +
-      'Changes within the neutral tolerance have no assigned direction.</p></details>' +
+      '</div><p class="caption">' + h('The control limit applies to every selected example in that behavior. Changes within the neutral tolerance have no assigned direction.') +
+      '</p></details>' +
       '<div class="atlas-actions"><button type="submit" class="primary" ' +
-        (busy() || !scan.completed ? 'disabled' : '') + '>' + icon('search') + 'Search exact evidence</button>' +
+        (busy() || !scan.completed ? 'disabled' : '') + '>' + icon('search') + h('Search exact evidence') + '</button>' +
       (active(data.job) && data.job.kind === 'atlas_exact' ?
-        '<span class="caption">Pause the current run to search saved cases.</span>' :
-        !scan.completed ? '<span class="caption">Save at least one case to search.</span>' : '') + '</div></form>' +
+        '<span class="caption">' + h('Pause the current run to search saved cases.') + '</span>' :
+        !scan.completed ? '<span class="caption">' + h('Save at least one case to search.') + '</span>' : '') + '</div></form>' +
       savedExampleList(scan) + results() + '</section>';
   }
   function results() {
@@ -373,31 +412,33 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     if (!result) return '';
     const hits = array(result.hits);
     const size = 8, from = data.resultPage * size;
-    const coverageText = count(result.searched || 0) + ' of ' + count(result.total || 0) +
-      ' eligible weights have enough evidence for this search.';
+    const coverageText = h('{found} of {total} eligible weights have enough evidence for this search.', {
+      found: count(result.searched || 0), total: count(result.total || 0)
+    });
     return '<section class="exact-results" aria-labelledby="exact-hits-heading">' +
-      '<h3 id="exact-hits-heading" tabindex="-1">Matching weights</h3><p class="caption" role="status">' +
-      esc(coverageText) + (result.matched != null ? ' ' + count(result.matched) + ' matched.' : '') +
-      (hits.length ? ' Showing the top ' + count(hits.length) + '.' : '') + '</p>' +
-      (!hits.length ? '<p class="atlas-copy">' + (result.searched ?
+      '<h3 id="exact-hits-heading" tabindex="-1">' + h('Matching weights') + '</h3><p class="caption" role="status">' +
+      coverageText + (result.matched != null ? ' ' + h('{n} matched.', {n: count(result.matched)}) : '') +
+      (hits.length ? ' ' + h('Showing the top {n}.', {n: count(hits.length)}) : '') + '</p>' +
+      (!hits.length ? '<p class="atlas-copy">' + h(result.searched ?
         'No saved effects match the filters. Adjust the filters or choose another behavior.' :
         'The selected examples need more evidence. Continue the analysis or widen the example or source filters.') + '</p>' :
         '<ol class="exact-hits" start="' + (from + 1) + '">' + hits.slice(from, from + size).map((hit, i) => {
-          const source = sourceLabels[hit.source] || hit.source || 'Exact evidence';
+          const source = sourceLabel(hit.source);
           return '<li><button type="button" class="atlas-result" data-exact="open-hit" data-index="' + (from + i) +
             '" aria-pressed="' + Boolean(data.profile && address(data.profile) === address(hit)) + '" ' + disabled() + '>' +
             '<code>' + esc(address(hit)) + '</code><span class="atlas-number ' + sign(hit.score) + '">' + signed(hit.score) +
             '</span><span class="atlas-result-meta">' + esc(source) + ' · ' + esc(layer(hit.layer)) +
-            (result.source === 'checked' ? ' · Paired full forward' : '') + '</span>' +
+            (result.source === 'checked' ? ' · ' + h('Paired full forward') : '') + '</span>' +
             array(hit.groups).map(group => '<span class="atlas-result-meta">' + esc(group.group) + ' · ' +
-              (group.control ? 'Control · max ' + humanNumber(group.peak_abs) : 'Mean ' + signed(group.mean) +
-                ' · ' + (Number.isFinite(group.stability) ? percent(group.stability, 1) + ' direction agreement' : '')) +
-              ' · ' + count(group.observed) + '/' + count(group.scheduled) + ' examples</span>').join('') + '</button></li>';
+              (group.control ? h('Control · max {delta}', {delta: humanNumber(group.peak_abs)}) : h('Mean {delta}', {delta: signed(group.mean)}) +
+                (Number.isFinite(group.stability) ? ' · ' + h('{n} direction agreement', {n: percent(group.stability, 1)}) : '')) +
+              ' · ' + h('{done}/{total} examples', {done: count(group.observed), total: count(group.scheduled)}) + '</span>').join('') + '</button></li>';
         }).join('') + '</ol>' +
-        (hits.length > size ? '<div class="atlas-actions">' + button('results-prev', 'Previous', from < size ? 'disabled' : '', 'small') +
-          button('results-next', 'Next', from + size >= hits.length ? 'disabled' : '', 'small') +
-          '<span class="caption">' + count(from + 1) + '–' + count(Math.min(hits.length, from + size)) +
-          ' of ' + count(hits.length) + '</span></div>' : '')) + '</section>';
+        (hits.length > size ? '<div class="atlas-actions">' + button('results-prev', h('Previous'), from < size ? 'disabled' : '', 'small') +
+          button('results-next', h('Next'), from + size >= hits.length ? 'disabled' : '', 'small') +
+          '<span class="caption">' + h('{start}–{end} of {total}', {
+            start: count(from + 1), end: count(Math.min(hits.length, from + size)), total: count(hits.length)
+          }) + '</span></div>' : '')) + '</section>';
   }
   function lookup() {
     if (!data.scan) return '';
@@ -406,54 +447,55 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const checkable = array(p?.observations).filter(row =>
       row.direct == null && ['head', 'tail', 'batch', 'replay'].includes(row.source)).length;
     return '<section class="panel exact-section" aria-labelledby="exact-profile-heading">' +
-      '<h2 id="exact-profile-heading" tabindex="-1">Inspect a weight</h2>' +
+      '<h2 id="exact-profile-heading" tabindex="-1">' + h('Inspect a weight') + '</h2>' +
       '<form id="exact-lookup" class="exact-form"><div class="exact-grid">' +
       input('targetAddress', 'tensor', 'Tensor name', data.targetAddress.tensor, 'required maxlength="2048" list="exact-tensor-list"') +
       input('targetAddress', 'indices', 'Zero-based indices', data.targetAddress.indices, 'placeholder="752, 6305" maxlength="768"') +
-      '</div><div class="atlas-actions"><button type="submit" ' + disabled() + '>Look up weight</button>' +
-      (p && openStudio && !state.server?.exact_running ? button('studio', 'Try in studio', disabled(), 'small') : '') +
-      (p && openWeight && !state.server?.exact_running ? button('open-weight', 'Open in Weights', disabled(), 'small') : '') + '</div></form>' +
-      (data.profileLoading ? '<p class="caption" role="status">Reading stored evidence…</p>' : '') +
+      '</div><div class="atlas-actions"><button type="submit" ' + disabled() + '>' + h('Look up weight') + '</button>' +
+      (p && openStudio && !state.server?.exact_running ? button('studio', h('Try in studio'), disabled(), 'small') : '') +
+      (p && openWeight && !state.server?.exact_running ? button('open-weight', h('Open in Weights'), disabled(), 'small') : '') + '</div></form>' +
+      (data.profileLoading ? '<p class="caption" role="status">' + h('Reading stored evidence…') + '</p>' : '') +
       (p ? '<div class="exact-coordinate" id="exact-profile-result" tabindex="-1">' +
-        '<code>' + esc(address(p)) + '</code><p class="caption">Change in mean log probability per target token after zeroing this weight.</p>' +
+        '<code>' + esc(address(p)) + '</code><p class="caption">' +
+        h('Change in mean log probability per target token after zeroing this weight.') + '</p>' +
         '<div class="atlas-actions">' +
-        (pending ? button('measure-coordinate', 'Measure this weight', disabled() +
-          ' aria-label="Measure this weight on ' + pending + ' pending examples"') : '') +
-        (checkable ? button('check-coordinate', 'Check with full model', disabled() +
-          ' aria-label="Check with full model on ' + checkable + ' examples"') : '') + '</div>' +
+        (pending ? button('measure-coordinate', h('Measure this weight'), disabled() +
+          ' aria-label="' + h('Measure this weight on {n} pending examples', {n: pending}) + '"') : '') +
+        (checkable ? button('check-coordinate', h('Check with full model'), disabled() +
+          ' aria-label="' + h('Check with full model on {n} examples', {n: checkable}) + '"') : '') + '</div>' +
         '<ul class="exact-observations">' + array(p.observations).map(observation).join('') + '</ul></div>' :
-        '<p class="caption">Enter a tensor and its indices to check an individual weight, including cases still pending.</p>') +
+        '<p class="caption">' + h('Enter a tensor and its indices to check an individual weight, including cases still pending.') + '</p>') +
       '</section>';
   }
   function observation(row) {
     const index = row.example_index, example = data.scan.examples[index] || {};
     const pending = row.source === 'pending';
-    const method = sourceLabels[row.source] || row.source || 'Exact evidence';
+    const method = sourceLabel(row.source);
     const opposite = row.direct != null && ((row.delta < 0 && row.direct > 0) || (row.delta > 0 && row.direct < 0));
     return '<li><details data-disclosure="exact-observation-' + index + '"><summary>' +
-      '<span>Example ' + (index + 1) + ' · ' + esc(example.group || '') + '</span>' +
+      '<span>' + h('Example {n}', {n: index + 1}) + ' · ' + esc(example.group || '') + '</span>' +
       '<span class="caption">' + esc(method) + '</span><strong class="' + sign(row.delta) + '">' +
-      (pending ? 'Pending' : signed(row.delta)) + '</strong>' +
-      (opposite ? '<span class="exact-rounding-warning">Direction differs in full replay</span>' : '') + '</summary>' +
-      '<div class="exact-observation-detail"><p class="caption">Prompt</p><code>' + esc(example.prompt || '') +
-      '</code><p class="caption">Target continuation</p><code>' + esc(example.target || '') + '</code>' +
-      (!pending ? '<dl class="exact-facts"><div><dt>Direction</dt><dd>' + esc(row.direction) + '</dd></div>' +
-        (row.direct != null ? '<div><dt>Paired full forward</dt><dd>' + signed(row.direct) +
-          '</dd></div><div><dt>Absolute difference</dt><dd>' + humanNumber(row.error) + '</dd></div>' : '') + '</dl>' +
-        (opposite ? '<p class="caption exact-rounding-warning">Floating-point rounding can change the sign of scores near zero.</p>' : '') :
-        button('measure-example', 'Measure this example', 'data-index="' + index + '" ' + disabled(), 'small')) +
+      (pending ? h('Pending') : signed(row.delta)) + '</strong>' +
+      (opposite ? '<span class="exact-rounding-warning">' + h('Direction differs in full replay') + '</span>' : '') + '</summary>' +
+      '<div class="exact-observation-detail"><p class="caption">' + h('Prompt') + '</p><code>' + esc(example.prompt || '') +
+      '</code><p class="caption">' + h('Target continuation') + '</p><code>' + esc(example.target || '') + '</code>' +
+      (!pending ? '<dl class="exact-facts"><div><dt>' + h('Direction') + '</dt><dd>' + h(row.direction || 'neutral') + '</dd></div>' +
+        (row.direct != null ? '<div><dt>' + h('Paired full forward') + '</dt><dd>' + signed(row.direct) +
+          '</dd></div><div><dt>' + h('Absolute difference') + '</dt><dd>' + humanNumber(row.error) + '</dd></div>' : '') + '</dl>' +
+        (opposite ? '<p class="caption exact-rounding-warning">' + h('Floating-point rounding can change the sign of scores near zero.') + '</p>' : '') :
+        button('measure-example', h('Measure this example'), 'data-index="' + index + '" ' + disabled(), 'small')) +
       '</div></details></li>';
   }
   function view() {
     const tensors = array(data.scan?.tensors);
     return '<div id="exact-workspace" class="exact-workspace">' + library() + status() +
-      (data.error ? '<div class="atlas-notice" role="alert"><span>' + esc(data.error) + '</span>' +
-        '<div class="atlas-actions">' + button('refresh', 'Refresh saved analyses', active(data.job) ? 'disabled' : '', 'small') +
-        button('dismiss', 'Dismiss', '', 'small ghost') + '</div></div>' : '') +
+      (data.error ? '<div class="atlas-notice" role="alert"><span>' + esc(errorText(data.error)) + '</span>' +
+        '<div class="atlas-actions">' + button('refresh', h('Refresh saved analyses'), active(data.job) ? 'disabled' : '', 'small') +
+        button('dismiss', h('Dismiss'), '', 'small ghost') + '</div></div>' : '') +
       coverage() + plan() + search() + lookup() +
       (tensors.length ? '<datalist id="exact-tensor-list">' +
         tensors.map(row => '<option value="' + esc(row.tensor) + '"></option>').join('') + '</datalist>' : '') +
-      (data.loading ? '<p class="caption" role="status">Loading exact analyses…</p>' : '') +
+      (data.loading ? '<p class="caption" role="status">' + h('Loading exact analyses…') + '</p>' : '') +
       '</div>';
   }
 
@@ -625,11 +667,11 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const profile = current.profile;
     const id = job.result?.id || job.progress?.task_id || current.preferred || current.scan?.id;
     if (job.status === 'succeeded' && job.result) {
-      const saved = count(job.result.added ?? job.result.completed ?? 0);
-      const checked = job.result.checked_now || 0;
-      current.notice = saved + ' new cases saved. ' +
-        (checked ? count(checked) + ' full forward cross-checks recorded. ' : '') +
-        (job.result.complete ? 'All eligible cases are complete.' : 'Continue this analysis to cover more weights.');
+      current.notice = {
+        saved: job.result.added ?? job.result.completed ?? 0,
+        checked: job.result.checked_now || 0,
+        complete: job.result.complete
+      };
     }
     if (id) {
       await chooseScan(id, {focus: !profile, keepPlan: false, run: job.result});
@@ -673,21 +715,21 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
   function number(text, label, min = 0, max = Number.MAX_SAFE_INTEGER, integer = true) {
     const n = Number(text);
     if (!String(text).trim() || !Number.isFinite(n) || n < min || n > max || (integer && !Number.isSafeInteger(n))) {
-      throw new Error('Enter ' + label + ' between ' + min + ' and ' + max + '.');
+      throw localError('Enter {field} between {min} and {max}.', {field: label, min, max});
     }
     return n;
   }
   function examplesNumbers(text, total) {
     if (!text.trim()) return undefined;
-    if (!/^\d+(\s*,\s*\d+)*$/.test(text.trim())) throw new Error('Separate example numbers with commas.');
+    if (!/^\d+(\s*,\s*\d+)*$/.test(text.trim())) throw localError('Separate example numbers with commas.');
     const indices = text.split(',').map(part => number(part, 'an example number', 1, total) - 1);
-    if (new Set(indices).size !== indices.length) throw new Error('Enter each example number once.');
+    if (new Set(indices).size !== indices.length) throw localError('Enter each example number once.');
     return indices;
   }
   function readAddress(text, indicesText) {
     const tensor = text.trim(), indices = indicesText.trim();
-    if (!tensor) throw new Error('Enter the checkpoint tensor name.');
-    if (indices && !/^\d+(\s*,\s*\d+)*$/.test(indices)) throw new Error('Separate zero-based weight indices with commas.');
+    if (!tensor) throw localError('Enter the checkpoint tensor name.');
+    if (indices && !/^\d+(\s*,\s*\d+)*$/.test(indices)) throw localError('Separate zero-based weight indices with commas.');
     return {tensor, indices: indices ? indices.split(',').map(part => number(part, 'a weight index')) : []};
   }
   function settingsPayload(settings, exampleCount, priority = []) {
@@ -700,7 +742,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     if (settings.start.trim()) options.start = number(settings.start, 'a start offset');
     if (settings.stop.trim()) options.stop = number(settings.stop, 'an end offset', 1);
     if (options.stop != null && options.stop <= (options.start || 0)) {
-      throw new Error('The end offset must be greater than the start offset.');
+      throw localError('The end offset must be greater than the start offset.');
     }
     const workerCount = number(settings.workers, 'a worker count', 1, 1000000);
     const worker = number(settings.worker, 'a worker number', 1, workerCount);
@@ -719,11 +761,11 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     const draft = data.draft;
     const name = draft.name.trim();
     const examples = draft.examples.map(row => ({prompt: row.prompt, target: row.target, group: row.group.trim()}));
-    if (!name) throw new Error('Enter an analysis name.');
+    if (!name) throw localError('Enter an analysis name.');
     const missing = examples.findIndex(row => !row.group || !row.target.trim());
     if (missing >= 0) {
       openExamples(missing);
-      throw new Error('Add a behavior and target continuation to example ' + (missing + 1) + '.');
+      throw localError('Add a behavior and target continuation to example {n}.', {n: missing + 1});
     }
     const options = settingsPayload(draft, examples.length, data.priority);
     return submitJob('atlas_exact', {
@@ -780,14 +822,18 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
     if (!file) return;
     const current = data;
     try {
-      if (file.size > 4 * 1024 * 1024) throw new Error('Choose an examples file smaller than 4 MB.');
-      const json = JSON.parse(await file.text());
+      if (file.size > 4 * 1024 * 1024) throw localError('Choose an examples file smaller than 4 MB.');
+      const raw = await file.text();
+      let json;
+      try { json = JSON.parse(raw); } catch {
+        throw localError('The examples file contains invalid JSON.');
+      }
       const rows = Array.isArray(json) ? json : json?.examples;
       if (!Array.isArray(rows) || rows.length < 1 || rows.length > maxExamples ||
           rows.some(row => !row || typeof row.prompt !== 'string' || row.prompt.length > 8192 ||
             typeof row.target !== 'string' || !row.target.trim() || row.target.length > 2048 ||
             typeof row.group !== 'string' || !row.group.trim() || row.group.length > 80)) {
-        throw new Error('Provide 1–128 examples with prompt, target and group fields.');
+        throw localError('Provide 1–128 examples with prompt, target and group fields.');
       }
       if (current !== data) return;
       current.draft.examples = editingExamples(rows);

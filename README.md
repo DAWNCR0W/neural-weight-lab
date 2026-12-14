@@ -1,11 +1,15 @@
 ![Neural Weight Lab — Edit one weight. See the answer change.](docs/images/banner.svg)
 
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+
 [![Verification](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)
 [Quick start](#quick-start) · [Models](#bring-a-model) · [Quantization](#convert-quantized-weights) · [AI and MCP](#work-with-an-ai-assistant) · [Research](#how-it-works) · [Full reference](docs/workbench-reference.md)
 
 # Neural Weight Lab
 
 **Which weight changes the next word?** Pick a sentence, click a predicted token and try a new value. Weight Studio runs the model again, shows the new answer and checks what happened to other prompts. Apply one measured edit, undo it or export a separate checkpoint. The source weights stay intact.
+
+The workbench follows your browser language and defaults to English when there is no match. Use **Language** in the top bar to save a choice on this device or return to **Automatic**. English, Korean, Japanese, Simplified Chinese and Spanish are available offline. Share a localized link with `?lang=ja` or `?lang=zh-CN`. Changing language preserves prompts, model output and weight values. The optional AI assistant uses the selected language for new replies.
 
 ![Chrome recording of finding a weight, entering 0.50, comparing text, applying and undoing one edit](docs/images/weight-studio.gif)
 

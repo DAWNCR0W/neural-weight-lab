@@ -2,11 +2,11 @@
 
 ## Language
 
-Write all repository documentation, comments, UI text, errors, authored examples,
-test descriptions, commit messages, pull requests and release notes in English.
-Keep README files and all historical release documentation in English as well.
-Mathematical notation, standard identifiers and Unicode normalization fixtures
-remain valid when their surrounding documentation is English.
+Keep the English source README, localized editions, and application translations
+in sync. Use `en`, `ko`, `ja`, `zh-CN` and `es` for the workbench. See
+[the translation guide](CONTRIBUTING.md#translate-the-workbench) for the catalog
+format and tests. Maintain other documentation, comments, test descriptions,
+commit messages, pull requests and release notes in English.
 
 Do not silently translate an external benchmark input or relabel a measured
 output: that changes the experiment. Preserve pinned sources and document their

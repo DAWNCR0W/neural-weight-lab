@@ -28,6 +28,13 @@ _PROVIDERS = {
                "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"),
     "local": ("Local OpenAI-compatible", "qwen2.5:3b", None, None),
 }
+_RESPONSE_LANGUAGES = {
+    "en": "English",
+    "ko": "Korean",
+    "ja": "Japanese",
+    "zh-CN": "Simplified Chinese",
+    "es": "Spanish",
+}
 _MAX_BODY_BYTES = 48_000
 _MAX_RESPONSE_BYTES = 192_000
 _MAX_OUTPUT_TOKENS = 1800
@@ -132,7 +139,7 @@ class _Preview(_Data):
     provider: Literal["openai", "anthropic", "gemini", "local"]
     model: str | None = Field(default=None, max_length=104)
     task: Literal["design", "explain"]
-    language: Literal["ko", "en"]
+    language: Literal["en", "ko", "ja", "zh-CN", "es"]
     goal: str | None = Field(default=None, max_length=2048)
     include_text: bool = False
     evidence: _Evidence | None = None
@@ -273,8 +280,12 @@ def _prepare(data, entered_key=""):
         raise HTTPException(400, "Enter a valid model ID for the selected provider.")
     endpoint = _enabled_endpoint(provider, model)
     instructions, content = _content(data)
-    language = "English" if data.language == "en" else "Korean"
-    instructions += f" Write explanations in {language}, and preserve the intended language of generated examples."
+    language = _RESPONSE_LANGUAGES[data.language]
+    instructions += (
+        f" Write explanations, findings, limitations and draft notes in {language}."
+        " Keep prompt text, target continuations and comparison prompts in the language intended for the experiment."
+        " Preserve any literal prompt, token text or continuation you quote, including whitespace."
+    )
     content, redactions = _redactor()(content)
     if entered_key and _includes_key(content, entered_key):
         raise HTTPException(409, "Remove the API key from the request text, then preview again.")

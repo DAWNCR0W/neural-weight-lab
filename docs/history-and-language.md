@@ -1,11 +1,11 @@
 # Repository language and history
 
-The repository owner requested English throughout the project and explicitly
-authorized rewriting its public history. Maintained documents, UI labels,
-comments, authored examples, tests, commit messages, pull-request descriptions
-and release notes are English. The policy is recorded in [AGENTS.md](../AGENTS.md).
-The CI language guard detects accidental East Asian script regressions; it does
-not replace human review of English prose.
+The original English-language cleanup covered public history and the
+maintained project at the time. The workbench now supports five languages,
+and the root README links to four localized editions. The CI language
+guard allows localization files while continuing to flag unexpected East
+Asian script elsewhere. See [the contribution guide](../CONTRIBUTING.md#translate-the-workbench)
+for current translation and test instructions.
 
 ## Historical scope
 

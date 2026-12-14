@@ -55,3 +55,23 @@ Use the demo or a small synthetic checkpoint for a reproducible report.
 Keep local checkpoints, private prompts, session tokens, and exported
 model files out of commits and public issue attachments. For security
 reports, follow the [security policy](SECURITY.md).
+
+## Translate the workbench
+
+Use the globe in the top bar to test a language. A link such as
+`http://127.0.0.1:8765/?lang=es#studio` selects Spanish for that page.
+An explicit link takes precedence over the saved choice, then the browser
+language list. Automatic clears the saved choice. English is the fallback.
+
+Keep the English text as the key in `neural_weight_lab/static/i18n-*.js`.
+Provide four plain-text translations in the order `ko`, `ja`, `zh-CN`, `es`.
+Keep every named placeholder, such as `{count}`, in each translation.
+Translate at render time and escape dynamic text before inserting it into
+HTML. Leave prompts, literal examples, model output, tensor names, numeric
+inputs, protocol values and raw evidence untouched. New catalogs must be
+included in `static/index.html` before their consumers.
+
+Keep the language links, local heading anchors and executable examples in
+the five root README files in sync. After installing UI test dependencies,
+run `npm run test:i18n --prefix tests/ui` and `pytest tests/test_localization.py`.
+Use the browser smoke test to exercise a live switch with an edited draft.
