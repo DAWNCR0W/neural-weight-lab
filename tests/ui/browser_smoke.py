@@ -138,13 +138,38 @@ def main():
                 page.locator(".task-grid").wait_for()
                 page.get_by_role("button", name="Use dark theme").click()
                 checks.append("The selected theme survives reload and can be changed back")
+                # Release the actual inventory response between press and release. A
+                # background pane refresh must leave the sidebar and landmark mounted.
+                page.evaluate("""() => {
+                    const fetch = window.fetch.bind(window);
+                    window.fetch = async (...args) => {
+                      const result = await fetch(...args);
+                      if (args[0] === '/api/hub/library') {
+                        window.fetch = fetch;
+                        await new Promise(resolve => { window.releaseInventory = resolve; });
+                      }
+                      return result;
+                    };
+                }""")
                 navigate("library")
+                page.wait_for_function("typeof window.releaseInventory === 'function'")
                 page.locator("#library-local").click()
                 page.locator("#library-open-path").wait_for()
                 page.locator("#library-hub").click()
                 page.locator("#library-query").wait_for()
-                navigate("convert")
+                page.locator('.side-nav [data-tab="convert"]').hover()
+                page.mouse.down()
+                page.evaluate("""() => {
+                    window.libraryPanel = document.querySelector('#library-root');
+                    window.releaseInventory();
+                }""")
+                page.wait_for_function("!window.libraryPanel.isConnected", timeout=10000)
+                page.evaluate("delete window.libraryPanel; delete window.releaseInventory")
+                page.mouse.up()
                 page.locator("#convert-source").wait_for()
+                idle()
+                assert page.locator("#main").evaluate("element => element === document.activeElement")
+                checks.append("A delayed model inventory response preserves an in-progress navigation click")
                 navigate("studio")
                 page.locator("#ws-run").click()
                 page.locator("#ws-apply:enabled").wait_for()

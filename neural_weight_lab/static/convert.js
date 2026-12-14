@@ -79,7 +79,6 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
   }
 
   function choose(path) {
-    if (/-ko(?:$|-)/.test(location.hash)) sessionStorage.setItem('nwl-convert-ko', 'true');
     if (!path || pending || (job && !stopped(job))) return;
     applySource(path);
   }

@@ -1,5 +1,5 @@
 /* Download a pinned model snapshot, then open, convert, or manage the local copy. */
-window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, loadModels, convertModel}) {
+window.NWLLibrary = function ({api, state, esc, icon, render, renderShell=render, toast, openModel, loadModels, convertModel}) {
   const korean = {
     "Model library": "\ubaa8\ub378 \ub77c\uc774\ube0c\ub7ec\ub9ac",
     "Find and download": "\ubaa8\ub378 \ucc3e\uae30 \ubc0f \ub2e4\uc6b4\ub85c\ub4dc",
@@ -635,7 +635,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     switch (value) {
       case 'language':
         state.uiKo=ko=!ko;
-        return paint();
+        return renderShell();
       case 'hub': case 'local':
         return selectPane(value);
       case 'review': {

@@ -75,8 +75,8 @@ const studio = window.NWLStudio({api, state, esc, icon, render, toast, action, r
   openAssistant:(mode,report,language)=>assistant.open(mode,report,language)});
 const assistant = window.NWLAssistant({api,state,esc,icon,render,toast,
   onPlan:async plan=>{studio.setPlan(plan);await setTab('studio');}});
-const converter = window.NWLConvert({api,state,esc,icon,render,toast,action,openModel,loadModels,setTab});
-const library = window.NWLLibrary({api,state,esc,icon,render,toast,action,openModel,loadModels,setTab,
+const converter = window.NWLConvert({api,state,esc,icon,render:()=>renderPane('convert'),toast,action,openModel,loadModels,setTab});
+const library = window.NWLLibrary({api,state,esc,icon,render:()=>renderPane('library'),renderShell:render,toast,action,openModel,loadModels,setTab,
   convertModel:path=>{converter.choose(path);return setTab('convert');}});
 async function openStudio(weight, examples) {
   studio.choose(weight, examples);
@@ -507,6 +507,21 @@ function setTheme(theme) {
 try{setTheme(localStorage.getItem('nwl-theme')==='light'?'light':'dark');}catch{setTheme('dark');}
 
 
+// Background refreshes must not detach a sidebar button between pointerdown
+// and click, or replace the main landmark while it holds keyboard focus.
+function renderPane(tab) {
+  if(state.tab!==tab)return;
+  const selector=tab==='library'?'#library-root':'.convert-page';
+  const root=$(selector);
+  if(!root)return;
+  const pane=tab==='library'?library:converter;
+  const focused=root.contains(document.activeElement)?focusSnapshot():null;
+  root.querySelectorAll('details[data-disclosure]').forEach(node=>{state.disclosures[node.dataset.disclosure]=node.open;});
+  root.outerHTML=pane.view();
+  $(selector).querySelectorAll('details[data-disclosure]').forEach(node=>{node.open=Boolean(state.disclosures[node.dataset.disclosure]);});
+  pane.bind();
+  restoreFocus(focused);
+}
 function render() {
   if(!state.server||!$('#app'))return;
   const focused=focusSnapshot();
