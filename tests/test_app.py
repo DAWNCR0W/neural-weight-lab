@@ -91,6 +91,68 @@ def test_failed_open_preserves_current_workspace(client):
     assert client.get("/api/state").json()["session_id"] == initial["session_id"]
 
 
+def test_empty_model_context_prevents_a_second_tab_from_replacing_the_first_open(client):
+    empty = {"session_id": None, "revision": None}
+    request = {"path": "sample.safetensors", **empty}
+    opened = client.post("/api/open", json=request)
+    assert opened.status_code == 200, opened.text
+    assert client.post("/api/open", json=request).status_code == 409
+    assert client.post("/api/demo", json=empty).status_code == 409
+    assert client.get("/api/state").json()["session_id"] == opened.json()["session_id"]
+    assert not (client.app.state.lab.models_dir / "tiny-demo").exists()
+
+
+@pytest.mark.parametrize("replace_checkpoint", [False, True], ids=["new-revision", "new-session"])
+def test_model_context_rejects_edits_saves_and_switches_from_a_stale_tab(client, replace_checkpoint):
+    first = open_sample(client)
+    initial = {"session_id": first["session_id"], "revision": 0}
+    edit = {"tensor": "layer.weight", "indices": [1, 2], "value": 0.125}
+    assert client.post("/api/edit", json={**edit, **initial}).status_code == 200
+    revision_one = {**initial, "revision": 1}
+    patch = client.get("/api/patch", params=revision_one)
+    assert patch.status_code == 200, patch.text
+    assert patch.json()["edits"]
+
+    active = first
+    if replace_checkpoint:
+        reopened = client.post("/api/open", json={"path": "sample.safetensors", **revision_one})
+        assert reopened.status_code == 200, reopened.text
+        active = reopened.json()
+    current = {"session_id": active["session_id"], "revision": 0 if replace_checkpoint else 1}
+
+    for endpoint, payload in (
+        ("edit", edit),
+        ("transform", {"tensor": "layer.weight", "operation": "add", "value": 5}),
+        ("patch", {"patch": patch.json()}),
+        ("export", {"name": "stale.safetensors"}),
+        ("open", {"path": "sample.safetensors"}),
+        ("demo", {}),
+    ):
+        rejected = client.post(f"/api/{endpoint}", json={**payload, **initial})
+        assert rejected.status_code == 409, (endpoint, rejected.text)
+        assert "Refresh the workspace" in rejected.json()["detail"]
+    assert client.get("/api/patch", params=initial).status_code == 409
+    assert not (client.app.state.lab.exports_dir / "stale.safetensors").exists()
+
+    final = client.get("/api/state").json()
+    assert (final["session_id"], final["model"]["revision"]) == (current["session_id"], current["revision"])
+    exported = client.post("/api/export", json={"name": "current.safetensors", **current})
+    assert exported.status_code == 200, exported.text
+    saved = client.app.state.lab.exports_dir / "current.safetensors"
+    assert load_file(str(saved))["layer.weight"][1, 2] == (8 if replace_checkpoint else 0.125)
+
+
+@pytest.mark.parametrize("partial", [{"session_id": "current"}, {"revision": 0},
+                                     {"session_id": None, "revision": 0}])
+def test_model_context_rejects_a_partial_guard(client, partial):
+    opened = open_sample(client)
+    denied = client.post("/api/export", json={"name": "partial.safetensors", **partial})
+    assert denied.status_code == 422, denied.text
+    query = {key: value for key, value in partial.items() if value is not None}
+    assert client.get("/api/patch", params=query).status_code == 422
+    assert client.get("/api/state").json()["session_id"] == opened["session_id"]
+
+
 def test_experiment_evidence_persists_across_restart(client):
     pytest.importorskip("torch")
     demo = client.post("/api/demo", json={})

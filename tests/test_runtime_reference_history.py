@@ -62,6 +62,11 @@ def read_v09_attempt01_archive(release, root):
         release.V09_ATTEMPT01_COMMIT, release.V09_ATTEMPT01_BYTES, release.V09_ATTEMPT01_SHA256)
 
 
+def read_v09_attempt02_archive(release, root):
+    return release._read_source_archive(root, release.V09_ATTEMPT02_ARCHIVE, "0.9.0",
+        release.V09_RELEASE_COMMIT, release.V09_ATTEMPT02_BYTES, release.V09_ATTEMPT02_SHA256)
+
+
 @pytest.fixture
 def v09_history(tmp_path):
     release = load_script("prepare_release")
@@ -160,6 +165,69 @@ def test_v09_attempt01_decompression_stays_bounded_and_single_stream(v09_history
     replace_transport(release, root, compressed, release.V09_ATTEMPT01_ARCHIVE)
     with pytest.raises(ValueError, match="archive changed"):
         release.verify_v09_attempt01_history(root)
+
+
+@pytest.fixture
+def v09_published_history(tmp_path):
+    release = load_script("prepare_release")
+    content, transport = read_v09_attempt02_archive(release, ROOT)
+    names = set(json.loads(content)["records"]) | transport
+    for name in names:
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    return release, tmp_path, names
+
+
+def test_v09_published_archive_validates_without_its_original_checkout(v09_published_history):
+    release, root, names = v09_published_history
+    source = root / "neural_weight_lab/static/styles.css"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"/* Deliberately different development source. */\n")
+    assert release.verify_v09_attempt02_history(root) == names
+
+
+@pytest.mark.parametrize("name", [
+    "docs/evidence/v0.9.0-runtime-gpt2.json",
+    "docs/evidence/v0.9.0-browser-report.json",
+    "docs/evidence/v0.9.0-workflow-artifacts.json",
+    "docs/v0.9-runtime-reference.md",
+])
+def test_v09_published_records_remain_immutable(v09_published_history, name):
+    release, root, _ = v09_published_history
+    path = root / name
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="immutable v0.9 attempt02 observation changed"):
+        release.verify_v09_attempt02_history(root)
+
+
+def test_v09_published_archive_rejects_missing_transport_part(v09_published_history):
+    release, root, _ = v09_published_history
+    (root / release.V09_ATTEMPT02_ARCHIVE).with_suffix(".part01.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        release.verify_v09_attempt02_history(root)
+
+
+def test_development_version_cannot_produce_a_release_marker(tmp_path, monkeypatch):
+    release = load_script("prepare_release")
+    monkeypatch.setattr(release, "__file__", str(tmp_path / "scripts/prepare_release.py"))
+    (tmp_path / "pyproject.toml").write_text(
+        f'[project]\nversion = "{release.DEVELOPMENT_VERSION}"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="stable numeric version"):
+        release.main()
+    archive = tmp_path / "dist/release-version.txt"
+    assert not archive.exists()
+    archive.parent.mkdir()
+    archive.write_text("0.9.0\n", encoding="utf-8")
+    module = tmp_path / "neural_weight_lab/__init__.py"
+    module.parent.mkdir()
+    module.write_text(f'__version__ = "{release.DEVELOPMENT_VERSION}"\n', encoding="utf-8")
+    notes = tmp_path / "docs/releases/v0.9.0.md"
+    notes.parent.mkdir(parents=True)
+    notes.write_bytes((ROOT / "docs/releases/v0.9.0.md").read_bytes())
+    with pytest.raises(ValueError, match="without stable release metadata"):
+        release.main(allow_development=True)
+    assert archive.read_text(encoding="utf-8") == "0.9.0\n"
 
 
 def test_transport_reconstructs_exact_historical_bytes_below_publication_chunk_limit(history):

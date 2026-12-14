@@ -6,14 +6,14 @@ and apply it as one reversible operation. A native MoE checkpoint has a
 and the same preview/apply controls.
 
 The [desktop capture](images/v0.9.0-expert-desktop.png) and
-[mobile capture](images/v0.9.0-expert-mobile.png) show the actual rendered
+[mobile capture](images/v0.9.0-expert-mobile.png) show the v0.9.0 release
 workbench using a small untrained Qwen3-MoE checkpoint. They illustrate controls
 and exact numerical scope, not language quality or semantic expert identities.
 
 ## First manual edit
 
 1. Open a complete local SafeTensors checkpoint on **Start**, then choose
-   **Browse experts and weights**. Inspection and manual editing do not require
+   **Inspect weights**. Inspection and manual editing do not require
    loading the model for inference.
 2. Choose a layer, an expert, and a component. **Output weights** is the initial
    component. **Input expansion** and **Input gate** are also available.
@@ -104,9 +104,11 @@ same search and selection behavior is available in Guided edit.
 
 ## Advanced controls and recovery
 
-Tensor names, exact matrix coordinates, statistics and immediate direct edits
-remain in collapsed sections. The main path keeps selection, preview and apply
-visible. On narrow screens the edit controls precede the matrix.
+Use **Weight indices** to move to a zero-based tensor coordinate such as
+`2, 3, 18`. The matrix flattens leading dimensions into rows. The selected
+weight readout keeps the original indices and the full value. On narrow
+screens, inspect the matrix first or use **Edit settings** to jump directly to
+the preview controls. Statistics and direct edits are in separate disclosures.
 
 If another tab changes the model or revision, a stale Apply is rejected. The UI
 refreshes its numerical state without retrying the mutation. Reopening a model

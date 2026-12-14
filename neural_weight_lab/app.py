@@ -85,15 +85,49 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+SessionId = Annotated[str, Field(min_length=1, max_length=128, strict=True)]
+ModelContext = tuple[str | None, int | None]
+
+
+class ModelContextInput(Input):
+    session_id: SessionId | None = None
+    revision: int | None = Field(default=None, ge=0, strict=True)
+
+    @model_validator(mode="after")
+    def complete_context(self):
+        fields = self.model_fields_set & {"session_id", "revision"}
+        if fields and (len(fields) != 2 or (self.session_id is None) != (self.revision is None)):
+            raise ValueError("Supply both session_id and revision, or set both to null to expect no open checkpoint.")
+        return self
+
+    def model_context(self) -> ModelContext | None:
+        if "session_id" in self.model_fields_set:
+            return self.session_id, self.revision
+        return None
+
+
 class OpenInput(Input):
     path: str = Field(min_length=1, max_length=4096)
 
 
-class EditInput(Input):
+class SwitchInput(OpenInput, ModelContextInput):
+    pass
+
+
+class RevisionInput(Input):
+    session_id: SessionId | None = None
+    revision: int = Field(ge=0)
+
+    def model_context(self) -> ModelContext | None:
+        if "session_id" in self.model_fields_set:
+            return self.session_id, self.revision
+        return None
+
+
+class EditInput(RevisionInput):
     tensor: str = Field(min_length=1, max_length=2048)
     indices: list[Annotated[int, Field(ge=0, strict=True)]] = Field(max_length=32)
     value: FiniteFloat
-    revision: int = Field(ge=0)
 
 
 class Window(Input):
@@ -104,10 +138,9 @@ class Window(Input):
     cols: int = Field(default=1, ge=1, le=256)
 
 
-class TransformInput(Window):
+class TransformInput(Window, RevisionInput):
     operation: Literal["scale", "add", "zero"]
     value: FiniteFloat = 0
-    revision: int = Field(ge=0)
 
     @model_validator(mode="before")
     @classmethod
@@ -155,11 +188,11 @@ class HistoryInput(Input):
         return self
 
 
-class PatchInput(Input):
+class PatchInput(ModelContextInput):
     patch: dict[str, Any]
 
 
-class ExportInput(Input):
+class ExportInput(ModelContextInput):
     name: str = Field(min_length=1, max_length=96)
 
 
@@ -247,6 +280,7 @@ class Lab:
         self.work_dir = work_dir.expanduser().resolve()
         self.exports_dir = self.work_dir / "exports"
         self.journal_dir = self.work_dir / "experiments"
+        self._journal_summaries: dict[Path, tuple[tuple[int, ...], dict]] = {}
         self.snapshots_dir = self.work_dir / "snapshots"
         self.sae_dir = self.work_dir / "sae"
         if any(path.is_symlink() for path in (self.exports_dir, self.journal_dir, self.snapshots_dir, self.sae_dir)):
@@ -303,6 +337,12 @@ class Lab:
         if self.workspace is None:
             raise HTTPException(409, "Open a checkpoint first.")
         return self.workspace
+
+    def check_model_context(self, expected: ModelContext | None) -> None:
+        """Reject a stale view while the caller holds the workspace lock."""
+        current = (self.session_id, self.workspace.revision if self.workspace else None)
+        if expected is not None and expected != current:
+            raise HTTPException(409, "The model session or revision changed. Refresh the workspace before retrying.")
 
     def require_runtime(self) -> ResearchRuntime:
         self.require_workspace()
@@ -386,6 +426,56 @@ class Lab:
             except (OSError, ValueError):
                 continue
         return records
+
+    def experiment_summaries(self) -> list[dict]:
+        """Read each changed journal file once and keep only list metadata."""
+        previous = self._journal_summaries
+        summaries = {}
+        for path in sorted(self.journal_dir.glob("*.json"), reverse=True)[:MAX_EXPERIMENTS]:
+            try:
+                if path.is_symlink():
+                    continue
+                stat = path.stat()
+                if stat.st_size > MAX_EXPERIMENT_BYTES:
+                    continue
+                stamp = (stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, stat.st_ino)
+                cached = previous.get(path)
+                if cached is not None and cached[0] == stamp:
+                    summaries[path] = cached
+                    continue
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, RecursionError):
+                continue
+            if not isinstance(record, dict):
+                continue
+            record_id = record.get("id")
+            if not isinstance(record_id, str) or not re.fullmatch(r"[a-f0-9]{32}", record_id):
+                continue
+            if not path.name.endswith(f"_{record_id}.json"):
+                continue
+            summary = {key: record[key][:4096] for key in (
+                "id", "kind", "created_at", "session_id", "checkpoint", "app_version", "weight_snapshot_sha256"
+            ) if isinstance(record.get(key), str)}
+            revision = record.get("model_revision")
+            if type(revision) is int and 0 <= revision <= 2**53 - 1:
+                summary["model_revision"] = revision
+            result = record.get("result")
+            if isinstance(result, dict):
+                summary["result"] = {key: result[key] for key in ("mean_score", "actual_change", "absolute_error")
+                                     if type(result.get(key)) in (int, float) and abs(result[key]) <= 1e300}
+            summaries[path] = (stamp, summary)
+        self._journal_summaries = summaries
+        return [item[1] for item in summaries.values()]
+
+    def experiment_file(self, record_id: str) -> Path:
+        if re.fullmatch(r"[a-f0-9]{32}", record_id):
+            for path in self.journal_dir.glob(f"*_{record_id}.json"):
+                try:
+                    if not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_EXPERIMENT_BYTES:
+                        return path
+                except OSError:
+                    continue
+        raise FileNotFoundError("Experiment record was not found.")
 
 
 def create_app(
@@ -506,13 +596,15 @@ def create_app(
             return lab.require_runtime().compatibility()
 
     @app.post("/api/open")
-    def open_model(data: OpenInput):
+    def open_model(data: SwitchInput):
         with lab.idle():
+            lab.check_model_context(data.model_context())
             return lab.open(data.path)
 
     @app.post("/api/demo")
-    def demo():
+    def demo(data: ModelContextInput | None = None):
         with lab.idle():
+            lab.check_model_context(data.model_context() if data else None)
             return lab.demo()
 
     @app.get("/api/tensors")
@@ -579,11 +671,13 @@ def create_app(
     @app.post("/api/edit")
     def edit(data: EditInput):
         with lab.idle():
+            lab.check_model_context(data.model_context())
             return mutation_result(lab.require_workspace().edit(data.tensor, data.indices, data.value, data.revision))
 
     @app.post("/api/transform")
     def transform(data: TransformInput):
         with lab.idle():
+            lab.check_model_context(data.model_context())
             return mutation_result(lab.require_workspace().transform(data.tensor, data.operation, data.value,
                 data.row, data.col, data.rows, data.cols, expected_revision=data.revision))
 
@@ -612,13 +706,18 @@ def create_app(
             return {"history": lab.require_workspace().history()}
 
     @app.get("/api/patch")
-    def patch():
+    def patch(session_id: str | None = Query(default=None, min_length=1, max_length=128),
+              revision: int | None = Query(default=None, ge=0)):
+        if (session_id is None) != (revision is None):
+            raise HTTPException(422, "Supply both session_id and revision to download a specific model revision.")
         with lab.readable():
+            lab.check_model_context((session_id, revision) if session_id is not None else None)
             return JSONResponse(lab.require_workspace().patch(), headers={"Content-Disposition": 'attachment; filename="weight-patch.json"'})
 
     @app.post("/api/patch")
     def import_patch(data: PatchInput):
         with lab.idle():
+            lab.check_model_context(data.model_context())
             return mutation_result(lab.require_workspace().apply_patch(data.patch))
 
     @app.post("/api/export")
@@ -626,6 +725,7 @@ def create_app(
         if not SAFE_NAME.fullmatch(data.name) or ".." in data.name:
             raise ValueError("Export name must use letters, digits, dots, hyphens or underscores without '..'.")
         with lab.idle():
+            lab.check_model_context(data.model_context())
             destination = _inside(lab.exports_dir.resolve(), data.name)
             result = lab.require_workspace().export(destination)
             return result if isinstance(result, dict) else {"path": str(result)}
@@ -700,13 +800,21 @@ def create_app(
                 "journal_warning": journal_warning})
 
     @app.get("/api/experiments")
-    def experiments():
-        return {"experiments": lab.experiments(), "limit": MAX_EXPERIMENTS}
+    def experiments(view: Literal["full", "summary"] = "full"):
+        records = lab.experiment_summaries() if view == "summary" else lab.experiments()
+        return {"experiments": records, "limit": MAX_EXPERIMENTS}
 
     @app.get("/api/experiments/export")
     def export_experiments():
         return JSONResponse({"app_version": __version__, "experiments": lab.experiments()},
             headers={"Content-Disposition": 'attachment; filename="experiments.json"'})
+
+    @app.get("/api/experiments/{record_id}")
+    def experiment_record(record_id: str, download: bool = False):
+        path = lab.experiment_file(record_id)
+        filename = f"neural-weight-lab-experiment-{record_id}.json" if download else None
+        return FileResponse(path, media_type="application/json", filename=filename,
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/snapshots/{snapshot_id}")
     def snapshot(snapshot_id: str):

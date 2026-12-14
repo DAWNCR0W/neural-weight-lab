@@ -1,0 +1,7 @@
+{
+  "schema": "nwl-development-runtime-predeclaration-v1",
+  "scope": "Repeated engineering observations on a development checkout",
+  "protocol": "Use the pinned models, authored inputs, scoring, token limits, edit coordinates, and restoration checks from the v0.9 engineering protocol.",
+  "source_freeze": "Save the development version, packages, model asset hashes, and complete executed source before model loading. Record the actual observed outputs and any failed checks.",
+  "publication": "Development records have their own schema and attempt identity. Every stable release requires its own release-bound evidence."
+}

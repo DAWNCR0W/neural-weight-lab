@@ -1,6 +1,6 @@
 # Task-oriented web workflows
 
-The v0.9 interface keeps weight editing and research in one local workspace. Its
+The development interface keeps weight editing and research in one local workspace. Its
 primary routes are **Start**, **Weights**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
@@ -10,6 +10,44 @@ It shows the exact cell/window scope, then offers **Undo this change** and
 **Compare effects**. Dense models use the same preview controls with a tensor
 selector. See [expert editing](expert-workbench.md) for the supported layouts,
 numeric limits and distinction between checkpoint identities and abilities.
+
+## Working with a local session
+
+Choose **Inspect weights** on Start. The small matrix uses the current window
+and scales intensity by its largest absolute value. It does not indicate which
+weights matter for a task. The theme preference stays in this browser. Weight
+changes stay on the local server until the model is replaced or the server stops.
+
+**Change model** takes you directly to checkpoint selection. Checking the
+requirements leaves your session intact. The browser sends the observed model
+session and revision when opening a model, editing, importing, or exporting.
+If a different tab changes the workspace first, the server rejects the stale
+request. Reload the workspace and review the active model before trying again.
+A reload can discard unsent form drafts. Older API clients can omit the context.
+This remains a single-user workspace.
+
+**Compare effects** keeps original and edited outputs next to each other.
+Filter the review by changed output, improvement, regression or missing
+measurements. For generated answers, you can also find rows that reached
+the token limit. A filter only changes what is displayed. Download the
+original result for the complete evidence.
+
+**Guided edit** shows the measured change and the required threshold for each
+check. If you change a draft after measuring, you can restore the submitted
+settings for that proposal while its session and revision are current.
+When a job status update fails, retry it from the job panel before resubmitting.
+Queued cancellation and restoration of temporary edits take different amounts
+of time.
+
+**Saved results** searches record metadata, including checkpoint, type, session,
+revision and record ID. The list loads bounded summaries. Expanding a JSON
+preview fetches the individual report. Use **Download full record** for the
+complete file, including values beyond a truncated preview.
+
+**Export and history** shows the last exported revision in this browser tab.
+Choosing a patch displays the file and entry count. Cancel keeps the workspace
+unchanged. **Check and apply** validates the source fingerprint and every
+entry on the server. A patch download does not confirm a checkpoint export.
 
 ## Main flows
 
@@ -275,7 +313,7 @@ separate from a complete aggregate, as does interrupted task-suite evidence.
 
 Errors are shown inline as well as in dismissible notifications. Open disclosures
 and focus in identified input fields survive ordinary redraws. The matrix has a
-single tab stop with arrow, Home, and End navigation. These provisions still
+single tab stop. Arrows move across window boundaries. Home and End go to row edges, Ctrl or Command with Home or End goes to tensor edges, and Page Up or Page Down moves by a window. These provisions still
 require rendered browser and assistive-technology evaluation on target devices.
 
 ## Reproduce the functional checks
@@ -341,11 +379,11 @@ temporary offline demo and does not use a user's running workspace or substitute
 API responses. A missing browser or failed assertion is a test failure, not a
 skip or a successful visual check.
 
-The runner checks Start, Weights, Compare effects and Guided edit at 1440, 768,
+The runner checks all seven navigation routes and the expert preview at 1440, 768,
 390 and 320 CSS pixels, including document overflow, native form submission,
 actual rounded edits/undo, coordinate keyboard navigation, draft preservation,
 measured answer details and mobile-menu Escape behavior. It writes `report.json`,
-`server.log` and eight desktop/mobile screenshots for review. Screenshot creation
+`server.log` and seventeen desktop/mobile screenshots for review. Screenshot creation
 is not itself a visual-quality judgment; inspect the retained images separately.
 These are headless Chromium viewport checks, not physical-device, Safari,
 Firefox, touch-assistive or screen-reader verification.

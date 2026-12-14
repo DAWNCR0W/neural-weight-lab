@@ -89,10 +89,10 @@ Google Chrome. Browser absence and assertion failures exit nonzero.
 The test launches a temporary real FastAPI/PyTorch demo and native Qwen3-MoE
 checkpoint. It makes and undoes rounded edits, selects an actual expert, checks
 exact partial-window and single-coordinate changes, compares generated answers,
-and checks four common routes plus expert preview at 1440, 768, 390 and 320
+and checks seven workspace routes plus expert preview at 1440, 768, 390 and 320
 CSS-pixel widths. It checks page overflow, drafts, keyboard focus, native forms,
 answer details and mobile menu dismissal. It saves a JSON report, server log and
-eleven full-page screenshots at desktop/mobile widths. Original SafeTensors
+seventeen full-page screenshots at desktop/mobile widths. Original SafeTensors
 hashes and an empty final overlay are required.
 
 It does not compare pixels against a golden screenshot, certify accessibility,

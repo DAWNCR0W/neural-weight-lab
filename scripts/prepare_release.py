@@ -4,6 +4,7 @@ Run with Python 3.11+ after python -m build. No project imports or downloads.
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import base64
 import binascii
@@ -49,6 +50,7 @@ V08_SOURCE_ARCHIVE = "docs/evidence/v0.8.0-runtime-source-archive.json"
 V08_SOURCE_ARCHIVE_SHA256 = "11a357d3bbee985a106c69b0630dfe03d9a0fa06b18a200835c13a5ab17878b5"
 V08_SOURCE_ARCHIVE_BYTES = 940_864
 V08_SOURCE_PART_BYTES = 128_000
+DEVELOPMENT_VERSION = "0.10.0.dev0"
 
 
 def _read_source_archive(root, manifest_path, version, source_ref, expected_bytes, expected_hash):
@@ -149,6 +151,47 @@ def verify_v09_attempt01_history(root):
     return required
 
 
+V09_ATTEMPT02_ARCHIVE = "docs/evidence/v0.9.0-attempt02-source-archive.json"
+V09_RELEASE_COMMIT = "28da4e5f24a8ef1b5c3ca42c99f14decbac82078"
+V09_ATTEMPT02_BYTES = 1_040_906
+V09_ATTEMPT02_SHA256 = "bad8d25528d9674b9e68f1c3017951d46f99d3805b4d8e23c0a66d1e7e57b2a6"
+
+
+def verify_v09_attempt02_history(root):
+    """Verify the published v0.9.0 run against its frozen sources and records."""
+    root = Path(root)
+    content, required = _read_source_archive(root, V09_ATTEMPT02_ARCHIVE, "0.9.0",
+        V09_RELEASE_COMMIT, V09_ATTEMPT02_BYTES, V09_ATTEMPT02_SHA256)
+    archive = _BUNDLE_MODULE._json(content)
+    if (archive.get("schema") != "nwl-retained-runtime-source-v1"
+            or archive.get("version") != "0.9.0" or archive.get("source_ref") != V09_RELEASE_COMMIT):
+        raise ValueError("Historical v0.9 attempt02 source identity is invalid")
+    for name, expected in archive["records"].items():
+        retained = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
+        if len(retained) != expected["bytes"] or _BUNDLE_MODULE.digest(retained) != expected["sha256"]:
+            raise ValueError("An immutable v0.9 attempt02 observation changed: " + name)
+        required.add(name)
+    sources = {}
+    for name, entry in archive["files"].items():
+        value = entry["content"].encode("utf-8")
+        actual = _BUNDLE_MODULE.digest(value)
+        if len(value) != entry["bytes"] or actual != entry["sha256"]:
+            raise ValueError("A retained v0.9 attempt02 source changed: " + name)
+        sources[name] = actual
+    if len(sources) != 45:
+        raise ValueError("The complete v0.9 attempt02 inventory must remain available")
+    historical = RuntimeReferenceContract("0.9.0", "v09",
+        str(root / _V09_CONTRACT.DECLARATION), _V09_CONTRACT.SCRIPT_FILES,
+        attempt=_V09_CONTRACT.ATTEMPT)
+    for model in _V09_CONTRACT.MODELS:
+        name = f"docs/evidence/v0.9.0-runtime-{model}.json"
+        record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
+        if record.get("model_key") != model or record.get("plan", {}).get("source_code_sha256") != sources:
+            raise ValueError("A v0.9 attempt02 record differs from its original complete source freeze")
+        historical.verify_record(record)
+    return required
+
+
 def verify_v08_history(root, *, archived=False):
     """Keep completed and failed v0.8 provenance valid without relabeling it."""
     root = Path(root)
@@ -209,22 +252,27 @@ def verify_v08_history(root, *, archived=False):
     return required
 
 
-def main():
+def main(*, allow_development=False):
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     version = project["version"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    development = allow_development and version == DEVELOPMENT_VERSION
+    if not development and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Release automation requires a stable numeric version.")
+    reference_version = "0.9.0" if development else version
     module = ast.parse((root / "neural_weight_lab/__init__.py").read_text(encoding="utf-8"))
     declared = [ast.literal_eval(node.value) for node in module.body
                 if isinstance(node, ast.Assign)
                 and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)]
     if declared != [version]:
         raise ValueError("Package and runtime versions disagree.")
-    notes = root / "docs" / "releases" / f"v{version}.md"
+    notes = root / "docs" / "releases" / f"v{reference_version}.md"
     if not notes.is_file() or len(notes.read_text(encoding="utf-8").strip()) < 100:
         raise ValueError("Concrete versioned release notes are required.")
     dist = root / "dist"
+    if development and any((dist / name).exists() or (dist / name).is_symlink()
+                           for name in ("release-version.txt", "SHA256SUMS.txt")):
+        raise ValueError("Verify development builds in a dist directory without stable release metadata.")
     wheel = dist / f"neural_weight_lab-{version}-py3-none-any.whl"
     source = dist / f"neural_weight_lab-{version}.tar.gz"
     binaries = set(dist.glob("*.whl")) | set(dist.glob("*.tar.gz"))
@@ -243,7 +291,7 @@ def main():
             if archive.read(name) != (root / name).read_bytes():
                 raise ValueError(f"Wheel file differs from this checkout: {name}")
     prefix = f"neural_weight_lab-{version}/"
-    required = {prefix + "docs/releases/v" + version + ".md",
+    required = {prefix + "docs/releases/v" + reference_version + ".md",
                 prefix + "pyproject.toml", prefix + "MANIFEST.in", prefix + "README.md", prefix + "LICENSE",
                 prefix + "docs/real-model-validation.md",
                 prefix + "docs/validation-v0.3.md",
@@ -316,12 +364,12 @@ def main():
                 prefix + "scripts/run_linked_reference.py",
                 prefix + ".github/workflows/linked-reference.yml",
                 prefix + "scripts/archive_reference_artifacts.py",
-                prefix + f"docs/evidence/v{version}-workflow-artifacts.json",
+                prefix + f"docs/evidence/v{reference_version}-workflow-artifacts.json",
                 prefix + "scripts/check_repository_language.py",
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}
     evidence_root = root / "docs" / "evidence"
-    if version in {"0.8.0", "0.9.0"}:
+    if reference_version in {"0.8.0", "0.9.0"}:
         required.update(prefix + name for name in (
             "docs/evidence/v0.8.0-runtime-predeclaration.json", "docs/validation-v0.8.md",
             "docs/v0.8-runtime-reference.md", "docs/v0.8-research-sources.md",
@@ -330,8 +378,8 @@ def main():
             "tests/ui/browser_smoke.py", "tests/ui/generation-diagnostics.mjs",
             "docs/evidence/v0.8.0-local-attempt01-gpt2.json",
             "docs/evidence/v0.8.0-local-attempt01-source-differences.json"))
-        required.update(prefix + name for name in verify_v08_history(root, archived=version == "0.9.0"))
-    if version == "0.9.0":
+        required.update(prefix + name for name in verify_v08_history(root, archived=reference_version == "0.9.0"))
+    if reference_version == "0.9.0":
         required.update(prefix + name for name in verify_v09_attempt01_history(root))
         required.update(prefix + name for name in (
             "docs/evidence/v0.9.0-runtime-predeclaration.json", "docs/validation-v0.9.md",
@@ -340,15 +388,21 @@ def main():
             "scripts/runtime_reference_runner.py", ".github/workflows/runtime-reference-v09.yml",
             "tests/expert_fixtures.py", "tests/ui/make_expert_model.py", "tests/ui/manual-weights.mjs",
             "scripts/publish_v09_reference_records.py", ".github/workflows/publish-v09-reference.yml"))
-        for model in _V09_CONTRACT.MODELS:
-            name = f"docs/evidence/v0.9.0-runtime-{model}.json"
-            record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
-            if record.get("model_key") != model:
-                raise ValueError("The current reference file has a mismatched model identity")
-            _V09_CONTRACT.verify_record(record, root)
-            required.add(prefix + name)
+        if development:
+            required.update(prefix + name for name in verify_v09_attempt02_history(root))
+            required.update(prefix + name for name in (
+                "scripts/archive_v09_sources.py", "docs/development-verification.md",
+                "scripts/validate_development_reference.py", "docs/evidence/development-runtime-predeclaration.json"))
+        else:
+            for model in _V09_CONTRACT.MODELS:
+                name = f"docs/evidence/v0.9.0-runtime-{model}.json"
+                record = _BUNDLE_MODULE._json(_BUNDLE_MODULE.read_regular(root / name))
+                if record.get("model_key") != model:
+                    raise ValueError("The current reference file has a mismatched model identity")
+                _V09_CONTRACT.verify_record(record, root)
+                required.add(prefix + name)
         runtime_manifest, _ = _ARCHIVE_MODULE.validate_manifest(
-            evidence_root / "v0.9.0-workflow-artifacts.json", version)
+            evidence_root / "v0.9.0-workflow-artifacts.json", reference_version)
         if runtime_manifest["run_id"] == _ARCHIVE_MODULE.V09_RECOVERY_RUN:
             raise ValueError("Current v0.9 packaging requires the new attempt02 source reference")
     try:
@@ -366,14 +420,14 @@ def main():
         linked, linked_files = _LINKED_MODULE.verify_bundle(evidence_root / "v0.7.0-linked-reference-summary.json")
         if (linked.get("schema") != _LINKED_MODULE.PAYLOAD_SCHEMA or linked.get("status") != "completed"
                 or linked.get("attempt_id") != _LINKED_MODULE.ATTEMPT
-                or linked.get("app_version") != ("0.7.0" if version in {"0.8.0", "0.9.0"} else version)):
+                or linked.get("app_version") != ("0.7.0" if reference_version in {"0.8.0", "0.9.0"} else version)):
             raise ValueError("The release requires a completed linked reference for this package version")
         sources = linked.get("source_code_sha256")
         expected_sources = (set(_LINKED_MODULE.reference.CODE_FILES)
                             | set(_LINKED_MODULE.reference.source_contract()["record_files_sha256"]))
         if not isinstance(sources, dict) or set(sources) != expected_sources:
             raise ValueError("The linked reference must identify the complete scientific source set")
-        if version not in {"0.8.0", "0.9.0"}:
+        if reference_version not in {"0.8.0", "0.9.0"}:
             for name, expected_hash in sources.items():
                 content = _BUNDLE_MODULE.read_regular(_BUNDLE_MODULE.safe_child(root, name))
                 if _BUNDLE_MODULE.digest(content) != expected_hash:
@@ -405,6 +459,9 @@ def main():
             raise ValueError("Source distribution metadata does not match the project.")
         if any(name.endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in members):
             raise ValueError("Model weights must not be bundled.")
+    if development:
+        print(f"Verified development wheel/source for v{version} and historical evidence.")
+        return
     checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (wheel, source)]
     (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8")
@@ -412,4 +469,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--allow-development", action="store_true",
+                        help="Verify development distributions without preparing a release")
+    main(allow_development=parser.parse_args().allow_development)

@@ -87,6 +87,10 @@ write_expert_checkpoint(base / 'fused-qwen3', family='qwen3_moe', fused=True)
 empty = base / 'empty-tensor'
 empty.mkdir()
 save_file({'empty.weight':np.empty((0,4),dtype=np.float32)},str(empty/'model.safetensors'))
+indexed = base / 'indexed-tensor'
+indexed.mkdir()
+values = np.arange(3*7*20,dtype=np.float64).reshape(3,7,20) / 137
+save_file({'coordinates.weight':values},str(indexed/'model.safetensors'))
 many = base / 'many-tensors'
 many.mkdir()
 save_file({f'blocks.{index:03d}.weight':np.full((2,2),index+1,dtype=np.float32) for index in range(450)},str(many/'model.safetensors'))
@@ -162,9 +166,9 @@ main()
   assert.match($('#expert-browser').textContent,/dense|no.*expert/i);
   assert.ok($('[data-tensor-picker]'));
   assert.equal($('[data-disclosure="advanced-weight-tools"]').open,false);
-  assert.ok($('.manual-controls').compareDocumentPosition($('.manual-matrix')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok($('.manual-matrix').compareDocumentPosition($('.manual-controls')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.match($('.compare-scope-note').textContent,/all current edits/);
-  checks.push('dense checkpoint has explicit fallback and scoped controls before the matrix');
+  checks.push('dense checkpoint allows matrix inspection before the scoped controls');
 
   const initial = await api('/state');
   await submit('[data-form="weight-preview"]');
@@ -501,6 +505,99 @@ main()
   assert.equal($('[data-edit-tensor]').value,'blocks.398.weight');
   assert.equal((await api('/patch')).edits.length,0);
   checks.push('Guided edit uses the same bounded full-metadata search and keeps its explicit target through empty results');
+
+  await openCheckpoint('indexed-tensor');
+  const addressForm = '[data-weight-coordinate]';
+  const address = '#weight-coordinate';
+  const weightReads = () => requests.filter(request => request.path === '/api/tensor').length;
+  const beforeInvalidAddress = weightReads();
+  input(address,'3, 3, 18');
+  await submit(addressForm);
+  assert.equal($(address).getAttribute('aria-invalid'),'true');
+  assert.match($('#weight-coordinate-error').textContent,/Index 1 must be between 0 and 2/);
+  assert.equal(weightReads(),beforeInvalidAddress);
+  click('[data-mode="numeric"]');
+  assert.equal($(address).value,'3, 3, 18');
+  assert.equal($(address).getAttribute('aria-invalid'),'true');
+  input(address,'W[2, 3, 18]');
+  await submit(addressForm);
+  let selected = $('.cell.selected');
+  assert.equal(window.document.activeElement,selected);
+  assert.equal(window.document.querySelectorAll('.cell[tabindex="0"]').length,1);
+  const grid = $('.matrix[role="grid"]');
+  assert.equal(grid.getAttribute('aria-rowcount'),'22');
+  assert.equal(grid.getAttribute('aria-colcount'),'21');
+  assert.equal(selected.closest('[role="row"]').getAttribute('aria-rowindex'),'19');
+  assert.equal(selected.closest('[role="gridcell"]').getAttribute('aria-colindex'),'20');
+  const selectedValue = (await api('/tensor?'+new URLSearchParams({
+    name:'coordinates.weight',row:'17',col:'18',rows:'1',cols:'1'
+  }))).values[0][0];
+  assert.match($('.selected-weight-summary').textContent,/W\[2, 3, 18\]/);
+  assert.ok($('.selected-weight-summary').textContent.includes(String(selectedValue)));
+  assert.equal(selected.getAttribute('aria-label'),`Weight 2, 3, 18: ${selectedValue}`);
+  const pressWeightKey = async (key,modifiers={}) => {
+    $('.cell.selected').dispatchEvent(new window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...modifiers}));
+    await idle();
+    return $('.cell.selected');
+  };
+  selected = await pressWeightKey('End');
+  assert.match(selected.getAttribute('aria-label'),/^Weight 2, 3, 19:/);
+  selected = await pressWeightKey('Home');
+  assert.match(selected.getAttribute('aria-label'),/^Weight 2, 3, 0:/);
+  assert.equal(window.document.activeElement,selected);
+  selected = await pressWeightKey('PageUp');
+  assert.match(selected.getAttribute('aria-label'),/^Weight 0, 1, 0:/);
+  selected = await pressWeightKey('End',{ctrlKey:true});
+  assert.match(selected.getAttribute('aria-label'),/^Weight 2, 6, 19:/);
+  selected = await pressWeightKey('Home',{metaKey:true});
+  assert.match(selected.getAttribute('aria-label'),/^Weight 0, 0, 0:/);
+  selected = await pressWeightKey('ArrowRight');
+  assert.match(selected.getAttribute('aria-label'),/^Weight 0, 0, 1:/);
+  input(address,'0, 0, 15');
+  await submit(addressForm);
+  selected = await pressWeightKey('ArrowRight');
+  assert.match(selected.getAttribute('aria-label'),/^Weight 0, 0, 16:/);
+  assert.equal(window.document.activeElement,selected);
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('native rank-three coordinates validate inline, preserve exact values, and support keyboard navigation across real matrix windows');
+
+  // A file selection is reversible even before the server receives the patch.
+  await submit('[data-form="weight-preview"]');
+  click('[data-action="weight-apply"]');await idle();
+  const exportedPatch=await api('/patch');
+  assert.ok(exportedPatch.edits.length>0);
+  click('[data-tab="history"]');await idle();
+  assert.match($('.save-state').textContent,/unexported/);
+  input('[data-field="exportName"]','reviewed-checkpoint');
+  await submit('[data-form="export"]');
+  assert.ok($('.export-path')?.textContent.includes('reviewed-checkpoint'));
+  assert.match($('.save-state').textContent,/Exported/);
+  click('[data-action="undo"]');await idle();
+  assert.equal((await api('/patch')).edits.length,0);
+  const choosePatch=async()=>{
+    const file=$('#patch-file');
+    Object.defineProperty(file,'files',{configurable:true,value:[new window.File(
+      [JSON.stringify(exportedPatch)],'reviewed.json',{type:'application/json'})]});
+    file.dispatchEvent(new window.Event('change',{bubbles:true}));
+    await idle();
+    assert.ok($('.patch-review')?.textContent.includes('reviewed.json'));
+  };
+  await choosePatch();
+  click('[data-action="cancel-patch"]');
+  assert.equal((await api('/patch')).edits.length,0);
+  await choosePatch();
+  click('[data-action="apply-patch"]');await idle();
+  assert.deepEqual((await api('/patch')).edits,exportedPatch.edits);
+  assert.match($('.save-state').textContent,/unexported/);
+  const beforeStaleExport=await api('/state');
+  await api('/undo',{session_id:beforeStaleExport.session_id,revision:beforeStaleExport.model.revision});
+  expectedFailures.push('POST /api/export 409');
+  input('[data-field="exportName"]','stale-checkpoint');
+  await submit('[data-form="export"]');
+  assert.ok($('[data-action="reload-workspace"]'));
+  assert.ok(!$('.export-path').textContent.includes('stale-checkpoint'));
+  assert.equal((await api('/patch')).edits.length,0);
+  checks.push('checkpoint export, cancelable patch import, revision badges and stale-tab rejection use the actual server');
 
   assert.deepEqual(await hashes(models),originalHashes);
   assert.equal(expectedFailures.length,0);assert.equal(errors.length,0);assert.equal(pageErrors.length,0,pageErrors.join('\n'));
