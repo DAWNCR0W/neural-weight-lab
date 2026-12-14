@@ -176,7 +176,10 @@ jobs:
           tag="v$version"
           notes="docs/releases/$tag.md"
           test -s "$notes"
-          (cd dist && sha256sum --check SHA256SUMS.txt)
+          evidence="neural_weight_lab-$version-reference-evidence.zip"
+          test -s "dist/$evidence"
+          grep -Fqx "$(cd dist && sha256sum "$evidence")" dist/SHA256SUMS.txt
+          (cd dist && sha256sum --check --strict SHA256SUMS.txt)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets > existing-release.json 2> release-query-error.txt; then
             if ! jq -e --arg wheel "neural_weight_lab-$version-py3-none-any.whl" --arg source "neural_weight_lab-$version.tar.gz" \
               --arg evidence "neural_weight_lab-$version-reference-evidence.zip" \
@@ -199,7 +202,6 @@ jobs:
             cat tag-query-error.txt
             exit 1
           fi
-          test -s "dist/neural_weight_lab-$version-reference-evidence.zip"
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Neural Weight Lab $tag" --notes-file "$notes" --latest \
