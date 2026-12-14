@@ -37,7 +37,7 @@ Abre **Búsqueda rápida** con `⌘K` o `Ctrl+K`. Busca una herramienta o un ten
 
 Para buscar en todo el modelo, el **Atlas de pesos** de **Experimentos** puede indexar cada coordenada almacenada, distinguir las estimaciones de las intervenciones finitas y reanudar un análisis parcial. [Guía del estudio de pesos](docs/why-edit-this-weight.md) · [Atlas y línea de comandos](docs/workbench-reference.md#map-every-weight)
 
-## Dentro de Qwen2.5-1.5B
+## Ejemplo
 
 Al escribir `1 semana = ` en **Qwen2.5-1.5B**, el dígito más probable era `7`. Al cambiar `model.embed_tokens.weight[23, 1163]` de `-0.044189453125` a `-1.0078125`, la probabilidad de `8` pasó **del 0,83 % al 42,23 %** y se convirtió en la primera opción.
 
