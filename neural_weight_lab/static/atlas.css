@@ -312,3 +312,97 @@
   font-size: var(--body);
 }
 .atlas .atlas-comparison strong { color: var(--text) }
+
+.atlas {
+  --atlas-measured-ink: var(--positive);
+  --atlas-estimate-ink: var(--warn);
+}
+.atlas .atlas-index,
+.atlas .atlas-method-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-2) var(--gap-3);
+  align-items: end;
+}
+.atlas .atlas-method-controls .caption { grid-column: 1 / -1 }
+.atlas .atlas-analysis {
+  display: grid;
+  gap: var(--gap-3);
+  padding: var(--gap-3);
+  border: 1px solid var(--atlas-stroke);
+  border-radius: var(--curve);
+  background: var(--atlas-quiet);
+}
+.atlas .atlas-analysis .atlas-copy { font-size: var(--caption) }
+.atlas .atlas-analysis :is(input, select) { min-height: 36px }
+.atlas .atlas-dose-report,
+.atlas .atlas-pair-row { display: grid; min-width: 0; gap: var(--gap-2) }
+.atlas .atlas-dose-prompt { white-space: pre-wrap; overflow-wrap: anywhere }
+.atlas .atlas-dose-prompt mark { background: var(--accent-dark); color: var(--text) }
+.atlas .atlas-dose-heading { display: flex; gap: var(--gap-2); flex-wrap: wrap; justify-content: space-between }
+.atlas .atlas-dose-heading .badge { align-self: start }
+.atlas .atlas-dose-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2) var(--gap-3);
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.atlas .atlas-dose-legend span { display: flex; gap: var(--gap-1-5); align-items: center }
+.atlas .atlas-dose-legend span::before { content: ""; width: 21px; border-top: 2px solid var(--atlas-measured-ink); }
+.atlas .atlas-dose-legend span:nth-child(2)::before { border-top: 2px dashed var(--atlas-estimate-ink) }
+.atlas .atlas-dose-chart {
+  display: block;
+  cursor: crosshair;
+  width: 100%;
+  min-width: 0;
+  height: 176px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--curve);
+}
+.atlas .atlas-dose-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-2) var(--gap-4);
+  padding: var(--gap-2);
+  background: var(--bg);
+  border-radius: var(--curve);
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.atlas .atlas-dose-metrics strong {
+  display: block;
+  font-size: var(--body);
+  font-weight: 650;
+}
+.atlas .atlas-dose-table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: var(--caption);
+}
+.atlas .atlas-dose-table th, .atlas .atlas-dose-table td {
+  text-align: right;
+  white-space: normal;
+  padding: var(--gap-1-5) var(--gap-1);
+}
+.atlas .atlas-dose-table th:first-child { text-align: left }
+.atlas .atlas-pair-row { width: 100% }
+.atlas .atlas-pair-row .atlas-address { font-size: var(--caption) }
+.atlas .atlas-validation-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gap-2) }
+@media (max-width: 520px) {
+  .atlas .atlas-index, .atlas .atlas-method-controls { grid-template-columns: minmax(0,1fr) }
+}
+@media (max-width: 380px) {
+  .atlas .atlas-validation-grid { grid-template-columns: minmax(0,1fr) }
+}
+
+.atlas [tabindex="-1"], .atlas #atlas-validation-filter { scroll-margin-top: var(--gap-20) }
+.atlas .atlas-score-formula {
+  display: block;
+  color: var(--muted);
+  font: var(--caption) var(--sans);
+  text-align: right;
+}
+.atlas .atlas-validation-results { display: grid; gap: var(--gap-2); margin-top: var(--gap-3) }
+.atlas .atlas-validation-run { justify-content: space-between; align-items: flex-start }

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError
 
 from .atlas import AtlasPlan, run_atlas
+from .atlas_analysis import AtlasDose, AtlasRoles, run_analysis
 from .atlas_api import register_atlas_routes
 from .influence import InfluenceRequest
 
@@ -186,7 +187,7 @@ class CertificateInput(Input):
     epsilon: FiniteFloat = Field(default=0.01, ge=0, le=1)
 
 
-MODELS = {"atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
+MODELS = {"atlas_roles": AtlasRoles, "atlas_dose": AtlasDose, "atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
@@ -195,12 +196,12 @@ MODELS = {"atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": Benchm
           "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput,
           "evaluation_suite": EvaluationSuiteInput}
 
-COMPLETE_EVIDENCE_KINDS = {"atlas", "influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
+COMPLETE_EVIDENCE_KINDS = {"atlas_dose", "atlas_roles", "atlas", "influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
                            "benchmark", "evaluation_suite"}
 
 
 class JobInput(Input):
-    kind: Literal["atlas", "influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
+    kind: Literal["atlas_dose", "atlas_roles", "atlas", "influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -389,6 +390,8 @@ def register_research_routes(app, lab):
     def run(kind, payload, check_cancel):
         runtime = lab.require_runtime()
         values = payload.model_dump()
+        if kind in {"atlas_dose", "atlas_roles"}:
+            return run_analysis(runtime, lab.work_dir, payload, cancel_check=check_cancel)
         if kind == "atlas":
             return run_atlas(runtime, lab.work_dir, payload, cancel_check=check_cancel)
         if kind == "influence":
@@ -560,7 +563,10 @@ def register_research_routes(app, lab):
                 elif data.kind not in COMPLETE_EVIDENCE_KINDS:
                     check_cancel()
                 try:
-                    record = lab.record(data.kind, payload.model_dump(), result)
+                    # Atlas protocols distinguish omitted options (e.g. a natural-language
+                    # direction or an unchanged scan on resume) from explicit defaults.
+                    inputs = payload.model_dump(exclude_unset=data.kind.startswith("atlas"))
+                    record = lab.record(data.kind, inputs, result)
                 except Exception:
                     if data.kind in COMPLETE_EVIDENCE_KINDS:
                         logging.getLogger(__name__).exception("Completed %s measurement; journal persistence failed", data.kind)

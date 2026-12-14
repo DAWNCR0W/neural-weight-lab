@@ -154,15 +154,28 @@ def _forward(runtime, torch):
     return run
 
 
-def _observe(runtime, forward, torch, prompt, target, generation_tokens, cancel_check):
+def _observe(runtime, forward, torch, prompt, target, generation_tokens, cancel_check, *, precise_score=False):
     logits = forward(prompt + target[:-1], len(target), cancel_check)
     top_id = logits[0].argmax().item()
-    normalized = logits - logits.amax(dim=-1, keepdim=True)
-    targets = torch.tensor(target, dtype=torch.long, device=logits.device)
-    selected = normalized.gather(-1, targets[:, None]).squeeze(-1)
-    score = (selected - normalized.logsumexp(-1)).mean().item()
-    probabilities = normalized[0].softmax(-1).cpu()
-    del logits, normalized
+    if precise_score:
+        # A tiny score difference can disappear in the FP32 softmax reduction.
+        # Promote only a few vocabulary rows at a time, including on MPS.
+        terms = []
+        for start in range(0, len(target), 8):
+            runtime._cancel(cancel_check)
+            block = logits[start:start + 8].to(device="cpu", dtype=torch.float64)
+            wanted = torch.tensor(target[start:start + 8], dtype=torch.long)
+            terms.extend(block.log_softmax(-1).gather(-1, wanted[:, None]).flatten().tolist())
+        score = math.fsum(terms) / len(terms)
+        probabilities = (logits[0] - logits[0].max()).softmax(-1).cpu()
+    else:
+        normalized = logits - logits.amax(dim=-1, keepdim=True)
+        targets = torch.tensor(target, dtype=torch.long, device=logits.device)
+        selected = normalized.gather(-1, targets[:, None]).squeeze(-1)
+        score = (selected - normalized.logsumexp(-1)).mean().item()
+        probabilities = normalized[0].softmax(-1).cpu()
+        del normalized
+    del logits
     if not math.isfinite(score):
         raise _NonFiniteScoreError("A probe produced a non-finite target score")
     completion = None

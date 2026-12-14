@@ -1,10 +1,11 @@
 # Weight Atlas command line
 
-A scan estimates the change in mean target-token log probability when any
-stored, executable floating-point parameter is set to zero. Each example
-has its own score for each included coordinate. Scores are signed estimates
-stored in bfloat16. Use an influence experiment to check a suspected effect
-by changing the selected weight and measuring the model again.
+A scan scores the change in mean target-token log probability when any stored,
+executable floating-point parameter is set to zero. Each example has its own
+score for each included coordinate. Create a linear, hybrid or experimental
+curvature scan and save its scores in BF16 or FP32. The
+[precision guide](atlas-precision.md) shows how to search all scores across
+behaviors and measure selected coordinates at several reductions.
 
 ## Build or resume a scan
 
@@ -33,15 +34,16 @@ a continuation of the prompt.
 
 ```sh
 nwl atlas models/Qwen2.5-1.5B --plan behavior.json --device cpu \
-  --execution-dtype native --max-runtime-parameters 2000000000 --memory-budget-mb 12000
+  --method hybrid --precision reference --storage-dtype fp32 \
+  --max-runtime-parameters 2000000000 --memory-budget-mb 15000
 ```
 
-Each example uses two bytes of score storage per covered coordinate, plus
-summary metadata. Three examples for 1.54 billion coordinates use about
-9.3 GB of raw scores. While scanning, allow peak memory for the loaded
-checkpoint, gradients and activations. The runtime memory budget covers
-known buffers. Total process memory also includes allocator, operator and
-framework overhead.
+Each example uses two bytes per covered coordinate with BF16 or four with
+FP32, plus summary metadata. Three examples for 1.54 billion coordinates
+use about 9.3 GB of raw BF16 scores or 18.5 GB of FP32 scores. While scanning,
+allow room for the loaded checkpoint, gradients and activations. The runtime
+memory budget covers known buffers. Total process memory also includes
+allocator, operator and framework overhead.
 
 JSON is printed to stdout unless you pass a new path in `--output`. The result
 includes the scan ID and the committed example indices. Use `--list` to find
@@ -51,12 +53,12 @@ Pass the same `--workspace` to `nwl serve` to view the result in the app.
 ```sh
 nwl atlas models/Qwen2.5-1.5B --list
 nwl atlas models/Qwen2.5-1.5B --resume "$SCAN" --device cpu \
-  --execution-dtype native --max-runtime-parameters 2000000000 --memory-budget-mb 12000
+  --max-runtime-parameters 2000000000 --memory-budget-mb 15000
 ```
 
-Run or resume with the same checkpoint, tokenizer files, execution device
-type, precision and package versions. If the scan used `--patch`, pass the
-same patch when reading or resuming it.
+Resume with the same checkpoint, tokenizer files, execution device type and
+package versions. The scan records the method, precision and score format.
+If the scan used `--patch`, pass the same patch when reading or resuming it.
 
 ## Search and inspect
 
@@ -76,11 +78,17 @@ follow-up intervention. Select one example for neighbor analysis with
 Use `nwl atlas MODEL --scan ID` on its own for metadata, including tensor
 shapes, names, aliases, flat coordinate offsets and reasons for exclusions.
 
+Use `--roles FILE` with a JSON behavior query to evaluate the complete stored
+arrays. To check an effect with new model forwards, use `--validate FILE` with
+coordinates or a stratified sample size. Use `--validations [FILTER]` to search
+the results and `--validation RUN_ID` to read a report. See the
+[precision CLI examples](atlas-precision.md#run-from-the-command-line).
+
 ## Export scores
 
 Write the scores for a completed example to a new flat little-endian float32
-NumPy array. The values retain the original bfloat16 score precision. The CLI
-streams the array in chunks and supports a memory-mapped read with
+NumPy array. Values keep the precision of the scan's original format.
+The CLI streams the array in chunks and supports a memory-mapped read with
 `numpy.load(path, mmap_mode="r")`. The array uses four bytes per coordinate.
 The scan metadata provides offsets for a whole-atlas export. For an export
 limited by `--tensor`, offsets start at zero in that tensor's row-major order.

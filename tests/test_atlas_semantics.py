@@ -1,3 +1,6 @@
+from collections import Counter
+import unicodedata
+
 import pytest
 
 from neural_weight_lab.atlas_semantics import match, parse_coordinate, presets
@@ -21,12 +24,17 @@ def groups_for(query, examples):
 
 
 def test_presets_are_editable_and_use_unique_prompts():
-    quick, broad = presets(False)
+    quick, broad, repeated = presets(False)
     assert len(quick["examples"]) == 4
     assert len(broad["examples"]) == 25
-    for preset in (quick, broad, *presets(True)):
+    assert Counter(row["group"] for row in repeated["examples"]) == {
+        group: 4 for group in ("Addition", "Capitals", "English grammar", "Korean grammar",
+                               "Korean politeness", "Korean casual speech", "Ordering", "Python")
+    }
+    for preset in (quick, broad, repeated, *presets(True)):
         rows = preset["examples"]
-        assert len({row["prompt"] for row in rows}) == len(rows)
+        prompts = {" ".join(unicodedata.normalize("NFKC", row["prompt"]).casefold().split()) for row in rows}
+        assert len(prompts) == len(rows)
         assert all(set(row) == {"group", "prompt", "target"} and row["target"] for row in rows)
     quick["examples"][0]["target"] = "custom"
     assert presets(False)[0]["examples"][0]["target"] == " 25"
@@ -46,6 +54,9 @@ def test_natural_language_honorifics_stay_specific(query):
 def test_casual_and_polite_korean_stay_distinct():
     groups, _ = groups_for("\ud55c\uad6d\uc5b4 \ubc18\ub9d0", presets(False)[1]["examples"])
     assert groups == ["Korean casual speech"]
+    repeated = presets(False)[2]["examples"]
+    assert groups_for("\ud55c\uad6d\uc5b4 \ubc18\ub9d0", repeated)[0] == ["Korean casual speech"] * 4
+    assert groups_for("\ud55c\uad6d\uc5b4 \uc874\ub313\ub9d0 \uac00\uc911\uce58", repeated)[0] == ["Korean politeness"] * 4
 
 
 def test_search_can_combine_topics_with_layers_and_projection_names():

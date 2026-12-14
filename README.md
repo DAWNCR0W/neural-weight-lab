@@ -8,7 +8,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 |---|---|
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
-| **[Weight atlas](docs/atlas.md)** | Scan every eligible scalar, search by behavior, explore layers and compare estimates with measured changes |
+| **[Weight atlas](docs/atlas-precision.md)** | Scan every eligible scalar, search across behavior groups, and measure how selected effects change as weights approach zero |
 | **[Influence map](docs/influence.md)** | Find weights from examples, trace a selected coordinate, and search saved measurements |
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
@@ -34,15 +34,23 @@ explained without guessing expert boundaries. See the
 ## Map every weight
 
 Start the [local demo](#try-the-development-workspace), then open **Weight atlas** and
-select **New scan**. Choose prompts, check the disk estimate, and run the scan.
-Each completed example keeps a signed zeroing estimate at every supported
-coordinate. Search by behavior, explore the interactive layer map, or jump
-to any weight. Select one or two coordinates for a direct measurement.
+select **New scan**. Choose prompts, check the disk estimate, and select a method.
+Each completed example stores a signed zeroing effect at every eligible coordinate.
+The analytic output-layer method computes the effect directly from the final
+projection where supported and uses a gradient estimate elsewhere. An experimental
+curvature estimate is also available.
 
-The [12-prompt plan](examples/atlas.json) needs about 37 GB for a 1.54B-parameter
-model. Start with fewer prompts on limited storage. The [atlas guide](docs/atlas.md)
-explains the estimates, structural connections and verification workflow.
-See [CLI and export](docs/atlas-cli.md) for parallel workers and NumPy output.
+Explore the layer map, jump to a coordinate, or **Search all scores by behavior**
+to find effects that recur across examples while staying small on a control behavior.
+Open a weight to measure several reductions, inspect sign reversals, and compare
+with its stored score. Use a stratified sample to check how errors vary across
+layers and effect sizes.
+
+For a 1.54B-parameter model, the [12-prompt plan](examples/atlas.json) uses about
+37 GB of BF16 scores or 74 GB of FP32 scores, plus indexes. The
+[precision atlas guide](docs/atlas-precision.md) covers setup, search, direct
+measurements, and large-model limits. The [CLI and export guide](docs/atlas-cli.md)
+covers distributing examples across workers and exporting scores to NumPy.
 
 ## Try the development workspace
 
@@ -370,7 +378,13 @@ See [analysis design](docs/architecture.md) for equations, measurement scope, an
 
 ## Memory and default limits
 
-File browsing uses mmap and partial reads. Inference and backpropagation require loading the model into memory. **The reference runtime executes in float32 by default; if the checkpoint contains any F64 tensor, the entire model executes in float64.** F16/BF16 storage values are read as float32, while edit and intervention values are rounded to the original file dtype. Numerical results are therefore not guaranteed to match a conventional F16/BF16 inference engine exactly. Memory use depends on model size, compute dtype, and context length, whether or not a GPU is available.
+File browsing uses mmap and partial reads. Inference and backpropagation require
+loading the model into memory. **The reference runtime executes in float32 by
+default and uses float64 for the entire model if it contains an F64 tensor.**
+Edits and standard interventions round to the original file dtype. Weight Atlas
+reductions round to the execution dtype, which lets a reference run test smaller
+changes in an F16 or BF16 checkpoint. Results can differ across execution
+precisions. Memory use depends on model size, compute dtype and context length.
 
 | Item | Current default |
 |---|---:|
@@ -378,6 +392,7 @@ File browsing uses mmap and partial reads. Inference and backpropagation require
 | Gradient analysis of a selected tensor | 4,194,304 elements |
 | SVD matrix | 262,144 elements |
 | Research sequence | At most 512 tokens, within the model context |
+| Weight Atlas | Up to 128 prompts per scan, each with at most 256 prompt and target tokens combined |
 | Window viewed or changed in one operation | 65,536 cells |
 | Sparse overlay / Undo storage | At most 250,000 cells each |
 | Change groups in Undo history | At most 1,000 |
@@ -417,6 +432,7 @@ Setting `NWL_MEMORY_BUDGET_MB` enables preflight checks against planned allocati
 
 ```text
 .nwl/
+  atlases/       Completed example scores and saved direct measurements
   exports/       Newly exported checkpoints
   experiments/   Experiment inputs, results, revisions, and fingerprints
   snapshots/     Verifiable weight patches for each experiment
