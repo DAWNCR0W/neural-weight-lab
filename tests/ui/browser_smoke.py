@@ -129,6 +129,12 @@ def main():
 
                 page.goto(origin, wait_until="networkidle")
                 page.locator(".task-grid").wait_for()
+                page.get_by_role("button", name="Use light theme").click()
+                assert page.locator("html").get_attribute("data-theme") == "light"
+                page.reload()
+                page.locator(".task-grid").wait_for()
+                page.get_by_role("button", name="Use dark theme").click()
+                checks.append("The selected theme survives reload and can be changed back")
                 navigate("explorer")
                 assert page.locator("#expert-choice").count() == 0
                 assert "Dense model" in page.locator("#expert-browser").inner_text()
@@ -186,7 +192,7 @@ def main():
                 checks.append("The real generated-answer comparison renders paired answers and termination details")
                 for width in [1440, 768, 390, 320]:
                     page.set_viewport_size({"width": width, "height": 1000})
-                    for tab in ["start", "explorer", "compare", "edit"]:
+                    for tab in ["start", "explorer", "compare", "edit", "research", "experiments", "history"]:
                         navigate(tab)
                         if tab == "compare":
                             page.locator("#research-result .answer-review > summary").click()
@@ -204,7 +210,7 @@ def main():
                         page.keyboard.press("Escape")
                         assert page.locator(".menu-toggle").get_attribute("aria-expanded") == "false"
                         assert page.locator(".menu-toggle").evaluate("element => element === document.activeElement")
-                checks.append("Four common routes render without document overflow at 1440, 768, 390 and 320 CSS pixels")
+                checks.append("Seven workspace routes render without document overflow at 1440, 768, 390 and 320 CSS pixels")
                 checks.append("Mobile navigation closes with Escape and returns keyboard focus to its trigger")
 
                 page.set_viewport_size({"width": 1440, "height": 1000})
@@ -305,10 +311,10 @@ def main():
                     assert dimensions["document"] <= dimensions["viewport"] + 1, f"Expert preview overflow at {width}px: {dimensions}"
                     report["viewports"].append({"width": width, "tab": "expert-preview", "page_overflow": False})
                     if width <= 700:
-                        assert page.locator(".manual-controls").bounding_box()["y"] < page.locator(".manual-matrix").bounding_box()["y"]
+                        assert page.locator(".manual-matrix").bounding_box()["y"] < page.locator(".manual-controls").bounding_box()["y"]
                     if width in [1440, 390]:
                         screenshot(f"expert-preview-{width}.png")
-                checks.append("Expert selection, numerical scope and exact preview remain usable without document overflow at four widths; mobile editing precedes the matrix")
+                checks.append("Expert selection, numerical scope and exact preview remain usable without document overflow at four widths; mobile inspection precedes editing")
                 assert not errors, errors
                 assert {str(path.relative_to(models)): file_hash(path)
                         for path in models.rglob("*.safetensors")} == source_hashes

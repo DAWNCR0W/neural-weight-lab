@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0.dev0 — Unreleased
+
+- Start shows the active weight window, editing status and execution readiness.
+  Switch themes or jump directly to model selection.
+- Inspect weights before editing. Navigate by exact tensor indices and use the
+  keyboard across matrix windows. Preview patch imports before applying them.
+- Filter paired comparisons, inspect regressions, restore measured proposal
+  inputs and retry job status checks without losing the current draft.
+- Search experiment summaries and fetch a single full report on demand.
+  Guard browser edits, model switches, patch requests and exports against stale tabs.
+- Keep v0.9 observations bound to the archived release sources. Verify development
+  builds separately and run the fixed model protocol with a development identity.
+
+
 ## 0.9.0 — 2026-12-10
 
 Make manual MoE editing accessible through an explicit expert selector and a

@@ -388,6 +388,20 @@ try {
   assert.deepEqual(downloadedSnapshot, await api('/snapshots/' + snapshotId));
   assert.deepEqual(downloadedSnapshot.base, originalPatch.base);
   checks.push('persisted history, patch download, exact experiment snapshot download');
+  assert.match($('#journal-status').textContent,/matching records/);
+  assert.equal($('#journal-list .json-block'),null);
+  input('#journal-search','missing-checkpoint-5e88b7');
+  assert.equal($('#journal-empty').hidden,false);
+  assert.equal($('.experiment-card'),null);
+  click('#journal-clear');
+  assert.equal(window.document.activeElement,$('#journal-search'));
+  const details=$('.experiment-record');
+  details.open=true;
+  details.dispatchEvent(new window.Event('toggle'));
+  await waitUntil(()=>details.querySelector('.json-block'),'fetch a single saved experiment');
+  assert.equal(JSON.parse(details.querySelector('.json-block').textContent).id,details.dataset.journalRecord);
+  assert.ok($('[data-journal-download]').href.endsWith(`/api/experiments/${details.dataset.journalRecord}?download=true`));
+  checks.push('search and clear the saved list, load the original JSON only on demand');
 
   async function researchRun(kind, beforeCount = 0, form = 'run') {
     let completedId;

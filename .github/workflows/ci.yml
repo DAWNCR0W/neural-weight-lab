@@ -11,6 +11,8 @@ permissions:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    outputs:
+      release_ready: ${{ steps.distributions.outputs.release_ready }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,8 +39,16 @@ jobs:
           TRANSFORMERS_OFFLINE: '1'
       - name: Package
         run: python -m build
-      - name: Validate distributions and prepare checksums
-        run: python scripts/prepare_release.py
+      - name: Validate distributions
+        id: distributions
+        shell: bash
+        run: |
+          python scripts/prepare_release.py --allow-development
+          if [[ -s dist/release-version.txt ]]; then
+            echo 'release_ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'release_ready=false' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: distributions-${{ matrix.os }}-py${{ matrix.python-version }}
@@ -105,7 +115,7 @@ jobs:
 
   release:
     needs: [test, evaluation-adapter, framework-alignment, rendered-browser]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.release_ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

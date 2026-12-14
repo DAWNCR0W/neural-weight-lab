@@ -29,6 +29,26 @@ Dense models use the same editor with a tensor selector. Unsupported layouts are
 explained without guessing expert boundaries. See the
 [complete expert workflow and scope](docs/expert-workbench.md).
 
+## Try the development workspace
+
+The default branch contains **0.10.0.dev0**. The most recent published
+[v0.9.0 release](https://github.com/DAWNCR0W/neural-weight-lab/releases/tag/v0.9.0)
+retains its own [measurements](docs/v0.9-runtime-reference.md).
+See [development verification](docs/development-verification.md) for the current
+package checks and the separate reference runner.
+
+1. Start the demo below. The miniature matrix on **Start** shows actual weights
+   in the current window. Use the theme button to switch between light and dark.
+2. Choose **Inspect weights**. Paste a coordinate into **Weight indices** or
+   move with the arrow keys. Compare the original and current value, then
+   preview an edit. Only **Apply** commits a preview.
+3. In **Compare effects**, run the same examples against both versions. Expand
+   **Review** to filter for changed answers, regressions, or incomplete evidence.
+   Exact text changes and changes in scores have separate meanings.
+4. Use **Export and history** to save the edited weights. **Saved results**
+   lets you find and download individual experiments even after restarting
+   the server. An experiment record and a saved model serve different purposes.
+
 ## Quick start
 
 Python 3.10 or later. Python 3.11 or 3.12 is recommended.
@@ -117,12 +137,12 @@ Running a pretrained model requires `config.json`, tokenizer files, and the comp
 
 ## Research protocols and evidence
 
-v0.9 adds a layer/expert/component picker, a revision-bound numerical preview,
+The published v0.9 release added a layer/expert/component picker, a revision-bound numerical preview,
 atomic application and a direct Undo/Compare flow. Native saved-checkpoint tests
 cover exact layouts, the actual browser edits a small untrained MoE checkpoint,
 and the public-model reference repeats its fixed inputs on fresh full source
 identities. See the [v0.9 validation record](docs/validation-v0.9.md) and
-[current-source reference](docs/v0.9-runtime-reference.md). Historical evidence
+[v0.9 reference](docs/v0.9-runtime-reference.md). Historical evidence
 remains independently verifiable under its original source versions.
 
 v0.8 fixes a reproduced tokenizer-file override that could execute untracked
@@ -172,7 +192,7 @@ The original detailed v0.6 generation record remains unavailable, and local reco
 - [Interpretability](docs/interpretability.md), [external SAEs](docs/sae-adapters.md), [semantic hypotheses](docs/semantic-validation.md), and [framework alignment](docs/framework-alignment.md).
 - [Research roadmap](docs/research-roadmap.md), [research notes](docs/research-notes.md), and [v0.5 source review](docs/v0.5-research-sources.md).
 
-Release packaging requires a wheel, source archive, `SHA256SUMS.txt` and `neural_weight_lab-0.9.0-reference-evidence.zip`. The evidence asset retains three original hosted engineering ZIPs with exact digests and attribution. Model weights and caches are excluded. Earlier releases separately retain their original artifacts, while their immutable numerical bundles and historical source identities remain in the source distribution. See the [v0.9 protocol](docs/v0.9-runtime-reference.md), [linked-reference archive](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
+The published v0.9.0 package includes a wheel, source archive, `SHA256SUMS.txt` and `neural_weight_lab-0.9.0-reference-evidence.zip`. The evidence asset retains three original hosted engineering ZIPs with exact digests and attribution. Model weights and caches are excluded. Earlier releases separately retain their original artifacts, while their immutable numerical bundles and historical source identities remain in the source distribution. See the [v0.9 protocol](docs/v0.9-runtime-reference.md), [linked-reference archive](docs/linked-reference-validation.md#public-raw-artifacts-and-durable-release-copy) and [v0.6 recovery record](docs/v0.6-recovery.md#public-raw-artifacts-and-attribution).
 
 Historical [v0.5 validation](docs/validation-v0.5.md) and [Qwen/ARC conditional-choice study](docs/multimodel-reference-validation.md) retain their original 23/32 unchanged result on different questions and a different scoring protocol. The [v0.4 validation](docs/validation-v0.4.md), [SmolLM2 replication](docs/replication-reference-validation.md), [semantic-hypothesis study](docs/semantic-reference-validation.md), [framework comparison](docs/framework-alignment-reference-validation.md), [v0.3 validation](docs/validation-v0.3.md), and [v0.2 real-model study](docs/real-model-validation.md) also remain bound to their recorded source versions. Negative outcomes stay visible; old measurements are not silently relabeled as current-code evidence.
 
@@ -382,7 +402,10 @@ Setting `NWL_MEMORY_BUDGET_MB` enables preflight checks against planned allocati
 python -m pip install -e ".[research,dev]"
 ruff check .
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 pytest
+npm ci --prefix tests/ui
+npm test --prefix tests/ui
 python -m build
+python scripts/prepare_release.py --allow-development
 ```
 
 Tests use real SafeTensors files, the offline demo, and locally generated checkpoints from eleven native causal architectures. They compare independent model scores and gradients with finite differences, and check restoration after intervention errors, BF16 rounding, chunked synchronization, sharded export, unchanged source files, path traversal, and stale revisions. These small fixtures validate runtime integration; separate public-checkpoint measurements document actual pretrained-model execution.

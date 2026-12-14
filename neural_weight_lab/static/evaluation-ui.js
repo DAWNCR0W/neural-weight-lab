@@ -3,6 +3,35 @@ window.NWLEvaluationUI = function ({esc, number}) {
   const encode = value => JSON.stringify(value, null, 2);
   const count = value => Number.isSafeInteger(value)&&value>=0?value.toLocaleString('en-US'):'—';
   const rawFormat = () => ({mode:'raw',system:'',template_name:null,enable_thinking:null});
+  const reviewFilters = [
+    ['all', 'All examples'],
+    ['changed', 'Changed text'],
+    ['regression', 'Regressions'],
+    ['improvement', 'Improved matches'],
+    ['limit', 'Reached token limit'],
+    ['incomplete', 'Missing measurements']
+  ];
+  const filterByReport = new WeakMap(), filterByReview = new Map();
+
+  function visibleCount(visible, total) {
+    return `Showing ${count(visible)} of ${count(total)} ${total===1?'example':'examples'}`;
+  }
+
+  window.document.addEventListener('change', event => {
+    const select = event.target;
+    if (!select.matches?.('[data-answer-filter]')) return;
+    const preference = filterByReview.get(select.dataset.answerFilter);
+    if (preference) preference.value = select.value;
+    const review = select.closest('.answer-review');
+    const examples = [...review.querySelectorAll('[data-answer-filters]')];
+    let visible = 0;
+    for (const example of examples) {
+      example.hidden = !example.dataset.answerFilters.split(' ').includes(select.value);
+      if (!example.hidden) visible++;
+    }
+    review.querySelector('.answer-review-count').textContent = visibleCount(visible, examples.length);
+    review.querySelector('.answer-review-empty').hidden = visible>0;
+  });
   function parseJSON(text) {
     const value=JSON.parse(text),stack=[];
     // Validate keys before structured edits can collapse an invalid mapping.
@@ -143,17 +172,52 @@ window.NWLEvaluationUI = function ({esc, number}) {
   function suiteJson(text) {
     return `<details class="json-editor" data-disclosure="json-suite"><summary>Edit or import suite JSON</summary><label>Complete task suite · JSON<textarea rows="8" data-research-field="suite">${esc(text)}</textarea></label><div class="inline-actions"><label class="button-link">Load suite file<input type="file" id="research-suite-file" accept=".json,application/json" hidden></label><button class="small" type="button" data-action="research-download-suite">Download task setup</button></div></details>`;
   }
+  const splits = [
+    ['holdout', 'Holdout (final evaluation)'],
+    ['validation', 'Validation (development)'],
+    ['edit', 'Edit (goal selection)']
+  ];
+  function splitOptions(selected) {
+    const valid = splits.some(([value]) => value === selected);
+    return `${valid ? '' : '<option value="" selected disabled>Choose a split</option>'}${splits.map(([value, label]) =>
+      `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`).join('')}`;
+  }
+
   function taskEditor(task,index,total,linked=false) {
     let rows;
     try { rows = datasetRows(task.dataset).rows; }
     catch { return `<fieldset class="suite-task"><legend>Task ${index+1}</legend><p class="info-note">This task's dataset cannot be edited as rows. Correct its dataset in the suite JSON; existing data has been retained.</p><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''}>${linked?'Remove task and case links':'Remove task'}</button></fieldset>`; }
     const split = task.split??'holdout', selected = rows.filter(row=>row.split===split).length;
     const stop = task.stop??[], stopMode = Array.isArray(stop)&&stop.length===0?'eos':Array.isArray(stop)&&stop.length===1&&stop[0]==='\n'?'newline':'custom';
-    return `<fieldset class="suite-task" data-suite-card="${index}"><legend>Task ${index+1}</legend><div class="suite-task-heading"><label>Task name<input data-suite-task="${index}" data-suite-field="name" value="${esc(task.name??task.id??'')}" required></label><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="Remove task ${index+1}${linked?' and its case links':''}">${linked?'Remove task and case links':'Remove task'}</button></div><p class="caption suite-task-count">${selected} selected ${selected===1?'example':'examples'} · ${rows.length} declared · ${esc(split)} split</p>${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length,linked)).join('')}<button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">Add example to this task</button>${promptFields(task.prompt_format,index)}<details class="settings-details" data-disclosure="suite-task-settings-${index}"><summary>Task settings</summary><label>Stable task ID<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label><div class="form-row"><label>Evaluate split<select data-suite-task="${index}" data-suite-field="split">${['holdout','validation','edit'].map(value=>`<option ${value===split?'selected':''}>${value}</option>`).join('')}</select></label><label>Maximum generated tokens<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label></div><label>Stop generation<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>At the model's end-of-answer token or token limit</option><option value="newline" ${stopMode==='newline'?'selected':''}>Also stop at the first line break</option>${stopMode==='custom'?'<option value="custom" selected>Custom markers retained from JSON</option>':''}</select></label>${stopMode==='custom'?`<p class="caption">Custom markers: <code>${esc(JSON.stringify(stop))}</code>. Change them in the suite JSON.</p>`:''}</details></fieldset>`;
+    return `<fieldset class="suite-task" data-suite-card="${index}">
+      <legend>Task ${index+1}</legend>
+      <div class="suite-task-heading">
+        <label>Task name<input data-suite-task="${index}" data-suite-field="name" value="${esc(task.name??task.id??'')}" required></label>
+        <button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="Remove task ${index+1}${linked?' and its case links':''}">${linked?'Remove task and case links':'Remove task'}</button>
+      </div>
+      <label>Split to evaluate<select data-suite-task="${index}" data-suite-field="split" required>${splitOptions(split)}</select></label>
+      <p class="caption suite-task-count">${selected} of ${rows.length} examples selected. Only examples in this split will run.</p>
+      ${selected===0?'<p class="info-note">Choose a split with examples or assign an example to this split.</p>':''}
+      ${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length,linked)).join('')}
+      <button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">Add example to this task</button>
+      ${promptFields(task.prompt_format,index)}
+      <details class="settings-details" data-disclosure="suite-task-settings-${index}">
+        <summary>Task settings</summary>
+        <label>Stable task ID<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label>
+        <label>Maximum generated tokens<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label>
+        <label>Stop generation<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>At the model's end-of-answer token or token limit</option><option value="newline" ${stopMode==='newline'?'selected':''}>Also stop at the first line break</option>${stopMode==='custom'?'<option value="custom" selected>Custom markers retained from JSON</option>':''}</select></label>
+        ${stopMode==='custom'?`<p class="caption">Custom markers <code>${esc(JSON.stringify(stop))}</code>. Change them in the suite JSON.</p>`:''}
+      </details>
+    </fieldset>`;
   }
   function exampleEditor(row,task,index,total,linked=false) {
     const references = Array.isArray(row.answers)?row.answers:[row.target??''];
-    return `<div class="example-row suite-example"><div class="example-row-head"><span>${esc(row.id??'Example '+(index+1))}</span><button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="Remove example ${index+1} from task ${task+1}${linked?' and its case link':''}">${linked?'Remove example and case link':'Remove'}</button></div><label>Prompt<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>${references.map((answer,answerIndex)=>`<label>${references.length===1?'Expected answer':'Accepted answer '+(answerIndex+1)+(answer===row.target?' · scored target':'')}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}">${esc(answer)}</textarea></label>`).join('')}<label>Data split<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split">${['holdout','validation','edit'].map(value=>`<option ${row.split===value?'selected':''}>${value}</option>`).join('')}</select></label></div>`;
+    return `<div class="example-row suite-example">
+      <div class="example-row-head"><span>${esc(row.id??'Example '+(index+1))}</span><button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="Remove example ${index+1} from task ${task+1}${linked?' and its case link':''}">${linked?'Remove example and case link':'Remove'}</button></div>
+      <label>Prompt<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>
+      ${references.map((answer,answerIndex)=>`<label>${references.length===1?'Expected answer':'Accepted answer '+(answerIndex+1)+(answer===row.target?' · scored target':'')}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}" ${!Array.isArray(row.answers)||answer===row.target?'required':''}>${esc(answer)}</textarea></label>`).join('')}
+      <label>Data split<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split" required>${splitOptions(row.split)}</select></label>
+    </div>`;
   }
   function changeSuite(text,element) {
     const suite = readSuite(text), data = element.dataset;
@@ -259,17 +323,174 @@ window.NWLEvaluationUI = function ({esc, number}) {
     if(changes?.counting)html+=`<p class="caption">${esc(changes.counting)}</p>`;
     return html+'</section>';
   }
-  function answerCondition(row,label) {
-    if(!row)return `<section class="answer-condition"><h4>${label}</h4><p class="caption">Not measured</p></section>`;
-    const hasText=typeof row.completion==='string',reason=stopReason(row);
-    return `<section class="answer-condition"><h4>${label}</h4>${hasText?`<pre class="answer-output">${esc(row.completion)}</pre>${row.completion===''?'<p class="caption">Empty returned string</p>':''}`:'<p class="caption">Returned string not retained</p>'}<p><span class="answer-stop badge ${reason==='length'?'warning':'neutral'}">${stopLabel(row)}</span> <span class="answer-token-count">${count(row.generated_tokens)} generated tokens</span></p>${reason==='stop_sequence'&&typeof row.matched_stop==='string'?`<p class="caption">Removed stop marker: <code>${esc(JSON.stringify(row.matched_stop))}</code></p>`:''}<p class="caption">Normalized match: ${number(row.metrics?.normalized_exact_match)} · Exact match: ${number(row.metrics?.exact_match)}</p></section>`;
+  function preservedOutput(value) {
+    // A child element preserves an initial line break. Encode carriage returns
+    // so HTML input preprocessing preserves them in the DOM text as well.
+    return `<pre class="answer-output"><span>${esc(value).replaceAll('\r','&#13;')}</span></pre>`;
   }
-  function answerReview(comparison,key='single-answer-review') {
-    const before=comparison?.baseline?.examples||[],after=comparison?.current?.examples||[];
-    const original=new Map(before.map(row=>[row.id,row])),current=new Map(after.map(row=>[row.id,row]));
-    const ids=[...new Set([...original.keys(),...current.keys()])];
-    if(!ids.length)return '<p class="caption answer-review-unavailable">Individual returned answers were not retained in this record.</p>';
-    return `<details class="answer-review" data-disclosure="${esc(key)}"><summary>Review ${count(ids.length)} measured ${ids.length===1?'answer':'answers'}</summary><p class="caption">Read the exact returned strings beside their recorded prompt and accepted answers. Spaces and line breaks are preserved. A missing side is not treated as a wrong answer.</p>${ids.map(id=>{const old=original.get(id),next=current.get(id),row=old||next;const a=old?.metrics?.normalized_exact_match,b=next?.metrics?.normalized_exact_match,delta=typeof a==='number'&&typeof b==='number'?b-a:null;const status=delta<0?'Regression':delta>0?'Improved match':old&&next?'No match change':'Partial measurement';return `<details class="answer-example" data-answer-id="${esc(id)}" data-disclosure="${esc(key+'-example-'+id)}"><summary>${esc(id)} · ${status} · ${old?stopLabel(old):'Not measured'} → ${next?stopLabel(next):'Not measured'}</summary><div class="answer-pair">${answerCondition(old,'Original')}${answerCondition(next,'Current')}</div><details class="answer-inputs" data-disclosure="${esc(key+'-inputs-'+id)}"><summary>Measured prompt and accepted answers</summary><h4>Measured prompt</h4>${typeof row.prompt==='string'?`<pre class="answer-output">${esc(row.prompt)}</pre>`:'<p class="caption">Prompt not retained</p>'}${old&&next&&old.prompt!==next.prompt?`<h4>Current measured prompt</h4><pre class="answer-output">${esc(next.prompt??'Not retained')}</pre>`:''}<h4>Accepted answers · exact JSON strings</h4>${Array.isArray(row.answers)?`<pre class="answer-output">${esc(encode(row.answers))}</pre>`:'<p class="caption">Accepted answers not retained</p>'}${typeof row.target==='string'?`<p class="caption">Target used for likelihood: <code>${esc(JSON.stringify(row.target))}</code></p>`:''}</details></details>`;}).join('')}</details>`;
+
+  function answerCondition(row, label) {
+    if (!row) return `<section class="answer-condition"><h4>${label}</h4><p class="caption">Not measured</p></section>`;
+    const reason = stopReason(row), metrics = row.metrics || {};
+    const output = typeof row.completion === 'string' ? preservedOutput(row.completion) : '<p class="caption">Returned string not retained</p>';
+    const marker = reason === 'stop_sequence' && typeof row.matched_stop === 'string'
+      ? `<p class="caption">Removed stop marker <code>${esc(JSON.stringify(row.matched_stop))}</code></p>` : '';
+    return `<section class="answer-condition">
+      <h4>${label}</h4>
+      ${output}${row.completion === '' ? '<p class="caption">Empty returned string</p>' : ''}
+      <p><span class="answer-stop badge ${reason === 'length' ? 'warning' : 'neutral'}">${stopLabel(row)}</span>
+        <span class="answer-token-count">${count(row.generated_tokens)} generated tokens</span></p>
+      ${marker}
+      <p class="caption">Normalized match ${number(metrics.normalized_exact_match)} · Exact match ${number(metrics.exact_match)}</p>
+      <p class="caption">Mean target log probability ${number(metrics.mean_target_logprob)}</p>
+    </section>`;
+  }
+
+  function classifyPair(original, current) {
+    const filters = ['all'];
+    const before = original?.metrics?.normalized_exact_match, after = current?.metrics?.normalized_exact_match;
+    const hasScores = Number.isFinite(before) && Number.isFinite(after);
+    const hasText = typeof original?.completion === 'string' && typeof current?.completion === 'string';
+    if (hasText && original.completion !== current.completion) filters.push('changed');
+    if (stopReason(original) === 'length' || stopReason(current) === 'length') filters.push('limit');
+    if (!hasScores || !hasText) filters.push('incomplete');
+    if (hasScores && after < before) filters.push('regression');
+    if (hasScores && after > before) filters.push('improvement');
+    return {
+      filters,
+      match: filters.includes('regression') ? 'Regression'
+        : filters.includes('improvement') ? 'Improved match'
+        : hasScores ? 'Same match score' : 'Partial measurement',
+      text: hasText ? (filters.includes('changed') ? 'Text changed' : 'Same text') : 'Text unavailable'
+    };
+  }
+
+  function reviewExample({id, old, next, match, text, filters}, key, selected) {
+    const row = old || next;
+    const prompt = typeof row.prompt === 'string' ? preservedOutput(row.prompt) : '<p class="caption">Prompt not retained</p>';
+    const currentPrompt = old && next && old.prompt !== next.prompt
+      ? `<h4>Current measured prompt</h4>${typeof next.prompt === 'string' ? preservedOutput(next.prompt) : '<p class="caption">Prompt not retained</p>'}` : '';
+    const references = Array.isArray(row.answers) ? preservedOutput(encode(row.answers)) : '<p class="caption">Accepted answers not retained</p>';
+    const target = typeof row.target === 'string' ? `<p class="caption">Target used for likelihood <code>${esc(JSON.stringify(row.target))}</code></p>` : '';
+    const quoted = filters.includes('changed') ? `<details class="answer-inputs" data-disclosure="${esc(key+'-quoted-'+id)}">
+      <summary>Compare exact text with line breaks escaped</summary>
+      ${preservedOutput(encode({original:old.completion,current:next.completion}))}
+    </details>` : '';
+    return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'}>
+      <summary><span>${esc(id)}</span> · <span class="answer-review-status">${match}</span> · ${text} · ${old ? stopLabel(old) : 'Not measured'} → ${next ? stopLabel(next) : 'Not measured'}</summary>
+      <div class="answer-pair">${answerCondition(old,'Original weights')}${answerCondition(next,'Current weights at measurement')}</div>
+      <details class="answer-inputs" data-disclosure="${esc(key+'-inputs-'+id)}">
+        <summary>Measured prompt and accepted answers</summary>
+        <h4>Measured prompt</h4>${prompt}${currentPrompt}
+        <h4>Accepted answers in JSON</h4>${references}${target}
+      </details>
+      ${quoted}
+    </details>`;
+  }
+
+  function pairedReview(comparison, key, {classify, renderExample, labels, changedLabel, description}) {
+    const original = new Map((comparison?.baseline?.examples || []).map(row => [row.id, row]));
+    const current = new Map((comparison?.current?.examples || []).map(row => [row.id, row]));
+    const ids = [...new Set([...original.keys(), ...current.keys()])];
+    if (!ids.length) return '<p class="caption answer-review-unavailable">This record has no individual comparison results.</p>';
+    const pairs = ids.map(id => {
+      const old = original.get(id), next = current.get(id);
+      return {id, old, next, ...classify(old, next)};
+    });
+    const counts = new Map(labels.map(([filter]) => [filter, pairs.filter(pair => pair.filters.includes(filter)).length]));
+    const preference = filterByReport.get(comparison) || {value:'all'};
+    filterByReport.set(comparison, preference);
+    filterByReview.set(key, preference);
+    const selected = preference.value;
+    const options = labels.map(([filter, label]) =>
+      `<option value="${filter}" ${filter === selected ? 'selected' : ''}>${label} (${count(counts.get(filter))})</option>`).join('');
+    const visible = counts.get(selected), regressions = counts.get('regression'), changed = counts.get('changed');
+    return `<details class="answer-review" data-disclosure="${esc(key)}">
+      <summary>Review ${count(ids.length)} ${ids.length === 1 ? 'example' : 'examples'} · ${count(regressions)} ${regressions === 1 ? 'regression' : 'regressions'} · ${count(changed)} ${changedLabel} ${changed === 1 ? 'change' : 'changes'}</summary>
+      <div class="answer-review-controls">
+        <label>Filter examples<select data-answer-filter="${esc(key)}" aria-label="Filter measured examples">${options}</select></label>
+        <p class="caption answer-review-count" role="status">${visibleCount(visible, ids.length)}</p>
+      </div>
+      <p class="caption">${description}</p>
+      <p class="caption answer-review-empty" ${visible ? 'hidden' : ''}>No examples match this filter. Choose another filter to see more.</p>
+      ${pairs.map(pair => renderExample(pair, key, selected)).join('')}
+    </details>`;
+  }
+  function answerReview(comparison, key = 'single-answer-review') {
+    return pairedReview(comparison, key, {
+      classify:classifyPair, renderExample:reviewExample, labels:reviewFilters, changedLabel:'text',
+      description:'Regressions lost a normalized match. Text changes include spacing and line breaks. Scores and missing measurements are shown separately.'
+    });
+  }
+
+  function choicePrediction(row) {
+    const index = row?.prediction;
+    return Number.isSafeInteger(index) && typeof row?.choices?.[index] === 'string' ? index : null;
+  }
+
+  function classifyChoice(old, next) {
+    const filters = ['all'];
+    const before = old?.metrics?.accuracy, after = next?.metrics?.accuracy;
+    const hasScores = Number.isFinite(before) && Number.isFinite(after);
+    const previousChoice = choicePrediction(old), currentChoice = choicePrediction(next);
+    const hasPredictions = previousChoice !== null && currentChoice !== null;
+    if (hasPredictions && previousChoice !== currentChoice) filters.push('changed');
+    if (!hasPredictions || !hasScores) filters.push('incomplete');
+    if (hasScores && after < before) filters.push('regression');
+    if (hasScores && after > before) filters.push('improvement');
+    const match = filters.includes('regression') ? 'Regression'
+      : filters.includes('improvement') ? 'Improved match'
+      : hasScores ? 'Same accuracy' : 'Partial measurement';
+    const text = hasPredictions ? (filters.includes('changed') ? 'Choice changed' : 'Same choice') : 'Choice unavailable';
+    return {filters, match, text};
+  }
+
+  function choiceCondition(row, title) {
+    const index = choicePrediction(row), accuracy = row?.metrics?.accuracy;
+    const status = accuracy === 1 ? 'Correct' : accuracy === 0 ? 'Incorrect' : 'Accuracy unavailable';
+    const selected = index === null ? '<p class="caption">Choice not recorded</p>'
+      : `<p>Choice ${count(index+1)} · ${status}</p>${preservedOutput(row.choices[index])}`;
+    return `<section class="answer-condition"><h4>${title}</h4>${selected}${row?.tie ? '<p class="caption">Score tie. The first tied choice was selected.</p>' : ''}</section>`;
+  }
+
+  function choiceReview(comparison) {
+    const normalizations = {sum:'Summed log likelihood',char:'Log likelihood per character',token:'Log likelihood per token'};
+    const normalization = comparison?.protocol?.primary_normalization;
+    const primary = Object.hasOwn(normalizations, normalization) ? normalizations[normalization] : null;
+    const labels = reviewFilters.filter(([filter]) => filter !== 'limit').map(([filter, label]) =>
+      [filter, filter === 'changed' ? 'Changed choice' : label]);
+    return pairedReview(comparison, 'multiple-choice-review', {
+      classify:classifyChoice, labels, changedLabel:'choice',
+      description:primary
+        ? `Primary score uses ${primary.toLowerCase()}. Regressions changed from correct to incorrect under this score.`
+        : 'Regressions changed from correct to incorrect under the recorded primary score.',
+      renderExample({id, old, next, match, text, filters}, key, selected) {
+        const row = old || next;
+        const prompt = typeof row.prompt === 'string' ? preservedOutput(row.prompt) : '<p class="caption">Prompt not retained</p>';
+        const correct = row.choices?.[row.answer];
+        const sameChoices = Array.isArray(row.choices) && (!old || !next || (
+          row.choices.length === next.choices?.length && row.choices.every((choice, index) => choice === next.choices[index])
+        ));
+        const scores = primary && sameChoices ? `<details class="answer-inputs" data-disclosure="${esc(key+'-inputs-'+id)}">
+          <summary>Scores for all choices</summary>
+          <div class="table-wrap"><table>
+            <caption>${primary}</caption>
+            <thead><tr><th scope="col">Choice</th><th scope="col">Original</th><th scope="col">Current</th></tr></thead>
+            <tbody>${row.choices.map((choice, index) => `<tr><td>${count(index+1)}${index === row.answer ? ' (correct)' : ''}${preservedOutput(choice)}</td>
+              <td class="numeric">${number(old?.scores?.[normalization]?.[index])}</td>
+              <td class="numeric">${number(next?.scores?.[normalization]?.[index])}</td></tr>`).join('')}</tbody>
+          </table></div>
+        </details>` : '';
+        return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'}>
+          <summary><span>${esc(id)}</span> · <span class="answer-review-status">${match}</span> · ${text}</summary>
+          <h4>Prompt</h4>${prompt}
+          <h4>Correct choice${typeof correct === 'string' ? ' '+count(row.answer+1) : ''}</h4>
+          ${typeof correct === 'string' ? preservedOutput(correct) : '<p class="caption">Correct choice not retained</p>'}
+          <div class="answer-pair">${choiceCondition(old,'Original weights')}${choiceCondition(next,'Current weights at measurement')}</div>
+          ${scores}
+        </details>`;
+      }
+    });
   }
   function caseResults(aggregate) {
     const outcomes=aggregate.case_outcomes||{},cases=aggregate.case_results||[];
@@ -291,5 +512,5 @@ window.NWLEvaluationUI = function ({esc, number}) {
     }
     return html;
   }
-  return {demoSuite,emptySuite,inputSpec,promptFields,suiteEditor,changeSuite,editSuite,updateAnswer,promptManifest,suiteResult,generationSummary,answerReview};
+  return {demoSuite,emptySuite,inputSpec,promptFields,suiteEditor,changeSuite,editSuite,updateAnswer,promptManifest,suiteResult,generationSummary,answerReview,choiceReview};
 };
