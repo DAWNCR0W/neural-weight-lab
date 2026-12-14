@@ -143,7 +143,7 @@ python -m pip install -e '.[alignment,dev]'
 ```
 
 The reference environment is Python 3.12 with NumPy 1.26.4, SciPy 1.15.3,
-PyArrow 19.0.1, Transformers 4.57.6 and TransformerLens 2.16.1. The legacy
+PyArrow 23.0.1, Transformers 4.57.6 and TransformerLens 2.16.1. The legacy
 TransformerLens dependency requires NumPy below 2. Current incompatible
 SciPy/PyArrow builds must not be inherited into this environment. CPU Torch can
 be installed first from the official CPU wheel index if GPU wheels are not

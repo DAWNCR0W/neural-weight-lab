@@ -14,7 +14,7 @@
 
 ## クイックスタート
 
-Python 3.11または3.12で新しい仮想環境を作成してください。ここで紹介する開発版の機能を使うには、取得したリポジトリーのディレクトリーで次のコマンドを実行します。
+リポジトリーをクローンし、Python 3.11または3.12で新しい仮想環境を作成して、Neural Weight Labをインストールします。
 
 ```sh
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git

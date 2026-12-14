@@ -534,13 +534,19 @@ def test_manifest_rejects_duplicate_keys_and_unverified_flags(archival, monkeypa
         archival.validate_manifest(path, "0.6.0")
 
 
-def test_release_checks_existing_complete_four_asset_release_before_raw_download():
+def test_release_checks_packaged_evidence_and_existing_four_asset_release_before_publication():
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     release = workflow.split("  release:\n", 1)[1]
     assert "actions: read" in release
     assert '([$wheel, $source, $evidence, "SHA256SUMS.txt"] | sort)' in release
-    assert release.index('gh release view "$tag"') < release.index("python scripts/archive_reference_artifacts.py") < release.index('gh release create "$tag"')
-    assert "archive_reference_artifacts.py" not in workflow.split("  release:\n", 1)[0]
+    publish = release.index('gh release create "$tag"')
+    assert release.index('sha256sum "$evidence"') < release.index("sha256sum --check --strict SHA256SUMS.txt") < publish
+    assert release.index('gh release view "$tag"') < release.index("refusing to overwrite it") < publish
+    assert release.index('git/ref/tags/$tag') < release.index("refusing to reuse it") < publish
+    assert '"dist/neural_weight_lab-$version-reference-evidence.zip"' in release[publish:]
+    # The measured walkthroughs travel with the distributions. Publication
+    # cannot fetch artifacts from a historical protocol run.
+    assert "archive_reference_artifacts.py" not in workflow
 
 
 def test_v09_single_missing_hidden_source_has_auditable_separate_recovery(archival, monkeypatch, tmp_path):

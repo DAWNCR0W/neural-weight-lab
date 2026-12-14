@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.10.0.dev0 — Unreleased
+## 0.11.0.dev0 — Unreleased
+
+## 0.10.0 — 2026-12-14
+
+- Publish five measured examples with the release and verify their checksums
+  alongside the wheel and source distribution. Keep archived research runs
+  tied to their original versions.
+- Update the optional alignment environment to PyArrow 23.0.1.
 
 - Keep the language of a shared link across navigation and reload. Show the
   active language in the globe menu and localize new Studio examples.
