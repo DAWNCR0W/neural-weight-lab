@@ -70,7 +70,8 @@
 .ws-bar { display:grid; grid-template-columns:54px 1fr auto; gap:10px; align-items:center; font-size:var(--caption); margin-bottom:6px }
 .ws-bar div { height:9px; background:var(--raised); border-radius:3px }
 .ws-bar i { display:block; height:100%; background:var(--muted); border-radius:inherit }
-.ws-bar.after i { background:var(--positive) }
+.ws-bar.after.ws-up i { background:var(--positive) }
+.ws-bar.after.ws-down i { background:var(--negative) }
 .ws-bar strong { width:82px; text-align:right; white-space:nowrap }
 #ws-root #ws-result .ws-note { margin-top:12px }
 #ws-actions { margin-top:16px }
@@ -144,3 +145,74 @@
 .ws-winner.ws-probability { font-size:clamp(19px,2.35vw,34px); gap:8px }
 .ws-winner strong.ws-down { color:var(--negative) }
 .ws-winner strong:not(.ws-token):is([class=""]) { color:var(--muted) }
+
+/* Tokens are choices. Keep the measured comparison directly above Apply. */
+#ws-root .ws-goal { display:flex; align-items:center; gap:8px; margin:-4px 0 16px; color:var(--muted); font-size:var(--body); text-wrap:pretty }
+#ws-root .ws-goal svg { flex:none; color:var(--accent) }
+#ws-root .ws-title>h1 { font-weight:670 }
+#ws-root .ws-prompt { gap:10px; padding:16px 20px }
+#ws-root .ws-presets button { min-height:34px; padding:5px 12px; border-radius:var(--pill) }
+#ws-root .ws-tools { gap:8px; color:var(--faint) }
+#ws-root .ws-tools summary { padding:5px 0; color:var(--muted); font-family:var(--sans) }
+.ws-spacing { margin-left:auto }
+#ws-root .ws-choices { gap:8px; align-items:stretch }
+.ws-choice-label { display:flex; flex-direction:column; justify-content:center; color:var(--muted);
+ font-size:var(--caption); padding-right:6px }
+.ws-choice-label strong { color:var(--text) }
+.ws-choice-label .ws-token { color:var(--text) }
+.ws-choices button { position:relative; overflow:hidden; gap:10px; padding:8px 12px 10px; background:transparent }
+.ws-choices button i { position:absolute; bottom:0; height:3px; left:0; background:currentColor; opacity:.68; pointer-events:none }
+#ws-root .ws-choices + .ws-note { font-size:var(--caption); color:var(--faint) }
+#ws-root #ws-desk,#ws-generation,#ws-comparisons-report { scroll-margin-block:16px }
+#ws-root :is(#ws-desk,#ws-generation,#ws-comparisons-report):focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+#ws-root .ws-toolbar { justify-content:flex-start; gap:12px; margin:8px 0 }
+#ws-root .ws-toolbar .ws-back { margin-left:auto }
+#ws-root .ws-toolbar .ws-picker summary { min-height:40px }
+#ws-root .ws-coordinate { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:4px }
+.ws-coordinate code { white-space:normal; font:inherit; color:inherit; overflow-wrap:anywhere }
+#ws-root .ws-coordinate button { flex:none; min-height:32px; padding:6px; color:var(--faint) }
+.ws-desk { overflow:visible }
+.ws-desk .ws-output { background:color-mix(in srgb,var(--accent) 4%,var(--panel)) }
+#ws-root .ws-method { margin:0 0 12px; color:var(--muted) }
+#ws-root .ws-method.verified { color:var(--positive) }
+#ws-root .ws-adjustments { gap:6px }
+#ws-root .ws-adjustments button { min-height:36px; padding:6px 9px }
+#ws-root .ws-impact { display:flex; justify-content:space-between; width:100%; margin:14px 0 0;
+ padding:10px 12px; text-align:left; background:var(--panel); color:var(--text); font-size:var(--caption); line-height:1.55 }
+#ws-root .ws-impact>span>span { display:block; color:var(--muted); font-weight:400 }
+#ws-root .ws-impact strong { white-space:nowrap }
+#ws-root .ws-impact:hover:not(:disabled) { background:var(--accent-dark); border-color:var(--accent) }
+.ws-bar { grid-template-columns:minmax(5em,auto) 1fr auto }
+.ws-bar strong { width:auto; min-width:6em }
+#ws-actions button { min-height:44px }
+#ws-root .ws-columns { color:var(--faint); font-size:var(--caption); padding:8px 0; border:0 }
+.ws-columns>span:last-child { text-align:right }
+.ws-observation.peak { background:color-mix(in srgb,var(--accent) 7%,transparent) }
+.ws-observation:not(.ws-columns) { padding-inline:8px }
+#ws-root .ws-desk .ws-editor { justify-content:flex-start }
+#ws-root .ws-tech summary { min-height:32px; padding-top:6px; font-family:var(--sans) }
+#ws-root #ws-slider { height:32px }
+#ws-root .ws-curve { height:70px }
+@media(max-width:780px) {
+  #ws-root .ws-prompt { padding:14px }
+  #ws-root .ws-back { margin:0 }
+  #ws-root .ws-toolbar .ws-caption { order:3; width:100%; margin-bottom:6px }
+  #ws-root .ws-columns { display:none }
+  #ws-root .ws-choice-label { flex:1 0 100%; flex-direction:row; gap:8px; justify-content:space-between; flex-wrap:wrap }
+  .ws-choice-label strong { text-align:right }
+  .ws-spacing { margin:0 }
+  #ws-root .ws-choices button { min-height:42px; padding-inline:9px }
+  #ws-root .ws-editline label { flex:1 0 100% }
+  #ws-root .ws-editline input { min-height:44px; font-size:var(--body-lg) }
+  #ws-root .ws-desk .ws-output { border-radius:0 0 var(--round) var(--round) }
+}
+@media(max-width:420px) {
+  #ws-root .ws-toolbar { gap:4px }
+  #ws-root .ws-editline>svg { display:none }
+  #ws-root .ws-editline>div { width:100%; display:flex; justify-content:space-between; align-items:center }
+  #ws-root .ws-editor .ws-tech { margin-top:8px }
+  #ws-root .ws-bar { grid-template-columns:4em 1fr auto; gap:6px }
+  #ws-root .ws-bar strong { min-width:4em }
+  #ws-root .ws-observation { gap:4px; padding-block:14px }
+  #ws-root .ws-fields input { font-size:var(--body-lg) }
+}

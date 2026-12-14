@@ -93,6 +93,159 @@ def check_multilingual(browser, origin, report, errors):
         localized.close()
 
 
+def check_weight_navigation(browser, origin, report, errors):
+    page = browser.new_page(locale="en-US", viewport={"width": 1320, "height": 950},
+                            reduced_motion="reduce")
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    search = page.locator("#nwl-find-input")
+    value = page.locator("#ws-value")
+    cell = page.locator('.matrix-gridcell[aria-selected="true"] button')
+    try:
+        page.goto(origin + "/#studio", wait_until="networkidle")
+        page.locator("#ws-run").click()
+        page.locator("#ws-apply:enabled").wait_for()
+        page.locator("#ws-result [data-ws=review]").click()
+        expect(page.locator("#ws-comparisons-report")).to_be_focused()
+        page.route("**/api/studio/check", lambda route: route.fulfill(
+            status=503, json={"detail": "Temporary test interruption"}), times=1)
+        value.fill("0.50")
+        retry = page.locator("[data-ws=retry]")
+        expect(retry).to_be_visible()
+        expect(page.locator("#ws-apply")).to_be_disabled()
+        retry.click()
+        page.locator("#ws-apply:enabled").wait_for()
+        expect(value).to_have_value("0.50")
+        page.locator("#ws-generate").click()
+        expect(page.locator("#ws-generation")).to_be_focused(timeout=15000)
+
+        page.keyboard.press("Control+k")
+        expect(search).to_be_focused()
+        search.fill("head.weight[999, 1]")
+        expect(page.locator("#nwl-matches li")).to_have_count(0)
+        search.fill("head.weight[13, 1]")
+        expect(page.locator("#nwl-matches li")).to_have_count(1)
+        search.press("Enter")
+        expect(cell).to_be_focused()
+        expect(page.locator('[data-scope="cell"]')).to_have_attribute("aria-pressed", "true")
+        assert cell.get_attribute("title").startswith("W[13, 1]")
+        page.go_back()
+        expect(value).to_have_value("0.50")
+        expect(page.locator("#ws-generation")).to_be_visible()
+        page.go_forward()
+        expect(cell).to_be_visible()
+        assert cell.get_attribute("title").startswith("W[13, 1]")
+
+        page.set_viewport_size({"width": 320, "height": 820})
+        page.locator(".menu-toggle").click()
+        trigger = page.locator(".sidebar [data-action=quick-find]")
+        trigger.click()
+        expect(search).to_be_focused()
+        search.press("Shift+Tab")
+        expect(page.locator("#nwl-finder button")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(page.locator(".menu-toggle")).to_be_focused()
+        report["checks"].append(
+            "A failed measurement keeps the trial editable. Retry, comparison focus, coordinate search, "
+            "Back, Forward and keyboard focus in the mobile drawer preserve the checked trial."
+        )
+    finally:
+        page.close()
+
+
+def check_localized_navigation(browser, origin, report, errors):
+    # These controls identify their panes without submitting forms or starting jobs.
+    tabs = {
+        "start": ("tiny-demo", '.task-grid [data-tab="studio"]'),
+        "library": ("Model library", "#library-local"),
+        "convert": ("Convert a model", "#convert-source"),
+        "studio": ("Weight studio", "#ws-run"),
+        "explorer": ("Experts and weights", '[data-mode="heatmap"]'),
+        "atlas": ("Weight atlas", "#atlas-new-scan"),
+        "influence": ("Influence map", '[data-impact="mode"][data-mode="search"]'),
+        "compare": ("Compare effects", '[data-action="research-kind"][data-kind="benchmark"]'),
+        "edit": ("Guided edit", '[data-research-form="run"] button[type="submit"]'),
+        "research": ("Advanced tools", '.research-jump [data-target="inputs"]'),
+        "experiments": ("Saved results", '[data-action="refresh-experiments"]'),
+        "history": ("Export and history", '[data-form="export"] button[type="submit"]'),
+    }
+    localized = browser.new_page(locale="en-US", viewport={"width": 1360, "height": 1000},
+                                 reduced_motion="reduce")
+    localized.on("pageerror", lambda error: errors.append(str(error)))
+    html = localized.locator("html")
+    main = localized.locator("#main")
+    menu = localized.locator(".menu-toggle")
+    theme_button = localized.locator('[data-action="theme"]')
+
+    def activate_navigation(control, context):
+        control.scroll_into_view_if_needed()
+        control.focus()
+        assert control.evaluate("""element => {
+            if (element !== document.activeElement || element.tabIndex < 0) return false;
+            const rect = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(
+                rect.left + rect.width / 2, rect.top + rect.height / 2));
+        }"""), f"Navigation is obscured or cannot receive keyboard focus: {context}"
+        localized.keyboard.press("Enter")
+
+    try:
+        localized.goto(origin, wait_until="domcontentloaded")
+        expect(main.locator("h1")).to_have_text("tiny-demo")
+        for locale in ("ko", "es"):
+            localized.locator("#nwl-language").select_option(locale)
+            expect(html).to_have_attribute("lang", locale)
+            for width in (320, 390, 1360):
+                localized.set_viewport_size({"width": width, "height": 1000})
+                for tab, (english_title, selector) in tabs.items():
+                    context = f"{locale} at {width}px on {tab}"
+                    if menu.is_visible():
+                        activate_navigation(menu, f"{context}, open menu")
+                        expect(menu).to_have_attribute("aria-expanded", "true")
+                    item = localized.locator(f'.side-nav [data-tab="{tab}"]')
+                    if not item.is_visible():
+                        activate_navigation(localized.locator(".more-nav summary"), f"{context}, expand menu")
+                    activate_navigation(item, context)
+                    expect(item).to_have_attribute("aria-current", "page")
+                    if menu.is_visible():
+                        expect(menu).to_have_attribute("aria-expanded", "false")
+
+                    heading = main.locator("h1")
+                    control = main.locator(selector)
+                    if tab == "atlas":
+                        # The atlas reads its local inventory on entry.
+                        expect(control).to_be_enabled()
+                    current = html.get_attribute("data-theme")
+                    assert current in ("dark", "light"), f"Unknown theme: {context}: {current}"
+                    for theme in (current, "light" if current == "dark" else "dark"):
+                        if html.get_attribute("data-theme") != theme:
+                            theme_button.press("Enter")
+                        expect(html).to_have_attribute("data-theme", theme)
+                        expect(heading).to_be_visible()
+                        title = heading.inner_text().strip()
+                        assert title, f"Empty page heading: {context}, {theme}"
+                        if tab == "start":
+                            assert title == english_title, f"Demo checkpoint is missing: {context}, {theme}"
+                        else:
+                            assert title != english_title, f"Untranslated heading: {context}, {theme}: {title}"
+                        expect(control).to_be_visible()
+                        dimensions = localized.evaluate(
+                            "({document:document.documentElement.scrollWidth,viewport:innerWidth})"
+                        )
+                        assert dimensions["document"] <= dimensions["viewport"] + 1, (
+                            f"Page overflow: {context}, {theme}: {dimensions}"
+                        )
+                        report["viewports"].append({
+                            "width": width, "tab": tab, "locale": locale, "theme": theme, "page_overflow": False,
+                        })
+        report["checks"].append(
+            "All 12 main tabs open by keyboard through unobscured sidebar controls in Korean and Spanish. "
+            "Headings and pane controls render without document overflow in both themes at 320, 390 and 1360px."
+        )
+    finally:
+        localized.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("test-results/browser"))
@@ -207,6 +360,8 @@ def main():
                 page.get_by_role("button", name="Use dark theme").click()
                 checks.append("The selected theme survives reload and can be changed back")
                 check_multilingual(browser, origin, report, errors)
+                check_weight_navigation(browser, origin, report, errors)
+                check_localized_navigation(browser, origin, report, errors)
                 # Release the actual inventory response between press and release. A
                 # background pane refresh must leave the sidebar and landmark mounted.
                 page.evaluate("""() => {
@@ -312,16 +467,22 @@ def main():
                     for tab in ["start", "library", "convert", "studio", "explorer", "compare", "edit", "research", "experiments", "history"]:
                         navigate(tab)
                         if tab == "compare":
-                            page.locator("#research-result .answer-review > summary").click()
-                            page.locator("#research-result .answer-example > summary").first.click()
+                            review = page.locator("#research-result .answer-review").first
+                            if not review.evaluate("item => item.open"):
+                                review.locator(":scope > summary").click()
+                            example = review.locator(".answer-example:not([hidden])").first
+                            if not example.evaluate("item => item.open"):
+                                example.locator(":scope > summary").click()
+                            expect(example).to_have_attribute("open", "")
                         dimensions = page.evaluate("({document:document.documentElement.scrollWidth,viewport:innerWidth})")
                         assert dimensions["document"] <= dimensions["viewport"] + 1, f"Page overflow at {width}px on {tab}: {dimensions}"
                         report["viewports"].append({"width": width, "tab": tab, "page_overflow": False})
                         if width in [1440, 390]:
                             screenshot(f"{tab}-{width}.png")
                         if tab == "compare":
-                            page.locator("#research-result .answer-example > summary").first.click()
-                            page.locator("#research-result .answer-review > summary").click()
+                            example.locator(":scope > summary").click()
+                            review.locator(":scope > summary").click()
+                            assert not review.evaluate("item => item.open")
                     if width <= 700:
                         page.locator(".menu-toggle").click()
                         page.keyboard.press("Escape")

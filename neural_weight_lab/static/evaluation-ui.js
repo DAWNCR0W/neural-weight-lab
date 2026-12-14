@@ -16,6 +16,27 @@ window.NWLEvaluationUI = function ({esc, number}) {
   ];
   const filterByReport = new WeakMap(), filterByReview = new Map();
 
+  window.document.addEventListener('click', event => {
+    if (event.defaultPrevented) return;
+    const repair = event.target.closest?.('[data-evaluation-repair-suite]');
+    if (repair) {
+      const editor = repair.closest('.evaluation-editor')?.querySelector('.json-editor');
+      if (editor) {
+        event.preventDefault();
+        editor.open = true;
+        editor.querySelector('textarea')?.focus();
+      }
+      return;
+    }
+    const load = event.target.closest?.('[data-evaluation-load-suite]');
+    if (!load) return;
+    const input = load.closest('.json-editor')?.querySelector('input[type="file"]');
+    if (input) {
+      event.preventDefault();
+      input.click();
+    }
+  });
+
   function visibleCount(visible, total) {
     return (total===1 ? t("Showing {visible} of {total} example", {visible:count(visible),total:count(total)}) : t("Showing {visible} of {total} examples", {visible:count(visible),total:count(total)}));
   }
@@ -34,6 +55,9 @@ window.NWLEvaluationUI = function ({esc, number}) {
     }
     review.querySelector('.answer-review-count').textContent = visibleCount(visible, examples.length);
     review.querySelector('.answer-review-empty').hidden = visible>0;
+    if (visible && !examples.some(example => !example.hidden && example.open)) {
+      examples.find(example => !example.hidden).open = true;
+    }
   });
   function parseJSON(text) {
     const value=JSON.parse(text),stack=[];
@@ -154,7 +178,39 @@ window.NWLEvaluationUI = function ({esc, number}) {
     const ambiguous=selected.some(({task,row})=>linksFor(cases,task.id,row.id).length>1);
     const missingIds=selected.some(({row})=>typeof row.id!=='string'||!row.id.length);
     const idNote=missingIds?`<p class="info-note" role="alert">${h("Give every selected example an explicit stable ID before assigning case links. Existing inputs have been retained; IDs are never inferred from row positions.")}</p>`:'';
-    return `<details class="settings-details suite-related-inputs" data-disclosure="suite-related-inputs"><summary>${linked?h("Related inputs · Linked cases"):h("Related inputs · Independent tasks")}</summary><label>${h("How these inputs are related")}<select data-suite-sampling="mode"><option value="independent" ${linked?'':'selected'}>${h("Independent tasks")}</option><option value="linked" ${linked?'selected':''}>${h("Related inputs · paired cases")}</option></select></label>${linked?`<p class="caption">${h("Assign the same Case ID only when inputs belong to the same underlying question or entity. Each case needs one selected example in every task. No links are inferred from text, row order or group labels. Cases are assumed independent for uncertainty; you must verify the grouping.")}</p><p class="suite-case-count">${h("{cases} declared cases · {prompts} selected prompts per condition", {cases:count(cases.length),prompts:count(selected.length)})}</p>${error?`<p class="info-note" role="alert">${esc(error)}</p>`:''}${obsolete.length?`<p class="info-note" role="alert">${h("Some links refer to missing or unselected inputs. Restore those inputs or correct the suite JSON: {links}. Existing links have been retained.", {links:obsolete.join('; ')})}</p>`:''}${ambiguous?`<p class="info-note" role="alert">${h("An example belongs to more than one case. Correct the suite JSON before changing its link.")}</p>`:''}${idNote}<div class="table-wrap"><table class="suite-case-editor"><thead><tr><th>${h("Task")}</th><th>${h("Stable example ID")}</th><th>${h("Case ID")}</th></tr></thead><tbody>${selected.map(({task,taskIndex,row,rowIndex})=>{const matches=linksFor(cases,task.id,row.id);return `<tr><td>${esc(task.name??task.id??t("Task {n}", {n:taskIndex+1}))}<p class="caption">${esc(String(row.prompt??'').slice(0,80))}</p></td><td><input aria-label="${h("Stable example ID for task {task}, example {example}", {task:taskIndex+1,example:rowIndex+1})}" maxlength="120" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-example="id" value="${esc(row.id??'')}" ${error?'disabled':''} required></td><td><input aria-label="${h("Case ID for task {task}, example {example}", {task:taskIndex+1,example:rowIndex+1})}" maxlength="64" pattern="[A-Za-z0-9_.-]{1,64}" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-case="id" value="${esc(matches.length===1?matches[0].id:'')}" placeholder="${h("Assign a case ID")}" ${error||matches.length>1?'disabled':''} required></td></tr>`;}).join('')}</tbody></table></div><p class="caption">${h("Adding an input leaves it unassigned. Removing a linked input explicitly removes its link; remaining incomplete cases must be completed before evaluation. Changing the selected split retains links until you correct them.")}</p><button class="small ghost" type="button" data-action="research-suite-use-independent">${h("Remove all case links and use independent tasks")}</button>`:`<p class="caption">${h("The default interval resamples questions separately within each task. Choose paired cases when several tasks probe the same underlying questions or entities.")}</p>`}</details>`;
+    return `<details class="settings-details suite-related-inputs" data-disclosure="suite-related-inputs">
+      <summary>${linked?h("Related inputs · Linked cases"):h("Related inputs · Independent tasks")}</summary>
+      <label>${h("How these inputs are related")}<select data-suite-sampling="mode">
+        <option value="independent" ${linked?'':'selected'}>${h("Independent tasks")}</option>
+        <option value="linked" ${linked?'selected':''}>${h("Related inputs · paired cases")}</option>
+      </select></label>
+      ${linked?`<p class="caption suite-case-count">${h("{cases} declared cases · {prompts} selected prompts per condition", {cases:count(cases.length),prompts:count(selected.length)})}</p>
+        <p class="caption">${h("Use the same Case ID for one example per task that tests the same question.")}</p>
+        ${error?`<p class="info-note" role="alert">${esc(error)}</p>`:''}
+        ${obsolete.length?`<p class="info-note" role="alert">${h("Some links refer to missing or unselected inputs. Restore those inputs or correct the suite JSON: {links}. Existing links have been retained.", {links:obsolete.join('; ')})}</p>`:''}
+        ${ambiguous?`<p class="info-note" role="alert">${h("An example belongs to more than one case. Correct the suite JSON before changing its link.")}</p>`:''}
+        ${idNote}
+        <div class="table-wrap evaluation-case-scroll" role="region" tabindex="0" aria-label="${h("Case assignments")}">
+          <table class="suite-case-editor">
+            <thead><tr><th scope="col">${h("Task")}</th><th scope="col">${h("Stable example ID")}</th><th scope="col">${h("Case ID")}</th></tr></thead>
+            <tbody>${selected.map(({task,taskIndex,row,rowIndex})=>{
+              const matches=linksFor(cases,task.id,row.id);
+              return `<tr>
+                <th scope="row">${esc(task.name??task.id??t("Task {n}", {n:taskIndex+1}))}<p class="caption">${esc(String(row.prompt??'').slice(0,80))}</p></th>
+                <td><input aria-label="${h("Stable example ID for task {task}, example {example}", {task:taskIndex+1,example:rowIndex+1})}" maxlength="120" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-example="id" value="${esc(row.id??'')}" ${error?'disabled':''} required></td>
+                <td><input aria-label="${h("Case ID for task {task}, example {example}", {task:taskIndex+1,example:rowIndex+1})}" maxlength="64" pattern="[A-Za-z0-9_.-]{1,64}" data-suite-task="${taskIndex}" data-suite-row="${rowIndex}" data-suite-case="id" value="${esc(matches.length===1?matches[0].id:'')}" placeholder="${h("Assign a case ID")}" ${error||matches.length>1?'disabled':''} required></td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>
+        <details class="evaluation-evidence-note" data-disclosure="suite-case-guidance">
+          <summary>${h("How case links work")}</summary>
+          <p class="caption">${h("Assign the same Case ID only when inputs belong to the same underlying question or entity. Each case needs one selected example in every task. No links are inferred from text, row order or group labels. Cases are assumed independent for uncertainty; you must verify the grouping.")}</p>
+          <p class="caption">${h("Adding an input leaves it unassigned. Removing a linked input explicitly removes its link; remaining incomplete cases must be completed before evaluation. Changing the selected split retains links until you correct them.")}</p>
+        </details>
+        <button class="small ghost" type="button" data-action="research-suite-use-independent">${h("Remove all case links and use independent tasks")}</button>
+      `:`<p class="caption">${h("The default interval resamples questions separately within each task. Choose paired cases when several tasks probe the same underlying questions or entities.")}</p>`}
+    </details>`;
   }
   function inputSpec(fields) {
     if (fields.promptMode==='raw') return rawFormat();
@@ -169,11 +225,36 @@ window.NWLEvaluationUI = function ({esc, number}) {
   function suiteEditor(text) {
     let suite;
     try { suite = readSuite(text); }
-    catch(error) { return `<div class="callout warning"><p>${h("Correct the suite JSON to use the task editor. {error}", {error:error.message})}</p></div>${suiteJson(text)}`; }
-    return `<label>${h("Suite name")}<input data-suite-field="name" value="${esc(suite.name??'')}" required></label><p class="caption">${h("Fix all tasks and their inputs before comparing. Each task has equal weight in the summary; individual outcomes stay visible.")}</p><div class="suite-tasks">${suite.tasks.map((task,index)=>taskEditor(task,index,suite.tasks.length,linkedMode(suite))).join('')}</div><button class="small" type="button" data-action="research-suite-add-task" ${suite.tasks.length>=8?'disabled':''}>${h("Add task")}</button>${relatedInputs(suite)}${suiteJson(text)}`;
+    catch(error) {
+      return `<div class="evaluation-editor">
+        <div class="callout warning" role="alert"><p>${h("Correct the suite JSON to use the task editor. {error}", {error:error.message})}</p></div>
+        ${suiteJson(text, true)}
+      </div>`;
+    }
+    const linked = linkedMode(suite);
+    return `<div class="evaluation-editor">
+      <label>${h("Suite name")}<input data-suite-field="name" value="${esc(suite.name??'')}" required></label>
+      <div class="evaluation-section-heading">
+        <div>
+          <h3>${h("Tasks to compare")}</h3>
+          <p class="caption">${h("Each task contributes equally to the overall score.")}</p>
+        </div>
+        <button type="button" data-action="research-suite-add-task" ${suite.tasks.length>=8?'disabled':''}>${h("Add task")}</button>
+      </div>
+      <div class="suite-tasks">${suite.tasks.map((task,index)=>taskEditor(task,index,suite.tasks.length,linked)).join('')}</div>
+      <div class="evaluation-suite-options">${relatedInputs(suite)}${suiteJson(text)}</div>
+    </div>`;
   }
-  function suiteJson(text) {
-    return `<details class="json-editor" data-disclosure="json-suite"><summary>${h("Edit or import suite JSON")}</summary><label>${h("Complete task suite · JSON")}<textarea rows="8" data-research-field="suite">${esc(text)}</textarea></label><div class="inline-actions"><label class="button-link">${h("Load suite file")}<input type="file" id="research-suite-file" accept=".json,application/json" hidden></label><button class="small" type="button" data-action="research-download-suite">${h("Download task setup")}</button></div></details>`;
+  function suiteJson(text, repair=false) {
+    return `<details class="json-editor" data-disclosure="${repair?'json-suite-repair':'json-suite'}" ${repair?'open':''}>
+      <summary>${h("Edit or import suite JSON")}</summary>
+      <label>${h("Complete task suite · JSON")}<textarea rows="8" data-research-field="suite">${esc(text)}</textarea></label>
+      <div class="inline-actions">
+        <button type="button" data-evaluation-load-suite>${h("Load suite file")}</button>
+        <input type="file" id="research-suite-file" accept=".json,application/json" hidden>
+        <button type="button" data-action="research-download-suite">${h("Download task setup")}</button>
+      </div>
+    </details>`;
   }
   const splits = [
     ['holdout', 'Holdout (final evaluation)'],
@@ -187,39 +268,65 @@ window.NWLEvaluationUI = function ({esc, number}) {
   }
 
   function taskEditor(task,index,total,linked=false) {
+    const remove = `<button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="${linked?h("Remove task {n} and its case links", {n:index+1}):h("Remove task {n}", {n:index+1})}">${linked?h("Remove task and case links"):h("Remove task")}</button>`;
     let rows;
     try { rows = datasetRows(task.dataset).rows; }
-    catch { return `<fieldset class="suite-task"><legend>${h("Task {n}", {n:index+1})}</legend><p class="info-note">${h("This task's dataset cannot be edited as rows. Correct its dataset in the suite JSON; existing data has been retained.")}</p><button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''}>${linked?h("Remove task and case links"):h("Remove task")}</button></fieldset>`; }
+    catch {
+      return `<fieldset class="suite-task" data-suite-card="${index}">
+        <legend>${h("Task {n}", {n:index+1})}</legend>
+        <p class="info-note">${h("This task's dataset cannot be edited as rows. Correct its dataset in the suite JSON; existing data has been retained.")}</p>
+        <div class="inline-actions">
+          <button type="button" data-evaluation-repair-suite>${h("Edit or import suite JSON")}</button>
+          ${remove}
+        </div>
+      </fieldset>`;
+    }
     const split = task.split??'holdout', selected = rows.filter(row=>row.split===split).length;
     const stop = task.stop??[], stopMode = Array.isArray(stop)&&stop.length===0?'eos':Array.isArray(stop)&&stop.length===1&&stop[0]==='\n'?'newline':'custom';
     return `<fieldset class="suite-task" data-suite-card="${index}">
       <legend>${h("Task {n}", {n:index+1})}</legend>
       <div class="suite-task-heading">
         <label>${h("Task name")}<input data-suite-task="${index}" data-suite-field="name" value="${esc(task.name??task.id??'')}" required></label>
-        <button class="small ghost" type="button" data-action="research-suite-remove-task" data-suite-task="${index}" ${total<=1?'disabled':''} aria-label="${linked?h("Remove task {n} and its case links", {n:index+1}):h("Remove task {n}", {n:index+1})}">${linked?h("Remove task and case links"):h("Remove task")}</button>
+        <label>${h("Split to evaluate")}<select data-suite-task="${index}" data-suite-field="split" required>${splitOptions(split)}</select></label>
+        ${remove}
       </div>
-      <label>${h("Split to evaluate")}<select data-suite-task="${index}" data-suite-field="split" required>${splitOptions(split)}</select></label>
-      <p class="caption suite-task-count">${h("{selected} of {total} examples selected. Only examples in this split will run.", {selected, total:rows.length})}</p>
-      ${selected===0?`<p class="info-note">${h("Choose a split with examples or assign an example to this split.")}</p>`:''}
-      ${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length,linked)).join('')}
-      <button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">${h("Add example to this task")}</button>
-      ${promptFields(task.prompt_format,index)}
-      <details class="settings-details" data-disclosure="suite-task-settings-${index}">
-        <summary>${h("Task settings")}</summary>
-        <label>${h("Stable task ID")}<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label>
-        <label>${h("Maximum generated tokens")}<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label>
-        <label>${h("Stop generation")}<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>${h("At the model's end-of-answer token or token limit")}</option><option value="newline" ${stopMode==='newline'?'selected':''}>${h("Also stop at the first line break")}</option>${stopMode==='custom'?`<option value="custom" selected>${h("Custom markers retained from JSON")}</option>`:''}</select></label>
-        ${stopMode==='custom'?`<p class="caption">${h("Custom markers")} <code>${esc(JSON.stringify(stop))}</code>. ${h("Change them in the suite JSON.")}</p>`:''}
-      </details>
+      <div class="evaluation-section-heading">
+        <div>
+          <h4>${h("Examples")}</h4>
+          <p class="caption suite-task-count">${h("{selected} of {total} examples selected. Only examples in this split will run.", {selected, total:rows.length})}</p>
+        </div>
+        <button class="small" type="button" data-action="research-suite-add-example" data-suite-task="${index}">${h("Add example to this task")}</button>
+      </div>
+      ${selected===0?`<p class="info-note">${rows.length?h("Choose a split with examples or assign an example to this split."):h("Add an example to run this task.")}</p>`:''}
+      <div class="evaluation-suite-examples">${rows.map((row,rowIndex)=>exampleEditor(row,index,rowIndex,rows.length,linked,split)).join('')}</div>
+      <div class="evaluation-suite-options">
+        ${promptFields(task.prompt_format,index)}
+        <details class="settings-details" data-disclosure="suite-task-settings-${index}">
+          <summary>${h("Task settings")}</summary>
+          <label>${h("Stable task ID")}<input data-suite-task="${index}" data-suite-field="id" value="${esc(task.id??'')}" required></label>
+          <label>${h("Maximum generated tokens")}<input type="number" min="1" max="128" step="1" data-suite-task="${index}" data-suite-field="max_new_tokens" value="${esc(task.max_new_tokens??16)}" required></label>
+          <label>${h("Stop generation")}<select data-suite-task="${index}" data-suite-field="stop_mode"><option value="eos" ${stopMode==='eos'?'selected':''}>${h("At the model's end-of-answer token or token limit")}</option><option value="newline" ${stopMode==='newline'?'selected':''}>${h("Also stop at the first line break")}</option>${stopMode==='custom'?`<option value="custom" selected>${h("Custom markers retained from JSON")}</option>`:''}</select></label>
+          ${stopMode==='custom'?`<p class="caption">${h("Custom markers")} <code>${esc(JSON.stringify(stop))}</code>. ${h("Change them in the suite JSON.")}</p>`:''}
+        </details>
+      </div>
     </fieldset>`;
   }
-  function exampleEditor(row,task,index,total,linked=false) {
+  function exampleEditor(row,task,index,total,linked,split) {
     const references = Array.isArray(row.answers)?row.answers:[row.target??''];
-    return `<div class="example-row suite-example">
-      <div class="example-row-head"><span>${esc(row.id??t("Example {n}", {n:index+1}))}</span><button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="${linked?h("Remove example {example} from task {task} and its case link", {example:index+1,task:task+1}):h("Remove example {example} from task {task}", {example:index+1,task:task+1})}">${linked?h("Remove example and case link"):h("Remove")}</button></div>
-      <label>${h("Prompt")}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>
-      ${references.map((answer,answerIndex)=>`<label>${references.length===1?h("Expected answer"):answer===row.target?h("Accepted answer {n} · scored target", {n:answerIndex+1}):h("Accepted answer {n}", {n:answerIndex+1})}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}" ${!Array.isArray(row.answers)||answer===row.target?'required':''}>${esc(answer)}</textarea></label>`).join('')}
-      <label>${h("Data split")}<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split" required>${splitOptions(row.split)}</select></label>
+    const selected = row.split === split;
+    return `<div class="example-row suite-example" data-evaluation-included="${selected}">
+      <div class="example-row-head">
+        <div class="evaluation-example-label">
+          <span>${esc(row.id??t("Example {n}", {n:index+1}))}</span>
+          <span class="evaluation-example-state">${selected?h("Included in this run"):h("Outside the selected split")}</span>
+        </div>
+        <label>${h("Data split")}<select data-suite-task="${task}" data-suite-row="${index}" data-suite-example="split" required>${splitOptions(row.split)}</select></label>
+        <button class="small ghost" type="button" data-action="research-suite-remove-example" data-suite-task="${task}" data-suite-row="${index}" ${total<=1?'disabled':''} aria-label="${linked?h("Remove example {example} from task {task} and its case link", {example:index+1,task:task+1}):h("Remove example {example} from task {task}", {example:index+1,task:task+1})}">${linked?h("Remove example and case link"):h("Remove")}</button>
+      </div>
+      <div class="evaluation-example-fields">
+        <label>${h("Prompt")}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="prompt">${esc(row.prompt??'')}</textarea></label>
+        <div class="evaluation-answer-fields">${references.map((answer,answerIndex)=>`<label>${references.length===1?h("Expected answer"):answer===row.target?h("Accepted answer {n} · scored target", {n:answerIndex+1}):h("Accepted answer {n}", {n:answerIndex+1})}<textarea rows="2" data-suite-task="${task}" data-suite-row="${index}" data-suite-example="answer" data-suite-answer="${answerIndex}" ${!Array.isArray(row.answers)||answer===row.target?'required':''}>${esc(answer)}</textarea></label>`).join('')}</div>
+      </div>
     </div>`;
   }
   function changeSuite(text,element) {
@@ -316,15 +423,40 @@ window.NWLEvaluationUI = function ({esc, number}) {
     }
     return {examples:condition.examples.length,stop_reasons,matching_answers,observed_stop_count:stop_reasons.eos+stop_reasons.stop_sequence,length_limit_count:stop_reasons.length,unknown_stop_count:stop_reasons.unknown};
   }
-  function generationSummary(comparison, paired=null) {
+  function generationSummary(comparison, paired=null, key='generation-diagnostics') {
     const changes=paired||comparison?.difference?.generation_diagnostics;
     const before=changes?.baseline||recordedGeneration(comparison?.baseline),after=changes?.current||recordedGeneration(comparison?.current);
     if(!before&&!after)return `<p class="caption generation-unavailable">${h("Generation termination details were not retained in this record.")}</p>`;
-    const rows=[['EOS observed',item=>item?.stop_reasons?.eos],['Declared stop observed',item=>item?.stop_reasons?.stop_sequence],['Token limit reached',item=>item?.length_limit_count],['Termination unknown',item=>item?.unknown_stop_count],['Matching answer with observed stop',item=>item?.matching_answers?.normalized_exact_match?.observed_stop],['Matching answer at token limit',item=>item?.matching_answers?.normalized_exact_match?.length_limit]];
-    let html=`<section class="generation-diagnostics"><h3>${h("How generation ended")}</h3><div class="table-wrap"><table><thead><tr><th>${h("Answer observations")}</th><th>${h("Original")}</th><th>${h("Current")}</th></tr></thead><tbody>${rows.map(([label,value])=>`<tr><td>${h(label)}</td><td class="numeric">${count(value(before))}</td><td class="numeric">${count(value(after))}</td></tr>`).join('')}</tbody></table></div><p class="caption">${h("These are counts of returned answers. Match uses the existing normalized exact-match rule. An EOS or declared stop does not prove a complete or correct answer. At a token limit, further output is unobserved; even a matching string may have continued. Unknown legacy termination remains unknown.")}</p>`;
-    if(changes)html+=`<p class="generation-transitions">${h("Observed stop → token limit:")} <strong>${count(changes.observed_stop_to_length_limit)}</strong> · ${h("Token limit → observed stop:")} <strong>${count(changes.length_limit_to_observed_stop)}</strong> · ${h("Changed returned strings:")} <strong>${count(changes.changed_returned_strings)}</strong></p>${changes.target_score_up_match_down?`<p class="info-note">${changes.target_score_up_match_down===1?h("{n} answer regression has a higher target likelihood. Likelihood gains do not imply answer gains.", {n:count(changes.target_score_up_match_down)}):h("{n} answer regressions have a higher target likelihood. Likelihood gains do not imply answer gains.", {n:count(changes.target_score_up_match_down)})}</p>`:''}`;
-    if(changes?.counting)html+=`<p class="caption">${h(changes.counting)}</p>`;
-    return html+'</section>';
+    const rows=[
+      ['EOS observed',item=>item?.stop_reasons?.eos],
+      ['Declared stop observed',item=>item?.stop_reasons?.stop_sequence],
+      ['Token limit reached',item=>item?.length_limit_count],
+      ['Termination unknown',item=>item?.unknown_stop_count],
+      ['Matching answer with observed stop',item=>item?.matching_answers?.normalized_exact_match?.observed_stop],
+      ['Matching answer at token limit',item=>item?.matching_answers?.normalized_exact_match?.length_limit]
+    ];
+    const limits = Number.isSafeInteger(before?.length_limit_count) || Number.isSafeInteger(after?.length_limit_count);
+    const regressions = changes?.target_score_up_match_down;
+    return `<details class="generation-diagnostics evaluation-evidence-note" data-disclosure="${esc(key)}">
+      <summary>
+        <span>${h("How generation ended")}</span>
+        ${limits?`<span class="evaluation-summary-meta">${h("At token limit · original {before} / current {after}", {before:count(before?.length_limit_count),after:count(after?.length_limit_count)})}</span>`:''}
+      </summary>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">${h("Answer observations")}</th><th scope="col">${h("Original")}</th><th scope="col">${h("Current")}</th></tr></thead>
+          <tbody>${rows.map(([label,value])=>`<tr><td>${h(label)}</td><td class="numeric">${count(value(before))}</td><td class="numeric">${count(value(after))}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      ${changes?`<dl class="evaluation-generation-transitions">
+        <div><dt>${h("Observed stop → token limit:")}</dt><dd>${count(changes.observed_stop_to_length_limit)}</dd></div>
+        <div><dt>${h("Token limit → observed stop:")}</dt><dd>${count(changes.length_limit_to_observed_stop)}</dd></div>
+        <div><dt>${h("Changed returned strings:")}</dt><dd>${count(changes.changed_returned_strings)}</dd></div>
+      </dl>`:''}
+      ${regressions?`<p class="info-note">${h(regressions===1?"{n} answer regression has a higher target likelihood. Likelihood gains do not imply answer gains.":"{n} answer regressions have a higher target likelihood. Likelihood gains do not imply answer gains.", {n:count(regressions)})}</p>`:''}
+      <p class="caption">${h("These are counts of returned answers. Match uses the existing normalized exact-match rule. An EOS or declared stop does not prove a complete or correct answer. At a token limit, further output is unobserved; even a matching string may have continued. Unknown legacy termination remains unknown.")}</p>
+      ${changes?.counting?`<p class="caption">${h(changes.counting)}</p>`:''}
+    </details>`;
   }
   function preservedOutput(value) {
     // A child element preserves an initial line break. Encode carriage returns
@@ -368,7 +500,20 @@ window.NWLEvaluationUI = function ({esc, number}) {
     };
   }
 
-  function reviewExample({id, old, next, match, text, filters}, key, selected) {
+  function exampleSummary(row, id, match, text, filters, endings='') {
+    const tone = filters.includes('regression') ? 'regression'
+      : filters.includes('improvement') ? 'improved' : 'neutral';
+    const prompt = typeof row.prompt === 'string' && row.prompt.trim()
+      ? `<span class="evaluation-prompt-preview">${esc(row.prompt)}</span>` : '';
+    return `<summary>
+      <span class="evaluation-example-summary">
+        <span class="evaluation-example-summary-title"><span class="evaluation-record-id">${esc(id)}</span>${prompt}</span>
+        <span class="evaluation-example-summary-status"><span class="answer-review-status" data-evaluation-outcome="${tone}">${esc(match)}</span> · ${esc(text)}${endings?' · '+esc(endings):''}</span>
+      </span>
+    </summary>`;
+  }
+
+  function reviewExample({id, old, next, match, text, filters}, key, selected, show) {
     const row = old || next;
     const prompt = typeof row.prompt === 'string' ? preservedOutput(row.prompt) : `<p class="caption">${h("Prompt not retained")}</p>`;
     const currentPrompt = old && next && old.prompt !== next.prompt
@@ -379,8 +524,9 @@ window.NWLEvaluationUI = function ({esc, number}) {
       <summary>${h("Compare exact text with line breaks escaped")}</summary>
       ${preservedOutput(encode({original:old.completion,current:next.completion}))}
     </details>` : '';
-    return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'}>
-      <summary><span>${esc(id)}</span> · <span class="answer-review-status">${esc(match)}</span> · ${esc(text)} · ${esc(old ? stopLabel(old) : t("Not measured"))} → ${esc(next ? stopLabel(next) : t("Not measured"))}</summary>
+    const endings = (old?stopLabel(old):t("Not measured"))+' → '+(next?stopLabel(next):t("Not measured"));
+    return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'} ${show?'open':''}>
+      ${exampleSummary(row,id,match,text,filters,endings)}
       <div class="answer-pair">${answerCondition(old,h("Original weights"))}${answerCondition(next,h("Current weights at measurement"))}</div>
       <details class="answer-inputs" data-disclosure="${esc(key+'-inputs-'+id)}">
         <summary>${h("Measured prompt and accepted answers")}</summary>
@@ -408,15 +554,21 @@ window.NWLEvaluationUI = function ({esc, number}) {
     const options = labels.map(([filter, label]) =>
       `<option value="${filter}" ${filter === selected ? 'selected' : ''}>${h(label)} (${count(counts.get(filter))})</option>`).join('');
     const visible = counts.get(selected), regressions = counts.get('regression'), changed = counts.get('changed');
-    return `<details class="answer-review" data-disclosure="${esc(key)}">
-      <summary>${h(ids.length===1?"Review {n} example":"Review {n} examples", {n:count(ids.length)})} · ${h(regressions===1?"{n} regression":"{n} regressions", {n:count(regressions)})} · ${h(changedLabel==="text" ? (changed===1?"{n} text change":"{n} text changes") : (changed===1?"{n} choice change":"{n} choice changes"), {n:count(changed)})}</summary>
+    const visiblePairs = pairs.filter(pair => pair.filters.includes(selected));
+    const first = visiblePairs.find(pair => pair.filters.includes('regression'))
+      ?? visiblePairs.find(pair => pair.filters.includes('changed')) ?? visiblePairs[0];
+    return `<details class="answer-review" data-disclosure="${esc(key)}" open>
+      <summary>
+        <span>${h(ids.length===1?"Review {n} example":"Review {n} examples", {n:count(ids.length)})}</span>
+        <span class="evaluation-summary-meta">${h(regressions===1?"{n} regression":"{n} regressions", {n:count(regressions)})} · ${h(changedLabel==="text" ? (changed===1?"{n} text change":"{n} text changes") : (changed===1?"{n} choice change":"{n} choice changes"), {n:count(changed)})}</span>
+      </summary>
       <div class="answer-review-controls">
         <label>${h("Filter examples")}<select data-answer-filter="${esc(key)}" aria-label="${h("Filter measured examples")}">${options}</select></label>
         <p class="caption answer-review-count" role="status">${visibleCount(visible, ids.length)}</p>
       </div>
-      <p class="caption">${esc(description)}</p>
+      <p class="caption evaluation-review-help">${esc(description)}</p>
       <p class="caption answer-review-empty" ${visible ? 'hidden' : ''}>${h("No examples match this filter. Choose another filter to see more.")}</p>
-      ${pairs.map(pair => renderExample(pair, key, selected)).join('')}
+      ${pairs.map(pair => renderExample(pair, key, selected, pair===first)).join('')}
     </details>`;
   }
   function answerReview(comparison, key = 'single-answer-review') {
@@ -467,7 +619,7 @@ window.NWLEvaluationUI = function ({esc, number}) {
       description:primary
         ? t("Primary score uses {score}. Regressions changed from correct to incorrect under this score.", {score:primary.toLowerCase()})
         : t("Regressions changed from correct to incorrect under the recorded primary score."),
-      renderExample({id, old, next, match, text, filters}, key, selected) {
+      renderExample({id, old, next, match, text, filters}, key, selected, show) {
         const row = old || next;
         const prompt = typeof row.prompt === 'string' ? preservedOutput(row.prompt) : `<p class="caption">${h("Prompt not retained")}</p>`;
         const correct = row.choices?.[row.answer];
@@ -484,12 +636,15 @@ window.NWLEvaluationUI = function ({esc, number}) {
               <td class="numeric">${number(next?.scores?.[normalization]?.[index])}</td></tr>`).join('')}</tbody>
           </table></div>
         </details>` : '';
-        return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'}>
-          <summary><span>${esc(id)}</span> · <span class="answer-review-status">${esc(match)}</span> · ${esc(text)}</summary>
-          <h4>${h("Prompt")}</h4>${prompt}
-          <h4>${typeof correct === 'string' ? h("Correct choice {n}", {n:count(row.answer+1)}) : h("Correct choice")}</h4>
-          ${typeof correct === 'string' ? preservedOutput(correct) : `<p class="caption">${h("Correct choice not retained")}</p>`}
+        return `<details class="answer-example" data-answer-id="${esc(id)}" data-answer-filters="${filters.join(' ')}" data-disclosure="${esc(key+'-example-'+id)}" ${filters.includes(selected) ? '' : 'hidden'} ${show?'open':''}>
+          ${exampleSummary(row,id,match,text,filters)}
           <div class="answer-pair">${choiceCondition(old,h("Original weights"))}${choiceCondition(next,h("Current weights at measurement"))}</div>
+          <details class="answer-inputs" data-disclosure="${esc(key+'-question-'+id)}">
+            <summary>${h("Prompt and correct choice")}</summary>
+            <h4>${h("Prompt")}</h4>${prompt}
+            <h4>${typeof correct === 'string' ? h("Correct choice {n}", {n:count(row.answer+1)}) : h("Correct choice")}</h4>
+            ${typeof correct === 'string' ? preservedOutput(correct) : `<p class="caption">${h("Correct choice not retained")}</p>`}
+          </details>
           ${scores}
         </details>`;
       }
@@ -499,21 +654,83 @@ window.NWLEvaluationUI = function ({esc, number}) {
     const outcomes=aggregate.case_outcomes||{},cases=aggregate.case_results||[];
     return `<details class="task-result-details linked-case-results" data-disclosure="linked-case-results"><summary>${h("Linked case outcomes · {n} cases", {n:count(aggregate.case_count)})}</summary><div class="table-wrap"><table><thead><tr><th>${h("Original: all correct")}</th><th>${h("Current: all correct")}</th><th>${h("Cases with a regression")}</th><th>${h("Cases with an answer change")}</th></tr></thead><tbody><tr><td>${count(outcomes.baseline_all_correct_cases)}</td><td>${count(outcomes.current_all_correct_cases)}</td><td>${count(outcomes.cases_with_any_regression)}</td><td>${count(outcomes.cases_with_normalized_completion_changes)}</td></tr></tbody></table></div><p class="caption">${h("A case is all correct only when every tested task member is correct. Answer changes compare the original and current answer for the same member, using Unicode, case and whitespace normalization while retaining punctuation. Correctness consistency includes cases where every answer is wrong; it does not establish correctness or semantic equivalence.")}</p><div class="table-wrap"><table class="linked-case-table"><thead><tr><th>${h("Case")}</th><th>${h("Original mean")}</th><th>${h("Current mean")}</th><th>${h("Change")}</th><th>${h("Any regression")}</th><th>${h("Answer changes")}</th></tr></thead><tbody>${cases.map(item=>`<tr><td>${esc(item.id)}</td><td>${number(item.baseline)}</td><td>${number(item.current)}</td><td>${number(item.mean_delta)}</td><td>${item.any_regression?t("Yes"):t("No")}</td><td>${count(item.normalized_completion_changes)}</td></tr>`).join('')}</tbody></table></div></details>`;
   }
+  function suiteAggregate(aggregate) {
+    const interval=aggregate.primary_confidence_interval?.interval;
+    const linked=aggregate.sampling_unit==='linked_case';
+    const warnings=aggregate.primary_confidence_interval?.warnings||[];
+    return `<section class="evaluation-aggregate">
+      <h3>${h("Equal-task mean · normalized exact match")}</h3>
+      ${linked?`<p class="caption linked-case-count">${h("{cases} declared cases · {answers} answer pairs", {cases:count(aggregate.case_count),answers:count(aggregate.answer_observations)})}</p>`:''}
+      <div class="table-wrap">
+        <table class="suite-aggregate">
+          <thead><tr><th scope="col">${h("Original")}</th><th scope="col">${h("Current")}</th><th scope="col">${h("Change")}</th><th scope="col">${linked?h("Paired case interval"):h("Paired interval")}</th></tr></thead>
+          <tbody><tr>
+            <td class="numeric">${number(aggregate.baseline)}</td>
+            <td class="numeric">${number(aggregate.current)}</td>
+            <td class="numeric">${number(aggregate.mean_delta)}</td>
+            <td>${interval?`[${number(interval[0])}, ${number(interval[1])}]`:h("Not estimated")}</td>
+          </tr></tbody>
+        </table>
+      </div>
+      <details class="evaluation-evidence-note" data-disclosure="suite-score-method">
+        <summary>${h("How the score and interval are calculated")}</summary>
+        <p class="caption">${linked?h("Each fixed task has equal weight. The interval resamples declared cases jointly across tasks, carrying their related answers together. Cases are assumed independent and the tested phrasings remain fixed."):h("Each task has equal weight, regardless of its number of examples. The interval resamples questions within the fixed tasks.")} ${h("This is not an estimate across all tasks, models or abilities.")}</p>
+      </details>
+      ${warnings.map(warning=>`<p class="info-note">${h(warning)}</p>`).join('')}
+    </section>`;
+  }
+
+  function suiteTaskTable(tasks) {
+    return `<section class="evaluation-task-scores">
+      <h3>${h("Scores by task")}</h3>
+      <div class="table-wrap evaluation-results-scroll" role="region" tabindex="0" aria-label="${h("Scores by task")}">
+        <table class="suite-task-results">
+          <thead><tr>
+            <th scope="col">${h("Task")}</th><th scope="col">${h("Match (original → current)")}</th>
+            <th scope="col">${h("Change")}</th><th scope="col">${h("Regressions")}</th>
+          </tr></thead>
+          <tbody>${tasks.map(task=>{
+            const report=task.comparison||{};
+            const before=report.baseline?.aggregate,after=report.current?.aggregate,difference=report.difference?.aggregate;
+            return `<tr>
+              <th scope="row"><span>${esc(task.name||task.id)}</span>
+                <span class="caption evaluation-task-meta">${h(task.status)}${Number.isSafeInteger(task.selected_examples)?
+                  ' · '+h(task.selected_examples===1?"{n} example":"{n} examples", {n:count(task.selected_examples)}):''}</span>
+              </th>
+              <td class="numeric evaluation-task-score">${number(before?.normalized_exact_match)} → ${number(after?.normalized_exact_match)}</td>
+              <td class="numeric">${number(difference?.normalized_exact_match)}</td>
+              <td class="numeric">${count(difference?.regressed_examples?.normalized_exact_match)}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>
+      <p class="caption">${h("Match scores range from 0 to 1. Log-probability changes remain separate in each task's full report. Evaluation never chooses or applies a winning edit.")}</p>
+    </section>`;
+  }
+
   function suiteResult(result) {
     const tasks=result.tasks||[],complete=result.status==='completed'&&tasks.every(task=>task.status==='completed'),aggregate=complete?result.aggregate:null;
-    let html=`<div class="callout ${complete?'neutral':'warning'} suite-status"><p>${complete?t("All fixed tasks completed."):t("This suite is incomplete. Completed measurements are retained, and no overall score is reported.")}</p></div>`;
-    if(aggregate) {
-      const interval=aggregate.primary_confidence_interval?.interval;
-      const linked=aggregate.sampling_unit==='linked_case';
-      html+=`<h3>${h("Equal-task mean · normalized exact match")}</h3>${linked?`<p class="linked-case-count">${h("{cases} declared cases · {answers} answer pairs", {cases:count(aggregate.case_count),answers:count(aggregate.answer_observations)})}</p>`:''}<div class="table-wrap"><table class="suite-aggregate"><thead><tr><th>${h("Original")}</th><th>${h("Current")}</th><th>${h("Change")}</th><th>${linked?t("Paired case interval"):t("Paired interval")}</th></tr></thead><tbody><tr><td class="numeric">${number(aggregate.baseline)}</td><td class="numeric">${number(aggregate.current)}</td><td class="numeric">${number(aggregate.mean_delta)}</td><td>${interval?`[${number(interval[0])}, ${number(interval[1])}]`:t("Not estimated")}</td></tr></tbody></table></div><p class="info-note">${linked?t("Each fixed task has equal weight. The interval resamples declared cases jointly across tasks, carrying their related answers together. Cases are assumed independent and the tested phrasings remain fixed."):t("Each task has equal weight, regardless of its number of examples. The interval resamples questions within the fixed tasks.")} ${h("This is not an estimate across all tasks, models or abilities.")}</p>${(aggregate.primary_confidence_interval?.warnings||[]).map(warning=>`<p class="info-note">${h(warning)}</p>`).join('')}${linked?caseResults(aggregate):''}`;
-      if(result.generation_diagnostics)html+=generationSummary(null,result.generation_diagnostics);
-    } else html+=`<p class="info-note suite-incomplete">${h("Overall result unavailable. Do not average the completed tasks as if the entire suite had finished.")}</p>`;
-    html+=`<div class="table-wrap"><table class="suite-task-results"><thead><tr><th>${h("Task")}</th><th>${h("Status")}</th><th>${h("Examples")}</th><th>${h("Original match")}</th><th>${h("Current match")}</th><th>${h("Change")}</th><th>${h("Regressions")}</th></tr></thead><tbody>${tasks.map(task=>{const report=task.comparison||{},before=report.baseline?.aggregate,after=report.current?.aggregate,difference=report.difference?.aggregate;return `<tr><td>${esc(task.name||task.id)}</td><td>${h(task.status)}</td><td class="numeric">${number(task.selected_examples)}</td><td class="numeric">${number(before?.normalized_exact_match)}</td><td class="numeric">${number(after?.normalized_exact_match)}</td><td class="numeric">${number(difference?.normalized_exact_match)}</td><td class="numeric">${number(difference?.regressed_examples?.normalized_exact_match)}</td></tr>`;}).join('')}</tbody></table></div><p class="caption">${h("Match scores range from 0 to 1. Log-probability changes remain separate in each task's full report. Evaluation never chooses or applies a winning edit.")}</p>`;
-    for(const [index,task] of tasks.entries()) {
-      const comparison=task.comparison||{};
-      html+=`<details class="task-result-details" data-disclosure="suite-result-${index}"><summary>${h("{task} · measured answers", {task:task.name||task.id})}</summary>${generationSummary(comparison)}${answerReview(comparison,'suite-answers-'+index)}${comparison.known_demo_training_overlap?.length?`<p class="info-note">${h("{n} selected examples overlap with training prompts in the demo corpus. These are functionality measurements.", {n:comparison.known_demo_training_overlap.length})}</p>`:''}${promptManifest(task.prompt_manifest)}${(comparison.warnings||[]).map(warning=>`<p class="info-note">${h(warning)}</p>`).join('')}</details>`;
-    }
-    return html;
+    const firstWithAnswers=tasks.findIndex(task=>task.comparison?.baseline?.examples?.length||task.comparison?.current?.examples?.length);
+    return `<div class="evaluation-suite-result">
+      <div class="callout ${complete?'neutral':'warning'} suite-status">
+        <p>${complete?h("All fixed tasks completed."):h("This suite is incomplete. Completed measurements are retained, and no overall score is reported.")}</p>
+        ${!aggregate?`<p class="caption suite-incomplete">${h("Overall result unavailable. Do not average the completed tasks as if the entire suite had finished.")}</p>`:''}
+      </div>
+      ${aggregate?suiteAggregate(aggregate):''}
+      ${tasks.length?suiteTaskTable(tasks):''}
+      ${tasks.map((task,index)=>{
+        const comparison=task.comparison||{};
+        return `<details class="task-result-details" data-disclosure="suite-result-${index}" ${index===firstWithAnswers?'open':''}>
+          <summary>${h("{task} · measured answers", {task:task.name||task.id})}</summary>
+          ${answerReview(comparison,'suite-answers-'+index)}${generationSummary(comparison,null,'suite-generation-'+index)}
+          ${comparison.known_demo_training_overlap?.length?`<p class="info-note">${h("{n} selected examples overlap with training prompts in the demo corpus. These are functionality measurements.", {n:comparison.known_demo_training_overlap.length})}</p>`:''}
+          ${promptManifest(task.prompt_manifest)}
+          ${(comparison.warnings||[]).map(warning=>`<p class="info-note">${h(warning)}</p>`).join('')}
+        </details>`;
+      }).join('')}
+      ${aggregate?.sampling_unit==='linked_case'?caseResults(aggregate):''}
+      ${aggregate&&result.generation_diagnostics?generationSummary(null,result.generation_diagnostics,'suite-generation-all'):''}
+    </div>`;
   }
   return {demoSuite,emptySuite,inputSpec,promptFields,suiteEditor,changeSuite,editSuite,updateAnswer,promptManifest,suiteResult,generationSummary,answerReview,choiceReview};
 };

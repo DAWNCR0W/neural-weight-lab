@@ -20,6 +20,7 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
         {...sample('good',' morning'),label:1,split:'holdout'},{...sample('2 + 2 =',' 4'),label:0,split:'holdout'}]),
       saeTrain:encode([sample('hello',' world'),sample('good',' morning'),sample('1 + 1 =',' 2'),sample('2 + 2 =',' 4')]),
       saeHoldout:encode([sample('the sky is',' blue'),sample('welcome',' friend')]),saeFeatures:'32',saeSteps:'100',artifact:'',feature:'0',featureScale:'0',coordinates:'',certificateCoordinates:'[[0,0],[0,1]]',epsilon:'0.01'}};
+  let toolSearch='';
   const initialFields={...s.fields};
   const emptyFields={suite:encode(evaluationUI.emptySuite()),targets:encode([sample('','','target')]),preserve:encode([sample('','','preserve')]),holdout:encode([sample('','','holdout')]),dataset:encode([{id:'holdout-1',prompt:'',target:'',split:'holdout'}]),choiceDataset:encode([{id:'question-1',prompt:'',choices:['',''],answer:null,split:'holdout'}])};
   function parseDocument(text){try{return JSON.parse(text);}catch{return text.split(/\r?\n/).filter(line=>line.trim()).map(line=>JSON.parse(line));}}
@@ -32,8 +33,11 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
   const numeric = (name,label,min=0,max=10000,step='any') => field(name,label,{type:'number',min,max,step});
   const parsed = name => {try{return JSON.parse(s.fields[name]);}catch{throw new Error(t('{name}: Enter valid JSON.',{name}));}};
   const arrayNumbers = value => value.trim()?value.split(',').map(x=>{const n=Number(x.trim());if(!Number.isInteger(n)||n<0)throw new Error(t("Feature index must be a nonnegative integer."));return n;}):null;
-  const moduleField = () => `<label>${t("Module to intervene on")}<select data-research-field="module">${s.modules.map(m=>`<option value="${esc(m.name)}" ${m.name===s.fields.module?'selected':''}>${esc(m.name)} · ${esc(m.type)}</option>`).join('')}</select></label>`;
-  const artifactField = () => `<label>${t("Saved SAE artifact")}<select data-research-field="artifact"><option value="" ${s.fields.artifact?'':'selected'}>${t("Select an artifact")}</option>${s.artifacts.map(a=>`<option value="${esc(a.id)}" ${s.fields.artifact===a.id?'selected':''}>${esc(a.id.slice(0,12))} · ${esc(a.manifest.module||'')}</option>`).join('')}</select></label>`;
+  function moduleField(){
+    const options=s.modules.map(m=>`<option value="${esc(m.name)}" ${m.name===s.fields.module?'selected':''}>${esc(m.name)} · ${esc(m.type)}</option>`).join('');
+    return `<div class="research-module-field"><label>${t("Module to intervene on")}<select data-research-field="module" ${options?'':'disabled'}>${options||`<option value="">${t('Module list unavailable')}</option>`}</select></label>${options?'':`<button class="small" type="button" data-action="research-load">${t('Refresh module list')}</button>`}</div>`;
+  }
+  const artifactField = () => `<div class="research-artifact-field"><label>${t("Saved SAE artifact")}<select data-research-field="artifact"><option value="" ${s.fields.artifact?'':'selected'}>${t("Select an artifact")}</option>${s.artifacts.map(a=>`<option value="${esc(a.id)}" ${s.fields.artifact===a.id?'selected':''}>${esc(a.id.slice(0,12))} · ${esc(a.manifest.module||'')}</option>`).join('')}</select></label>${s.artifacts.length?'':`<p class="caption">${t('Train or import an SAE to choose an artifact for this model.')}</p>`}</div>`;
   function selection() {
     const limit=report()?.resources?.limits?.gradient_tensor_elements;
     const guided=s.kind==='guarded_optimize';
@@ -53,19 +57,89 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
   function blockedReason(kind=s.kind){if(kind==='guarded_optimize'){const eligibility=window.NWLWorkflow.gradientEligibility(state.tensors.find(t=>t.name===state.tensor),report()?.resources?.limits?.gradient_tensor_elements);if(!eligibility.eligible)return eligibility.reason;}const entry=report()?.operations?.[operation(kind)];if(entry&&entry.available===false)return entry.reason||t("This operation is not available for the current model.");return !state.server?.runtime?.available&&kind!=='runtime_check'?(state.server?.runtime?.reason||t("Model execution is unavailable. Open Start to check requirements.")):null;}
   function examplesEditor(key,title,hint){
     let rows;try{rows=JSON.parse(s.fields[key]);if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw new Error();}catch{return `<div class="callout warning"><p>${esc(t('Fix the {title} JSON to use the example editor.',{title:title.toLowerCase()}))}</p></div>${jsonField(key,t('{title} · JSON',{title}))}`;}
-    return `<fieldset class="example-set"><legend>${title}</legend><p class="caption">${hint}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${t('Example {n}',{n:index+1})}</span><button type="button" class="small ghost" data-action="research-remove-example" data-set="${key}" data-index="${index}" ${rows.length<=1?'disabled':''} aria-label="${esc(t('Remove {title} example {n}',{title:title.toLowerCase(),n:index+1}))}">${t("Remove")}</button></div><label>${t("Prompt")}<textarea rows="2" data-example-set="${key}" data-example-index="${index}" data-example-field="prompt" required>${esc(row.prompt)}</textarea></label><label>${t("Target continuation")}<input data-example-set="${key}" data-example-index="${index}" data-example-field="target" value="${esc(row.target)}" required></label></div>`).join('')}<button type="button" class="small" data-action="research-add-example" data-set="${key}">${t("Add example")}</button><details class="json-editor" data-disclosure="json-${key}"><summary>${t("Edit as JSON")}</summary>${jsonField(key,t('{title} · JSON',{title}))}</details></fieldset>`;
+    return `<fieldset class="example-set guided-examples"><legend>${title}</legend><p class="caption">${hint}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${t('Example {n}',{n:index+1})}</span><button type="button" class="small ghost" data-action="research-remove-example" data-set="${key}" data-index="${index}" ${rows.length<=1?'disabled':''} aria-label="${esc(t('Remove {title} example {n}',{title:title.toLowerCase(),n:index+1}))}">${t("Remove")}</button></div><div class="research-example-fields"><label>${t("Prompt")}<textarea rows="2" data-example-set="${key}" data-example-index="${index}" data-example-field="prompt" required>${esc(row.prompt)}</textarea></label><label>${t("Target continuation")}<input data-example-set="${key}" data-example-index="${index}" data-example-field="target" value="${esc(row.target)}" required></label></div></div>`).join('')}<button type="button" class="small" data-action="research-add-example" data-set="${key}">${t("Add example")}</button><details class="json-editor" data-disclosure="json-${key}"><summary>${t("Edit as JSON")}</summary>${jsonField(key,t('{title} · JSON',{title}))}</details></fieldset>`;
+  }
+  function recoverDataset(key,label,action,fileId){
+    return `<div class="research-dataset-recovery"><p class="callout warning" role="status">${t('Edit the JSON or load a valid file to restore the example editor.')}</p>${jsonField(key,label)}<label class="button-link">${action}<input type="file" id="${fileId}" accept=".json,.jsonl,application/json" hidden></label></div>`;
   }
   function datasetEditor(){
-    let rows;try{rows=readRows('dataset').rows;if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw new Error();}catch{return jsonField('dataset',t("Dataset · JSON array or JSONL"));}
-    return `<fieldset class="example-set"><legend>${t("Evaluation examples")}</legend><p class="caption">${t("Enter each prompt and its expected answer. Keep holdout examples separate from examples used to choose an edit.")}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${esc(row.id||t('Example {n}',{n:index+1}))}</span><button type="button" class="small ghost" data-action="research-remove-dataset" data-index="${index}" ${rows.length<=1?'disabled':''} aria-label="${esc(t('Remove evaluation example {n}',{n:index+1}))}">${t("Remove")}</button></div><label>${t("Prompt")}<textarea rows="2" data-dataset-index="${index}" data-dataset-field="prompt">${esc(row.prompt)}</textarea></label>${(Array.isArray(row.answers)?row.answers:[row.target||'']).map((answer,answerIndex)=>`<label>${Array.isArray(row.answers)?t('Accepted answer {n}',{n:answerIndex+1}):t("Expected answer")}<textarea rows="2" data-dataset-index="${index}" data-dataset-answer-index="${answerIndex}" data-dataset-field="answer">${esc(answer)}</textarea></label>`).join('')}<label>${t("Data split")}<select data-dataset-index="${index}" data-dataset-field="split">${['holdout','validation','edit'].map(split=>`<option value="${split}" ${row.split===split?'selected':''}>${split==='holdout'?t("Holdout · final evaluation"):split==='validation'?t("Validation · development"):t("Edit · goal selection")}</option>`).join('')}</select></label></div>`).join('')}<button class="small" type="button" data-action="research-add-dataset">${t("Add evaluation example")}</button><details class="json-editor" data-disclosure="json-dataset"><summary>${t("Edit or import JSON / JSONL")}</summary>${jsonField('dataset',t("Dataset · JSON array or JSONL"))}<label class="button-link">${t("Load dataset file")}<input type="file" id="research-dataset-file" accept=".json,.jsonl,application/json" hidden></label></details></fieldset>`;
+    let rows;try{rows=readRows('dataset').rows;if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw new Error();}catch{return recoverDataset('dataset',t("Dataset · JSON array or JSONL"),t("Load dataset file"),'research-dataset-file');}
+    return `<fieldset class="example-set dataset-examples"><legend>${t("Evaluation examples")}</legend><p class="caption">${t("Enter each prompt and its expected answer. Keep holdout examples separate from examples used to choose an edit.")}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${esc(row.id||t('Example {n}',{n:index+1}))}</span><button type="button" class="small ghost" data-action="research-remove-dataset" data-index="${index}" ${rows.length<=1?'disabled':''} aria-label="${esc(t('Remove evaluation example {n}',{n:index+1}))}">${t("Remove")}</button></div><div class="research-example-fields"><label>${t("Prompt")}<textarea rows="2" data-dataset-index="${index}" data-dataset-field="prompt">${esc(row.prompt)}</textarea></label>${(Array.isArray(row.answers)?row.answers:[row.target||'']).map((answer,answerIndex)=>`<label>${Array.isArray(row.answers)?t('Accepted answer {n}',{n:answerIndex+1}):t("Expected answer")}<textarea rows="2" data-dataset-index="${index}" data-dataset-answer-index="${answerIndex}" data-dataset-field="answer">${esc(answer)}</textarea></label>`).join('')}</div><label class="research-split-field">${t("Data split")}<select data-dataset-index="${index}" data-dataset-field="split">${['holdout','validation','edit'].map(split=>`<option value="${split}" ${row.split===split?'selected':''}>${split==='holdout'?t("Holdout · final evaluation"):split==='validation'?t("Validation · development"):t("Edit · goal selection")}</option>`).join('')}</select></label></div>`).join('')}<button class="small" type="button" data-action="research-add-dataset">${t("Add evaluation example")}</button><details class="json-editor" data-disclosure="json-dataset"><summary>${t("Edit or import JSON / JSONL")}</summary>${jsonField('dataset',t("Dataset · JSON array or JSONL"))}<label class="button-link">${t("Load dataset file")}<input type="file" id="research-dataset-file" accept=".json,.jsonl,application/json" hidden></label></details></fieldset>`;
   }
   function choiceEditor(){
-    let rows;try{rows=readRows('choiceDataset').rows;if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||!Array.isArray(row.choices)))throw new Error();}catch{return jsonField('choiceDataset',t("Multiple-choice data · JSON / JSONL"));}
-    return `<fieldset class="example-set"><legend>${t("Multiple-choice questions")}</legend><p class="caption">${t("Write a prompt, at least two possible continuations, and the correct choice. Leading spaces in choices are preserved.")}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${esc(row.id||t('Question {n}',{n:index+1}))}</span><button class="small ghost" type="button" data-action="research-choice-remove-question" data-index="${index}" ${rows.length<=1?'disabled':''}>${t("Remove question")}</button></div><label>${t("Prompt")}<textarea rows="2" data-choice-index="${index}" data-choice-field="prompt" required>${esc(row.prompt)}</textarea></label>${(row.choices||[]).map((choice,c)=>`<label>${t('Choice {n}',{n:c+1})}<input data-choice-index="${index}" data-choice-field="choice" data-choice-option="${c}" value="${esc(choice)}" required></label>`).join('')}<div class="inline-actions"><button class="small" type="button" data-action="research-choice-add-option" data-index="${index}" ${row.choices?.length>=8?'disabled':''}>${t("Add choice")}</button><button class="small ghost" type="button" data-action="research-choice-remove-option" data-index="${index}" ${row.choices?.length<=2?'disabled':''}>${t("Remove last choice")}</button></div><div class="form-row"><label>${t("Correct answer")}<select data-choice-index="${index}" data-choice-field="answer" required><option value="" ${Number.isInteger(row.answer)?'':'selected'}>${t("Choose the correct answer")}</option>${(row.choices||[]).map((_,c)=>`<option value="${c}" ${row.answer===c?'selected':''}>${t('Choice {n}',{n:c+1})}</option>`).join('')}</select></label><label>${t("Data split")}<select data-choice-index="${index}" data-choice-field="split">${['holdout','validation','edit'].map(split=>`<option value="${split}" ${row.split===split?'selected':''} >${t(split)}</option>`).join('')}</select></label></div></div>`).join('')}<button class="small" type="button" data-action="research-choice-add-question">${t("Add question")}</button><details class="json-editor" data-disclosure="json-choices"><summary>${t("Edit or import JSON / JSONL")}</summary>${jsonField('choiceDataset',t("Multiple-choice data · JSON / JSONL"))}<label class="button-link">${t("Load questions")}<input type="file" id="research-choice-file" accept=".json,.jsonl,application/json" hidden></label></details></fieldset>`;
+    let rows;try{rows=readRows('choiceDataset').rows;if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||!Array.isArray(row.choices)))throw new Error();}catch{return recoverDataset('choiceDataset',t("Multiple-choice data · JSON / JSONL"),t("Load questions"),'research-choice-file');}
+    return `<fieldset class="example-set choice-examples"><legend>${t("Multiple-choice questions")}</legend><p class="caption">${t("Write a prompt, at least two possible continuations, and the correct choice. Leading spaces in choices are preserved.")}</p>${rows.map((row,index)=>`<div class="example-row"><div class="example-row-head"><span>${esc(row.id||t('Question {n}',{n:index+1}))}</span><button class="small ghost" type="button" data-action="research-choice-remove-question" data-index="${index}" ${rows.length<=1?'disabled':''}>${t("Remove question")}</button></div><label>${t("Prompt")}<textarea rows="2" data-choice-index="${index}" data-choice-field="prompt" required>${esc(row.prompt)}</textarea></label>${(row.choices||[]).map((choice,c)=>`<label>${t('Choice {n}',{n:c+1})}<input data-choice-index="${index}" data-choice-field="choice" data-choice-option="${c}" value="${esc(choice)}" required></label>`).join('')}<div class="inline-actions"><button class="small" type="button" data-action="research-choice-add-option" data-index="${index}" ${row.choices?.length>=8?'disabled':''}>${t("Add choice")}</button><button class="small ghost" type="button" data-action="research-choice-remove-option" data-index="${index}" ${row.choices?.length<=2?'disabled':''}>${t("Remove last choice")}</button></div><div class="form-row"><label>${t("Correct answer")}<select data-choice-index="${index}" data-choice-field="answer" required><option value="" ${Number.isInteger(row.answer)?'':'selected'}>${t("Choose the correct answer")}</option>${(row.choices||[]).map((_,c)=>`<option value="${c}" ${row.answer===c?'selected':''}>${t('Choice {n}',{n:c+1})}</option>`).join('')}</select></label><label>${t("Data split")}<select data-choice-index="${index}" data-choice-field="split">${['holdout','validation','edit'].map(split=>`<option value="${split}" ${row.split===split?'selected':''} >${t(split)}</option>`).join('')}</select></label></div></div>`).join('')}<button class="small" type="button" data-action="research-choice-add-question">${t("Add question")}</button><details class="json-editor" data-disclosure="json-choices"><summary>${t("Edit or import JSON / JSONL")}</summary>${jsonField('choiceDataset',t("Multiple-choice data · JSON / JSONL"))}<label class="button-link">${t("Load questions")}<input type="file" id="research-choice-file" accept=".json,.jsonl,application/json" hidden></label></details></fieldset>`;
   }
+  const toolGroups=[
+    ['Evaluate outputs',[
+      ['benchmark','Compare answers on a single set of prompts.'],
+      ['evaluation_suite','Compare several tasks and inspect each result.'],
+      ['multiple_choice','Score choices against a known answer key.'],
+      ['replication','Repeat fixed editing plans on a common holdout.']
+    ]],
+    ['Investigate an edit',[
+      ['guarded_optimize','Measure a weight-edit proposal against three groups of examples.'],
+      ['directional','Measure the effect of stepping along selected weight coordinates.'],
+      ['campaign','Measure edits in a fixed order and audit the cumulative result.']
+    ]],
+    ['Study model internals',[
+      ['activation_patch','Copy an activation from a clean input and measure the recovery.'],
+      ['profile','Find activation differences and test their effects on holdout inputs.'],
+      ['sae_train','Train a sparse autoencoder on a selected module.'],
+      ['sae_import','Bind a local sparse autoencoder to the current model.'],
+      ['semantic_validate','Test a fixed feature hypothesis with held-out examples and controls.']
+    ]],
+    ['Check assumptions',[
+      ['framework_alignment','Compare numerical outputs with TransformerLens.'],
+      ['certificate','Check whether the same token leads throughout selected weight bounds.']
+    ]]
+  ];
+  const normalizedSearch = text => text.normalize('NFKC').toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+  const toolMatches = (text, tokens) => {
+    const normalized=text.normalize('NFKC').toLocaleLowerCase();
+    return tokens.every(token=>normalized.includes(token));
+  };
   function toolPicker(){
-    const groups=[[t("Evaluate outputs"),['benchmark','evaluation_suite','multiple_choice','replication']],[t("Investigate an edit"),['directional','guarded_optimize','campaign']],[t("Study model internals"),['activation_patch','profile','sae_train','sae_import','semantic_validate']],[t("Check assumptions"),['framework_alignment','certificate']]];
-    return `<details class="tool-picker" data-disclosure="tool-picker"><summary>${t("Choose another tool")} <span>${esc(t(labels[s.kind]))}</span></summary><div class="tool-groups">${groups.map(([title,kinds])=>`<section><h3>${title}</h3>${kinds.map(key=>`<button type="button" class="${s.kind===key?'active':''}" data-action="research-kind" data-kind="${key}" aria-pressed="${s.kind===key}">${t(labels[key])}</button>`).join('')}</section>`).join('')}</div><button type="button" class="ghost" data-action="tab" data-tab="analysis">${t("Open weight experiments · gradients, ablation, SVD, generation")}</button></details>`;
+    const query=normalizedSearch(toolSearch);
+    let count=0;
+    const groups=toolGroups.map(([title,items])=>{
+      const translatedTitle=t(title);
+      let groupCount=0;
+      const options=items.map(([kind,hint])=>{
+        const current=s.kind===kind;
+        const label=t(labels[kind]);
+        const description=t(hint);
+        const searchText=[translatedTitle,label,description,title,labels[kind],hint,kind].join(' ');
+        const shown=toolMatches(searchText,query);
+        if(shown){count++;groupCount++;}
+        return `<button type="button" class="${current?'active':''}" data-action="research-kind" data-kind="${kind}" aria-pressed="${current}" data-research-tool="${esc(searchText)}" ${shown?'':'hidden'}><strong>${esc(label)}</strong><span>${esc(description)}</span></button>`;
+      }).join('');
+      return `<section data-research-tool-group ${groupCount?'':'hidden'}><h3>${esc(translatedTitle)}</h3>${options}</section>`;
+    }).join('');
+    return `<details class="tool-picker" data-disclosure="tool-picker"><summary>${t("Choose another tool")} <span>${esc(t(labels[s.kind]||s.kind))}</span></summary><div class="research-tool-search"><label>${t('Find an experiment')}<input type="search" id="research-tool-search" data-research-tool-search value="${esc(toolSearch)}" placeholder="${esc(t('Search by tool or goal'))}"></label><button type="button" class="small ghost" data-action="research-clear-tools" ${toolSearch?'':'hidden'}>${t('Clear search')}</button></div><p class="caption research-tool-empty" role="status" ${count?'hidden':''}>${t('No matching experiment. Try “weight”, “activation”, or “evaluation”.')}</p><div class="tool-groups">${groups}</div><button type="button" class="ghost research-analysis-link" data-action="tab" data-tab="analysis">${t("Open weight experiments · gradients, ablation, SVD, generation")}</button></details>`;
+  }
+  function filterTools(input){
+    toolSearch=input.value;
+    const picker=input.closest('.tool-picker');
+    if(!picker)return;
+    const query=normalizedSearch(toolSearch);
+    let count=0;
+    for(const group of picker.querySelectorAll('[data-research-tool-group]')){
+      let groupCount=0;
+      for(const tool of group.querySelectorAll('[data-research-tool]')){
+        tool.hidden=!toolMatches(tool.dataset.researchTool,query);
+        if(!tool.hidden){count++;groupCount++;}
+      }
+      group.hidden=!groupCount;
+    }
+    picker.querySelector('.research-tool-empty').hidden=Boolean(count);
+    picker.querySelector('[data-action="research-clear-tools"]').hidden=!toolSearch;
+  }
+  function focusSection(kind){
+    const target=document.getElementById(({inputs:'research-input-heading',run:'research-run-anchor',
+                                           results:'research-result-heading',jobs:'research-jobs-heading'})[kind]);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView?.({block:'start'});
   }
   const activeJob = job => ['queued','running'].includes(job.status);
   const statusLabel = j => ({queued:t("Queued"),running:j.cancel_requested?t("Cancelling"):t("Running"),succeeded:t("Completed"),cancelled:t("Cancelled"),failed:t("Failed")})[j.status];
@@ -86,7 +160,10 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
     if(!job.progress||job.status!=='running')return '';
     const {phase, task_id, completed_tasks, total_tasks}=job.progress;
     const description={preflight:t("Checking all tasks"),baseline:t("Generating original answers"),current:t("Generating edited answers"),completed:t("Finishing the report")}[phase]||phase;
-    return `<small class="job-task-progress">${t('{done}/{total} tasks complete',{done:completed_tasks,total:total_tasks})} · ${esc(description)}${task_id?' · '+esc(task_id):''}</small>`;
+    const caption=t('{done}/{total} tasks complete',{done:completed_tasks,total:total_tasks});
+    const canTrack=Number.isSafeInteger(total_tasks)&&total_tasks>0&&Number.isSafeInteger(completed_tasks)&&
+      completed_tasks>=0&&completed_tasks<=total_tasks;
+    return `<span class="job-task-progress"><small>${esc(canTrack?caption:description)}${canTrack?' · '+esc(description):''}${task_id?' · '+esc(task_id):''}</small>${canTrack?`<progress value="${completed_tasks}" max="${total_tasks}" aria-label="${esc(caption)}"></progress>`:''}</span>`;
   }
   function jobsView() {
     const active=s.jobs.filter(activeJob);
@@ -180,7 +257,8 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
     return `<div class="proposal-measurements"><p class="caption">${esc(result.tensor||t("Selected tensor"))} · ${t('{n} proposed weight changes',{n:result.changes?.length||0})}</p><div class="table-wrap"><table><caption>${t("Checks on mean target-token log probability")}</caption><thead><tr><th scope="col">${t("Examples")}</th><th scope="col">${t("Measured change")}</th><th scope="col">${t("Required change")}</th></tr></thead><tbody>${groups.map(([label,report,metric,actual,limit,relation])=>`<tr><th scope="row">${t(label)}</th><td>${report?`${metric} ${signed(actual)}`:label==="Held-out"&&!result.holdout_evaluated?t("Skipped"):t("Unavailable")}</td><td>${t('{relation} {value}',{relation:relation.toLowerCase(),value:signed(limit)})}</td></tr>`).join('')}</tbody></table></div><p class="caption">${t("A positive change means the specified continuation became more likely. This measures the supplied examples.")}</p></div>`;
   }
   function resultView(){
-    const envelope=s.results[s.kind];if(!envelope)return `<div class="result-placeholder"><h3>${t("Measurements will appear here.")}</h3><p>${t("Jobs are bound to the current model session and revision.")}</p></div>`;
+    const envelope=s.results[s.kind];
+    if(!envelope)return `<div class="result-placeholder research-result-empty"><h3>${t('No measurements yet')}</h3><p>${t(s.kind==='guarded_optimize'?'Measure a proposal to review the target, preservation, and holdout checks here.':'Run the experiment to see its measured outputs here.')}</p></div>`;
     if(!envelope.result)return `<div class="callout warning" role="status"><p>${esc(envelope.error||(envelope.status==='cancelled'?t("This job was cancelled. No complete measurement is available."):t("No measurements were returned.")))}</p><p>${t("Review your inputs before running another experiment.")}</p></div><button class="small form-action" type="button" data-action="research-download">${t("Download job details as JSON")}</button>${raw(envelope)}`;
     const r=envelope.result,modelStale=staleModel(envelope),settingsChanged=changedSettings(envelope),reviewRequired=needsSavedReview(envelope),stale=modelStale||settingsChanged||reviewRequired;
     const canRestore=!modelStale&&!r.applied&&(s.submittedDrafts[envelope.id]||envelope.kind==='campaign'&&s.submittedSignatures[envelope.id]);
@@ -195,7 +273,7 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
       const before=r.baseline?.aggregate||{},after=r.current?.aggregate||{},diff=r.difference?.aggregate||{};
       html+=evaluationUI.promptManifest(r.prompt_manifest);
       html+=`<div class="table-wrap"><table><thead><tr><th>${t("Metric")}</th><th class="numeric">${t("Original")}</th><th class="numeric">${t("Current")}</th><th class="numeric">${t("Change")}</th></tr></thead><tbody>${['exact_match','normalized_exact_match','token_f1','mean_target_logprob'].map(k=>`<tr><td>${esc(t(k))}</td><td class="numeric">${number(before[k])}</td><td class="numeric">${number(after[k])}</td><td class="numeric">${number(typeof diff[k]==='number'?diff[k]:diff[k]?.mean_delta)}</td></tr>`).join('')}</tbody></table></div><p class="info-note">${t("Accuracy and F1 range from 0 to 1. Log-probability gains and accuracy gains are separate metrics. Full measurements include confidence intervals, changes by group, and regressions.")}</p>`;
-      html+=evaluationUI.generationSummary(r)+evaluationUI.answerReview(r);
+      html+=evaluationUI.answerReview(r)+evaluationUI.generationSummary(r);
     }else if(s.kind==='evaluation_suite'){
       html+=evaluationUI.suiteResult(r);
     }else if(s.kind==='multiple_choice'){
@@ -241,6 +319,18 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
       else html+=`<p class="caption">${t("Measure reconstruction and feature interventions with the saved SAE on the examples below.")}</p>`;
     }
     return html+`<button class="small form-action" type="button" data-action="research-download">${t("Download this result as JSON")}</button>`+raw(r);
+  }
+  function runContext(){
+    if(s.kind==='benchmark'||s.kind==='multiple_choice'){
+      try{
+        const rows=readRows(s.kind==='benchmark'?'dataset':'choiceDataset').rows;
+        const count=rows.filter(row=>row?.split===s.fields.split).length;
+        return count?t('Selected split: {split} · {count} examples',{split:t(s.fields.split),count})
+          :t('Selected split: {split} · add an example',{split:t(s.fields.split)});
+      }catch{return t('Check the dataset JSON before running.');}
+    }
+    if(s.kind==='guarded_optimize')return t('Measures a proposal for review. Current weights stay in place.');
+    return '';
   }
   function formView(){
     let html='',note='';const f=s.fields;
@@ -294,7 +384,9 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
       note=t("Temporarily change selected coordinates to calculate directional sensitivity and curvature. This avoids a full-tensor gradient and rounds changed values to their original dtype.");
     }
     const blocker=blockedReason();
-    return `${blocker?`<div class="callout warning" role="status"><p>${esc(blocker)} <button class="small ghost" type="button" data-action="tab" data-tab="start">${t("Check model readiness")}</button></p></div>`:''}<form class="form-stack" data-research-form="run">${html}<button class="primary form-action" type="submit" ${s.pending||blocker?'disabled':''}>${s.pending?t("Submitting…"):s.mode==='compare'?t("Compare original and edited"):s.mode==='edit'?t("Measure edit proposal"):t("Run experiment")}</button><div id="research-run-status" class="proposal-progress">${runStatus()}</div></form><p class="info-note">${note}</p>`;
+    const runLabel=s.pending?t("Submitting…"):s.kind==='guarded_optimize'?t("Measure edit proposal"):
+      s.mode==='compare'?t("Compare original and edited"):t("Run experiment");
+    return `${blocker?`<div class="callout warning research-blocker" role="status"><p>${esc(blocker)}</p><button class="small" type="button" data-action="tab" data-tab="start">${t("Check model readiness")}</button></div>`:''}<form class="form-stack" data-research-form="run">${html}<div class="research-run"><h3 id="research-run-anchor" tabindex="-1">${t('Run and review')}</h3><p class="caption research-run-context" id="research-run-context">${esc(runContext())}</p><button class="primary form-action" type="submit" ${s.pending||blocker?'disabled':''}>${runLabel}</button><div id="research-run-status" class="proposal-progress" tabindex="-1">${runStatus()}</div></div></form>${note?`<details class="research-protocol settings-details" data-disclosure="research-protocol"><summary>${t('What this measures')}</summary><p class="caption">${note}</p></details>`:''}`;
   }
   function saeEvaluation(){if(!['sae_train','sae_import'].includes(s.kind)||!s.artifacts.length)return '';const maxFeature=Math.max(0,(s.artifacts.find(a=>a.id===s.fields.artifact)?.manifest?.n_features||256)-1);return `<section class="panel mt"><div class="panel-head"><h2>${t("Intervene with a saved SAE")}</h2></div><div class="panel-body"><form class="form-stack" data-research-form="sae_evaluate"><label>${t("SAE artifact")}<select data-research-field="artifact">${s.artifacts.map(a=>`<option value="${esc(a.id)}" ${s.fields.artifact===a.id?'selected':''}>${esc(a.id.slice(0,12))}</option>`).join('')}</select></label><div class="form-row">${numeric('feature',t("Feature index"),0,maxFeature,1)}${numeric('featureScale',t("Feature scale · 0 removes the component"),-10,10)}</div><p class="caption">${t("Apply to the evaluation examples above. External SAE training overlap is unknown. Execution is rejected if the model or revision differs.")}</p><button type="submit" class="primary">${t("Measure reconstruction and feature intervention")}</button></form></div></section>`;}
   function checkView(){
@@ -303,9 +395,22 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
     return `<section class="panel execution-check"><div class="panel-head"><h2>${t("Execution check")}</h2></div><div class="panel-body">${active.map(j=>`<p>${statusLabel(j)} <button class="small" data-action="research-cancel" data-id="${esc(j.id)}" ${j.cancel_requested?'disabled':''}>${t("Cancel")}</button></p>`).join('')}${job?`<div class="callout ${job.status==='succeeded'?'neutral':'warning'}"><p>${job.status==='succeeded'?t("A bounded forward pass completed with finite outputs."):esc(job.error||t("The execution check was cancelled."))} ${t('This check does not measure answer quality or validate every research operation.')}</p></div><p class="caption">${t(job.model_revision===state.server.model.revision?'Checked at revision {revision}.':'Previous result at revision {revision}.',{revision:job.model_revision})}</p>${raw(job)}`:''}</div></section>`;
   }
   function view(mode='research'){
-    s.mode=mode;const core=mode==='compare'||mode==='edit';
-    const selector=mode==='compare'?`<div class="analysis-tabs" role="group" aria-label="${t("Evaluation type")}">${[['benchmark',t("Single dataset")],['evaluation_suite',t("Task suite")],['multiple_choice',t("Multiple choice")]].map(([key,label])=>`<button data-action="research-kind" data-kind="${key}" class="${s.kind===key?'active':''}" aria-pressed="${s.kind===key}">${label}</button>`).join('')}</div>`:mode==='edit'?`<div class="workflow-note"><strong>${t("Define → Measure → Review → Apply")}</strong><p>${t("Measuring a proposal keeps your current weights unchanged. Apply is a separate action after review.")}</p></div>`:toolPicker();
-    return `${selector}${!state.server.runtime?.demo&&!core?`<p class="info-note">${t("Example plans and labels are templates. Review every tensor, prompt, split, and limit for your model before running.")}</p>`:''}${!state.server.runtime?.demo&&core?`<p class="caption">${mode==='compare'?t("Raw text is the default. Generated-answer evaluations offer an explicit native chat template option."):t("These edit examples use raw text as entered.")} ${t('Review inputs carried from another session before running.')}</p>`:''}${s.error?`<div class="callout warning" role="alert" tabindex="-1" id="research-error"><p>${esc(s.error)}</p><button type="button" class="small ghost" data-action="research-dismiss-error">${t("Dismiss")}</button></div>`:''}<div class="research-layout"><div><section class="panel"><div class="panel-head"><h2>${mode==='edit'?t("Define your edit"):t(labels[s.kind])}</h2><span class="badge neutral">r${state.server.model.revision}</span></div><div class="panel-body">${formView()}</div></section>${saeEvaluation()}${!core?`<details class="panel mt" data-disclosure="resources"><summary class="research-pad">${t("Modules and resource estimates")}</summary><div class="panel-body"><button class="small" data-action="research-load">${t("Refresh modules and resources")}</button>${s.resource?raw(s.resource):`<p class="caption">${t("Load details only when needed for this experiment.")}</p>`}</div></details>`:''}</div><div class="research-results"><section class="panel"><div class="panel-head"><h2 id="research-result-heading" tabindex="-1">${t("Measured results")}</h2></div><div class="panel-body" id="research-result">${resultView()}</div></section><section class="panel mt"><div class="panel-head"><h2>${t("Jobs")}</h2><span class="caption">${t("Runs one at a time")}</span></div><div class="panel-body" id="research-jobs" tabindex="-1">${jobsView()}</div></section></div></div>`;
+    s.mode=mode;
+    const core=mode==='compare'||mode==='edit';
+    const picker=mode==='compare'
+      ?`<div class="analysis-tabs research-compare-types" role="group" aria-label="${t("Evaluation type")}">${[
+          ['benchmark','Single dataset','Check generated answers on one set of examples.'],
+          ['evaluation_suite','Task suite','Evaluate multiple tasks with the same checkpoint.'],
+          ['multiple_choice','Multiple choice','Compare the likelihood of given answers.']
+        ].map(([kind,label,hint])=>`<button type="button" data-action="research-kind" data-kind="${kind}" class="${s.kind===kind?'active':''}" aria-pressed="${s.kind===kind}"><strong>${t(label)}</strong><span>${t(hint)}</span></button>`).join('')}</div>`
+      :mode==='edit'?'' :toolPicker();
+    const notice=!state.server.runtime?.demo&&!core
+      ?`<p class="caption research-draft-note">${t("Example plans and labels are templates. Review every tensor, prompt, split, and limit for your model before running.")}</p>`
+      :!state.server.runtime?.demo&&core
+        ?`<p class="caption research-draft-note">${mode==='compare'?t("Raw text is the default. Generated-answer evaluations offer an explicit native chat template option."):t("These edit examples use raw text as entered.")} ${t('Review inputs carried from another session before running.')}</p>`:'';
+    const layoutHead=`<div class="panel-head research-input-head"><h2 id="research-input-heading" tabindex="-1">${mode==='edit'?t("Define your edit"):t(labels[s.kind]||s.kind)}</h2><span class="badge neutral">r${state.server.model.revision}</span></div>`;
+    const intro=mode==='edit'? `<p class="caption research-edit-intro">${t('Give examples to improve, preserve, and test after the proposal is chosen.')}</p>`:'';
+    return `<div class="research-workbench" data-research-mode="${mode}">${picker}<nav class="research-jump" aria-label="${esc(t('Experiment sections'))}"><button class="small ghost" type="button" data-action="research-focus" data-target="inputs">${t('Inputs')}</button><button class="small ghost" type="button" data-action="research-focus" data-target="run">${t('Run and review')}</button><button class="small ghost" type="button" data-action="research-focus" data-target="results">${t("Measured results")}</button><button class="small ghost" type="button" data-action="research-focus" data-target="jobs">${t("Jobs")}</button></nav>${notice}${s.error?`<div class="callout warning research-error" role="alert" tabindex="-1" id="research-error"><p>${esc(s.error)}</p><button type="button" class="small ghost" data-action="research-dismiss-error">${t("Dismiss")}</button></div>`:''}<div class="research-layout"><div><section class="panel research-input">${layoutHead}<div class="panel-body">${intro}${formView()}</div></section>${saeEvaluation()}${!core?`<details class="panel mt research-resources" data-disclosure="resources"><summary class="research-pad">${t("Modules and resource estimates")}</summary><div class="panel-body"><button class="small" type="button" data-action="research-load">${t("Refresh modules and resources")}</button>${s.resource?raw(s.resource):''}</div></details>`:''}</div><div class="research-results"><section class="panel"><div class="panel-head"><h2 id="research-result-heading" tabindex="-1">${t("Measured results")}</h2></div><div class="panel-body" id="research-result">${resultView()}</div></section><section class="panel mt"><div class="panel-head"><h2 id="research-jobs-heading" tabindex="-1">${t("Jobs")}</h2><span class="caption">${t("Runs one at a time")}</span></div><div class="panel-body" id="research-jobs" tabindex="-1">${jobsView()}</div></section></div></div></div>`;
   }
   let pollRequest=null;
   function schedulePoll(delay){clearTimeout(s.timer);s.timer=setTimeout(poll,delay);}
@@ -440,10 +545,13 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
       const key=jobKind==='sae_evaluate'?(s.artifacts.find(a=>a.id===payload.artifact_id)?.manifest?.schema==='nwl-external-sae-v1'?'sae_import':'sae_train'):jobKind;
       delete s.openedResults[key];
       s.jobs.unshift(job);
-      toast(t("Added the experiment to the job queue."));
+      if(!document.getElementById('research-run-status'))toast(t("Added the experiment to the job queue."));
       schedulePoll(100);
     }catch(error){
-      if(state.server.session_id===session){s.error=error.message;toast(error.message,true);}
+      if(state.server.session_id===session){
+        s.error=error.message;
+        if(!document.querySelector('.research-workbench'))toast(error.message,true);
+      }
     }finally{
       s.pending=false;
       if(visible()){
@@ -455,8 +563,22 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
   async function handleAction(button){
     try{
       const action=button.dataset.action;
+      if(action==='research-focus'){focusSection(button.dataset.target);return;}
+      if(action==='research-clear-tools'){
+        const search=document.getElementById('research-tool-search');
+        if(search){search.value='';filterTools(search);search.focus();}
+        return;
+      }
       if(state.busy&&action!=='research-cancel')return;
-      if(action==='research-kind'){s.kind=button.dataset.kind;if(['benchmark','evaluation_suite','multiple_choice'].includes(s.kind))s.compareKind=s.kind;s.validation=null;s.error='';render();await runAction(t("Preparing the selected tool…"),async()=>{if(s.kind==='guarded_optimize')await prepareTensor();await load();render();});}
+      if(action==='research-kind'){
+        s.kind=button.dataset.kind;
+        if(['benchmark','evaluation_suite','multiple_choice'].includes(s.kind))s.compareKind=s.kind;
+        const picker=button.closest('.tool-picker');
+        if(picker)picker.open=false;
+        toolSearch='';s.validation=null;s.error='';render();
+        await runAction(t("Preparing the selected tool…"),async()=>{if(s.kind==='guarded_optimize')await prepareTensor();await load();render();});
+        focusSection('inputs');
+      }
       if(action==='research-check-runtime')await submit('runtime_check');
       if(action==='research-dismiss-error'){s.error='';render();}
       if(action==='research-review-inputs')await runAction(t("Reading the recorded experiment inputs…"),async()=>{
@@ -478,9 +600,26 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
         render();
         document.querySelector(`[data-example-set="${key}"][data-example-index="${Math.min(index,rows.length-1)}"][data-example-field="prompt"]`)?.focus();
       }
-      if(action.startsWith('research-suite-')){s.fields.suite=evaluationUI.editSuite(s.fields.suite,action,button.dataset);s.validation=null;render();}
-      if(action.startsWith('research-choice-')){const rows=readRows('choiceDataset').rows,index=Number(button.dataset.index);if(action==='research-choice-add-question'){let id=rows.length+1;while(rows.some(row=>row.id==='question-'+id))id++;rows.push({id:'question-'+id,prompt:'',choices:['',''],answer:null,split:'holdout'});}if(action==='research-choice-remove-question')rows.splice(index,1);if(action==='research-choice-add-option'&&rows[index].choices.length<8)rows[index].choices.push('');if(action==='research-choice-remove-option'&&rows[index].choices.length>2){rows[index].choices.pop();if(rows[index].answer>=rows[index].choices.length)rows[index].answer=null;}writeRows('choiceDataset',rows);s.validation=null;render();}
-      if(action==='research-add-dataset'||action==='research-remove-dataset'){const rows=readRows('dataset').rows;if(action==='research-add-dataset'){let id=rows.length+1;while(rows.some(row=>row.id==='example-'+id))id++;rows.push({id:'example-'+id,prompt:'',target:'',split:'holdout'});}else rows.splice(Number(button.dataset.index),1);writeRows('dataset',rows);s.validation=null;render();}
+      if(action.startsWith('research-suite-')){
+        const task=button.dataset.suiteTask;
+        s.fields.suite=evaluationUI.editSuite(s.fields.suite,action,button.dataset);s.validation=null;render();
+        if(action==='research-suite-add-task')
+          Array.from(document.querySelectorAll('[data-suite-example="prompt"][data-suite-row="0"]')).at(-1)?.focus();
+        else if(action==='research-suite-add-example'&&/^\d+$/.test(task??''))
+          Array.from(document.querySelectorAll(`[data-suite-task="${task}"][data-suite-example="prompt"]`)).at(-1)?.focus();
+      }
+      if(action.startsWith('research-choice-')){const rows=readRows('choiceDataset').rows,index=Number(button.dataset.index);if(action==='research-choice-add-question'){let id=rows.length+1;while(rows.some(row=>row.id==='question-'+id))id++;rows.push({id:'question-'+id,prompt:'',choices:['',''],answer:null,split:'holdout'});}if(action==='research-choice-remove-question')rows.splice(index,1);if(action==='research-choice-add-option'&&rows[index].choices.length<8)rows[index].choices.push('');if(action==='research-choice-remove-option'&&rows[index].choices.length>2){rows[index].choices.pop();if(rows[index].answer>=rows[index].choices.length)rows[index].answer=null;}writeRows('choiceDataset',rows);s.validation=null;render();
+        if(action==='research-choice-add-question'||action==='research-choice-remove-question'){
+          const row=action==='research-choice-add-question'?rows.length-1:Math.min(index,rows.length-1);
+          document.querySelector(`[data-choice-index="${row}"][data-choice-field="prompt"]`)?.focus();
+        }
+        if(action==='research-choice-add-option')
+          document.querySelector(`[data-choice-index="${index}"][data-choice-option="${rows[index].choices.length-1}"]`)?.focus();
+      }
+      if(action==='research-add-dataset'||action==='research-remove-dataset'){const rows=readRows('dataset').rows;if(action==='research-add-dataset'){let id=rows.length+1;while(rows.some(row=>row.id==='example-'+id))id++;rows.push({id:'example-'+id,prompt:'',target:'',split:'holdout'});}else rows.splice(Number(button.dataset.index),1);writeRows('dataset',rows);s.validation=null;render();
+        const row=action==='research-add-dataset'?rows.length-1:Math.min(Number(button.dataset.index),rows.length-1);
+        document.querySelector(`[data-dataset-index="${row}"][data-dataset-field="prompt"]`)?.focus();
+      }
       if(action==='research-load')await runAction(t("Reading module and resource information…"),async()=>{await load(true);render();});
       if(action==='research-validate'){const request=validationRequest(),signature=encode(request),checked=await api(request.route,request.body);if(signature!==encode(validationRequest()))return;s.validation=checked;render();toast(t("Data split and overlap checks passed."));}
       if(action==='research-toggle-jobs'){s.showAllJobs=!s.showAllJobs;paintJobs();}
@@ -545,11 +684,16 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
         link.href=url;link.download=`nwl-${s.kind}-${evidence.id}.json`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
       }
       if(action==='research-apply')await runAction(t("Applying the validated proposal…"),async()=>{const r=s.results[s.kind]?.result;if(!r?.accepted)throw new Error(t("No validated edit proposal is available."));if(needsSavedReview())throw new Error(t("Review the recorded inputs before applying this saved proposal."));if(changedSettings())throw new Error(t("The form differs from the measured proposal. Restore the measured settings or run a new experiment."));const outcome=await api('/proposals/apply',{experiment_id:r.experiment_id});r.applied=true;state.server.model=outcome.model;toast(outcome.journal_warning?t("The edit was applied, but experiment journal persistence could not be confirmed. Export the patch to keep a copy."):t("Applied the validated proposal. Evaluate cumulative effects on independent data."),Boolean(outcome.journal_warning));try{await refreshAfterEdit();}catch(error){render();throw new Error(t('The edit was applied, but the display could not be refreshed. Reconnect. {detail}',{detail:error.message}));}});
-    }catch(error){s.error=error.message;render();toast(error.message,true);}
+    }catch(error){
+      s.error=error.message;render();
+      const alert=document.querySelector('#research-error');
+      if(alert)alert.focus();else toast(error.message,true);
+    }
   }
   function validationRequest(){const route=s.kind==='replication'?'/replications/validate':s.kind==='campaign'?'/campaigns/validate':s.kind==='evaluation_suite'?'/evaluation-suite/validate':s.kind==='multiple_choice'?'/datasets/validate-choices':'/datasets/validate';const body=s.kind==='replication'?{plan:s.fields.replicationPlan}:s.kind==='campaign'?{plan:s.fields.campaignPlan}:s.kind==='evaluation_suite'?{suite:s.fields.suite}:{dataset:s.kind==='multiple_choice'?s.fields.choiceDataset:s.fields.dataset};return {route,body};}
   function input(event){
     const el=event.target;
+    if(el.dataset.researchToolSearch!==undefined){filterTools(el);return;}
     try{
     if(el.dataset.researchField){s.fields[el.dataset.researchField]=el.value;if(['dataset','suite','choiceDataset','campaignPlan','replicationPlan'].includes(el.dataset.researchField))s.validation=null;if(el.dataset.researchField==='promptMode'&&el.value==='raw'){s.fields.promptSystem='';s.fields.promptTemplate='';s.fields.promptThinking='';}}
     if(el.dataset.exampleSet){const key=el.dataset.exampleSet,rows=parsed(key);rows[Number(el.dataset.exampleIndex)][el.dataset.exampleField]=el.value;s.fields[key]=encode(rows);const rawField=document.querySelector(`[data-research-field="${key}"]`);if(rawField)rawField.value=s.fields[key];}
@@ -557,11 +701,15 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
     if(el.dataset.choiceField){const rows=readRows('choiceDataset').rows,row=rows[Number(el.dataset.choiceIndex)],field=el.dataset.choiceField;if(field==='choice')row.choices[Number(el.dataset.choiceOption)]=el.value;else row[field]=field==='answer'?(el.value===''?null:Number(el.value)):el.value;writeRows('choiceDataset',rows);s.validation=null;const rawField=document.querySelector('[data-research-field=choiceDataset]');if(rawField)rawField.value=s.fields.choiceDataset;}
     if(el.dataset.suiteField||el.dataset.suiteFormat||el.dataset.suiteExample||el.dataset.suiteCase||el.dataset.suiteSampling){s.fields.suite=evaluationUI.changeSuite(s.fields.suite,el);s.validation=null;s.error='';const rawField=document.querySelector('[data-research-field=suite]');if(rawField)rawField.value=s.fields.suite;}
     if(!s.validation)document.querySelector('[data-validation-status]')?.remove();
+    if(el.dataset.datasetField==='split'||el.dataset.choiceField==='split'||el.dataset.researchField==='split'){
+      const context=document.getElementById('research-run-context');
+      if(context)context.textContent=runContext();
+    }
     refreshProposalState();
     }catch(error){s.error=error.message||t("The JSON editor contains invalid data. Correct it before editing individual examples.");if(el.dataset.suiteField||el.dataset.suiteFormat||el.dataset.suiteExample||el.dataset.suiteCase||el.dataset.suiteSampling)render();}
   }
   async function change(event){input(event);if(['dataset','suite','choiceDataset','targets','preserve','holdout','promptMode'].includes(event.target.dataset.researchField)||event.target.dataset.suiteFormat==='mode'||event.target.dataset.suiteField||event.target.dataset.suiteExample==='split'||event.target.dataset.suiteExample==='id'||event.target.dataset.suiteCase||event.target.dataset.suiteSampling){render();return;}const key={'research-suite-file':'suite','research-dataset-file':'dataset','research-choice-file':'choiceDataset','research-campaign-file':'campaignPlan','research-replication-file':'replicationPlan'}[event.target.id];if(!key)return;const file=event.target.files?.[0];if(!file)return;try{const limit=key==='campaignPlan'?262144:2*1024*1024;if(file.size>limit)throw new Error(key==='campaignPlan'?t("Plan files must be at most 256 KiB."):t("Input files must be at most 2 MiB."));s.fields[key]=await file.text();s.validation=null;render();}catch(error){toast(error.message,true);}}
-  function reset(){clearTimeout(s.timer);s.error='';s.kind='benchmark';s.compareKind='benchmark';s.refreshPending=false;s.artifactsPending=false;s.submittedSignatures={};s.submittedDrafts={};s.reviewedJobs={};s.savedInputs={};configureModel();s.pollFailures=0;s.showAllJobs=false;s.openedResults={};s.results={};s.jobs=[];s.modules=[];s.artifacts=[];s.resource=null;s.fields.artifact='';s.seen.clear();s.cancelling.clear();}
+  function reset(){clearTimeout(s.timer);toolSearch='';s.error='';s.kind='benchmark';s.compareKind='benchmark';s.refreshPending=false;s.artifactsPending=false;s.submittedSignatures={};s.submittedDrafts={};s.reviewedJobs={};s.savedInputs={};configureModel();s.pollFailures=0;s.showAllJobs=false;s.openedResults={};s.results={};s.jobs=[];s.modules=[];s.artifacts=[];s.resource=null;s.fields.artifact='';s.seen.clear();s.cancelling.clear();}
   function select(kind){s.kind=kind;if(['benchmark','evaluation_suite','multiple_choice'].includes(kind))s.compareKind=kind;s.error='';s.validation=null;}
   function selectCompare(){select(s.compareKind);}
   window.addEventListener('pagehide',()=>clearTimeout(s.timer));

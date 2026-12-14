@@ -112,3 +112,12 @@ checks that it is still applicable without another model call. Browser
 coverage includes a Japanese browser preference, a literal prompt with
 special characters, reload persistence, a narrow Spanish layout, and the
 legacy Korean example link.
+
+## Workbench navigation
+
+`node tests/ui/routes.mjs` checks session boundaries, deep links and history
+navigation during a busy operation. The rendered suite follows a measured
+trial from Studio to a specific cell, restores the draft with Back and
+returns to the grid with Forward. It also simulates one failed check before
+retrying against the local server, checks focus in the mobile search dialog
+and visits the main panes across languages and screen sizes.

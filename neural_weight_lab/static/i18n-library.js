@@ -18,6 +18,18 @@ window.NWLI18n.register('library', {
   ],
   'Model name or repository ID': ['모델 이름 또는 저장소 ID', 'モデル名またはリポジトリ ID', '模型名称或仓库 ID', 'Nombre del modelo o ID del repositorio'],
   'Search Hub': ['모델 검색', 'モデルを検索', '搜索模型', 'Buscar modelos'],
+  'Browse popular models': ['인기 모델 보기', '人気のモデルを見る', '查看热门模型', 'Ver modelos populares'],
+  'Edit search': ['검색어 바꾸기', '検索を変更', '修改搜索', 'Editar búsqueda'],
+  '{n} results for {query}': ['{query} 검색 결과 {n}개', '{query} の検索結果 {n} 件', '{query} 的搜索结果共 {n} 条', '{n} resultados para {query}'],
+  '{n} models': ['모델 {n}개', 'モデル {n} 件', '{n} 个模型', '{n} modelos'],
+  '{shown} of {total} models': ['모델 {total}개 중 {shown}개', '全 {total} 件中 {shown} 件', '显示 {shown} 个模型，共 {total} 个', '{shown} de {total} modelos'],
+  'Filter local models': ['로컬 모델 검색', 'ローカルモデルを絞り込む', '筛选本机模型', 'Filtrar modelos locales'],
+  'Name or path': ['이름 또는 경로', '名前またはパス', '名称或路径', 'Nombre o ruta'],
+  'Format': ['형식', '形式', '格式', 'Formato'],
+  'All formats': ['모든 형식', 'すべての形式', '所有格式', 'Todos los formatos'],
+  'No local models match these filters.': ['조건과 일치하는 로컬 모델이 없습니다.', '条件に一致するローカルモデルはありません。', '没有符合这些筛选条件的本机模型。', 'Ningún modelo local coincide con estos filtros.'],
+  'Clear filters': ['필터 지우기', '絞り込みを解除', '清除筛选条件', 'Borrar filtros'],
+  'Local file location': ['로컬 파일 위치', 'ローカルファイルの場所', '本机文件位置', 'Ubicación del archivo local'],
   'Search with an empty field to see popular models.': [
     '검색창을 비워 두고 검색하면 인기 모델을 볼 수 있습니다.',
     '検索欄を空にして検索すると、人気のモデルが表示されます。',
@@ -95,6 +107,7 @@ window.NWLI18n.register('library', {
   'Unknown size': ['크기 미확인', 'サイズ不明', '大小未知', 'Tamaño desconocido'],
   'includes files with unknown size': ['크기를 확인하지 못한 파일이 있습니다.', 'サイズが不明なファイルが含まれます。', '其中包含大小未知的文件。', 'Hay archivos de tamaño desconocido.'],
   'Downloads': ['다운로드', 'ダウンロード', '下载', 'Descargas'],
+  'View downloads': ['다운로드 현황', 'ダウンロード状況を見る', '查看下载进度', 'Ver descargas'],
   'Download history': ['다운로드 기록', 'ダウンロード履歴', '下载记录', 'Historial de descargas'],
   'Hide status': ['상태 숨기기', '進捗を隠す', '隐藏状态', 'Ocultar estado'],
   'Cancel download': ['다운로드 취소', 'ダウンロードをキャンセル', '取消下载', 'Cancelar descarga'],
@@ -152,11 +165,11 @@ window.NWLI18n.register('library', {
   'Local checkpoint': ['로컬 체크포인트', 'ローカルチェックポイント', '本机检查点', 'Punto de control local'],
   'Loading local models…': ['로컬 모델을 불러오는 중…', 'ローカルモデルを読み込み中…', '正在加载本机模型…', 'Cargando modelos locales…'],
   'Open a local path': ['로컬 경로에서 열기', 'ローカルパスから開く', '从本机路径打开', 'Abrir desde una ruta local'],
-  'Enter a SafeTensors file or checkpoint folder under the configured models directory.': [
-    '설정된 모델 디렉터리 아래의 SafeTensors 파일 또는 체크포인트 폴더를 입력하세요.',
-    '設定済みのモデルディレクトリ内にある SafeTensors ファイル、またはチェックポイントのフォルダーを指定してください。',
-    '输入已配置模型目录下的 SafeTensors 文件或检查点文件夹。',
-    'Indica un archivo SafeTensors o una carpeta de punto de control dentro del directorio de modelos configurado.'
+  'Enter a path under the models directory. Open a SafeTensors checkpoint or choose a GGUF file to convert.': [
+    '모델 디렉터리 아래의 경로를 입력하세요. SafeTensors 체크포인트를 열거나 GGUF 파일을 변환할 수 있습니다.',
+    'モデルディレクトリ内のパスを指定してください。SafeTensors のチェックポイントを開くか、変換する GGUF ファイルを選べます。',
+    '输入模型目录下的路径。打开 SafeTensors 检查点，或选择要转换的 GGUF 文件。',
+    'Indica una ruta dentro del directorio de modelos. Abre un punto de control SafeTensors o elige un archivo GGUF para convertirlo.'
   ],
   'Relative model path': ['모델 상대 경로', 'モデルの相対パス', '模型相对路径', 'Ruta relativa del modelo'],
   'Opening checkpoint…': ['체크포인트를 여는 중…', 'チェックポイントを開いています…', '正在打开检查点…', 'Abriendo el punto de control…'],

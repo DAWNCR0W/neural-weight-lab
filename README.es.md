@@ -34,7 +34,9 @@ En Windows PowerShell, activa el entorno con `.venv\Scripts\Activate.ps1`. La in
 2. Mueve el control deslizante o escribe `0.50` en **Valor de prueba**. Observa qué token queda primero y con qué probabilidad. **Comparar texto** genera las continuaciones de ambas versiones.
 3. Revisa **¿A qué otras entradas afecta?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer este cambio** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
 
-¿Ya conoces el tensor? En **Pesos**, selecciona una celda y elige **Probar en el estudio**. Para buscar en todo el modelo, el **Atlas de pesos** de **Experimentos** puede indexar cada coordenada almacenada, distinguir las estimaciones de las intervenciones finitas y reanudar un análisis parcial. [Guía del estudio de pesos](docs/why-edit-this-weight.md) · [Atlas y línea de comandos](docs/workbench-reference.md#map-every-weight)
+Abre **Búsqueda rápida** con `⌘K` o `Ctrl+K`. Busca una herramienta o un tensor por su nombre. En la demo, pega `head.weight[13, 1]` y pulsa Intro para seleccionar esa celda. Elige **Probar en el estudio** para cambiar su valor.
+
+Para buscar en todo el modelo, el **Atlas de pesos** de **Experimentos** puede indexar cada coordenada almacenada, distinguir las estimaciones de las intervenciones finitas y reanudar un análisis parcial. [Guía del estudio de pesos](docs/why-edit-this-weight.md) · [Atlas y línea de comandos](docs/workbench-reference.md#map-every-weight)
 
 ## Un ejemplo real
 

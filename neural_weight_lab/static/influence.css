@@ -1,0 +1,326 @@
+/* Keep the experiment inputs and the evidence viewer usable at the pane's
+   actual width, including when the desktop navigation is open. */
+.impact {
+  container: impact / inline-size;
+}
+.impact .impact-plan,
+.impact .impact-plan-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-4);
+  align-items: start;
+  min-width: 0;
+}
+.impact .impact-example-panel {
+  container: impact-examples / inline-size;
+  gap: var(--gap-3);
+}
+.impact .impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-2);
+  min-width: 0;
+}
+.impact .impact-actions button {
+  min-width: 0;
+  text-align: start;
+}
+.impact .impact-run-shortcut {
+  color: var(--accent);
+}
+.impact .impact-example-overview {
+  display: grid;
+  gap: var(--gap-1-5);
+  padding-block-end: var(--gap-3);
+  border-bottom: 1px solid var(--line);
+}
+.impact .impact-role-totals,
+.impact .impact-coordinates {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.impact .impact-role-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-0-5) var(--gap-4);
+}
+.impact .impact-role-totals li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gap-1-5);
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.impact .impact-role-totals strong {
+  color: var(--text);
+  font-size: var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.impact details.impact-role-help {
+  border: 0;
+}
+.impact .impact-role-help summary {
+  width: fit-content;
+  min-height: var(--gap-8);
+  padding-block: var(--gap-1-5);
+  font-size: var(--caption);
+}
+.impact .impact-role-help p,
+.impact p.caption {
+  font-size: var(--caption);
+  line-height: 1.5;
+}
+.impact .impact-coordinates {
+  display: grid;
+  gap: var(--gap-2);
+}
+.impact .impact-coordinates li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: var(--gap-2);
+  background: var(--bg);
+  border-radius: var(--curve);
+}
+.impact .impact-example-list {
+  display: grid;
+  gap: var(--gap-3);
+}
+.impact .impact-example {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    "prompt prompt remove"
+    "target target target"
+    "group role role";
+  align-items: end;
+  gap: var(--gap-2);
+  padding: var(--gap-2) var(--gap-3) var(--gap-3);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: var(--bg);
+}
+.impact .impact-example :is(input, textarea, select) {
+  width: 100%;
+  min-height: var(--gap-10);
+}
+.impact .impact-example label:nth-child(2) {
+  grid-column: auto;
+}
+.impact .impact-example label.impact-example-prompt { grid-area: prompt; }
+.impact .impact-example label.impact-example-target { grid-area: target; }
+.impact .impact-example label.impact-example-group { grid-area: group; }
+.impact .impact-example label.impact-example-role { grid-area: role; }
+.impact .impact-example button.impact-remove {
+  grid-area: remove;
+  align-self: end;
+  justify-self: end;
+  margin: 0;
+  width: var(--gap-10);
+  color: var(--muted);
+}
+.impact .impact-run-panel {
+  align-self: start;
+  gap: var(--gap-3);
+}
+.impact .impact-run-panel .impact-options > label {
+  flex-basis: 9rem;
+}
+.impact .impact-run {
+  display: grid;
+  gap: var(--gap-1-5);
+  padding-block-start: var(--gap-3);
+  border-top: 1px solid var(--line);
+}
+.impact .impact-run .primary {
+  width: 100%;
+  margin-block: var(--gap-1);
+}
+.impact .impact-scope code {
+  overflow-wrap: anywhere;
+}
+.impact :is(#impact-run-heading, #impact-coordinate, #impact-tested-weights, #impact-error) {
+  scroll-margin-block-start: calc(var(--gap-16) + var(--gap-4));
+}
+.impact :is(#impact-run-heading, #impact-coordinate, #impact-tested-weights, #impact-error):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.impact .impact-search-results,
+.impact .impact-search-hits {
+  display: grid;
+  gap: var(--gap-2);
+  min-width: 0;
+}
+.impact .impact-history .impact-hit {
+  background: var(--bg);
+}
+.impact .impact-history .impact-hit:hover {
+  background: var(--accent-dark);
+}
+.impact .impact-hit strong {
+  font-weight: 600;
+}
+.impact .impact-hit > span:not(.impact-hit-link) {
+  font-weight: 400;
+}
+.impact .impact-hit-link {
+  display: inline-flex;
+  gap: var(--gap-1);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--caption);
+  color: var(--accent);
+}
+.impact .impact-result-header > div {
+  display: grid;
+  gap: var(--gap-1);
+}
+.impact .impact-map {
+  gap: var(--gap-5);
+  padding-block: var(--gap-4);
+}
+.impact .impact-ranking {
+  gap: var(--gap-2);
+}
+.impact .impact-ranks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--gap-2);
+}
+.impact .impact-ranks button + button {
+  margin: 0;
+}
+.impact .impact-ranks button {
+  align-content: start;
+}
+.impact .impact-numeric {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.impact .impact-selected-result,
+.impact .impact-example-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-3);
+}
+.impact .impact-selected-result h2 {
+  font-family: var(--mono);
+  font-size: var(--body-lg);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.impact .impact-selected-result .impact-back-to-weights {
+  color: var(--accent);
+}
+.impact .impact-conclusion {
+  background: var(--bg);
+  border-inline-start: 3px solid var(--accent);
+}
+.impact .impact-intervention {
+  align-items: baseline;
+}
+.impact .impact-intervention .toggle-group {
+  gap: var(--gap-0-5);
+}
+.impact .impact-example-result-controls {
+  align-items: end;
+}
+.impact .impact-example-result-controls label {
+  flex: 0 1 13rem;
+}
+.impact .impact-example-results .impact-case {
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+}
+.impact .impact-example-results .impact-case[open] {
+  border-color: var(--field);
+}
+.impact .impact-case summary {
+  padding: var(--gap-2) var(--gap-3);
+  min-height: var(--gap-12);
+}
+.impact .impact-case .impact-observation {
+  margin: 0;
+  border-top: 1px solid var(--line);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.impact .impact-comparison {
+  row-gap: var(--gap-4);
+}
+.impact .impact-comparison h3 {
+  font-size: var(--body-lg);
+}
+.impact .impact-comparison pre {
+  min-height: 0;
+}
+@container impact-examples (min-width: 360px) {
+  .impact .impact-example {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "prompt target remove"
+      "group role role";
+  }
+}
+@container impact-examples (min-width: 540px) {
+  .impact .impact-example {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.1fr) repeat(2, minmax(6.5rem, 0.9fr)) auto;
+    grid-template-areas: "prompt target group role remove";
+    padding-inline: 0;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+}
+@container impact (min-width: 860px) {
+  .impact .impact-plan {
+    grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+  }
+  .impact .impact-run-panel {
+    position: sticky;
+    top: calc(var(--gap-16) + var(--gap-4));
+  }
+  .impact .impact-run-panel:has(details[open]),
+  .impact .impact-run-panel:has([data-plan="system"]) {
+    position: static;
+  }
+  .impact .impact-run-shortcut {
+    display: none;
+  }
+  .impact .impact-map {
+    grid-template-columns: minmax(15rem, 0.76fr) minmax(0, 2fr);
+  }
+  .impact .impact-ranking {
+    border-inline-end: 1px solid var(--line);
+    padding-inline-end: var(--gap-4);
+  }
+  .impact .impact-ranks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .impact .impact-selected-result .impact-back-to-weights {
+    display: none;
+  }
+}
+@container impact (max-width: 400px) {
+  .impact .impact-tabs button {
+    line-height: 1.35;
+  }
+  .impact .impact-example-panel {
+    gap: var(--gap-2);
+  }
+  .impact .impact-example-role select {
+    padding-inline-start: var(--gap-2);
+    font-size: var(--body);
+  }
+  .impact .impact-example-result-controls label {
+    flex: 1 1 100%;
+  }
+  .impact .impact-selected-result .impact-actions .primary,
+  .impact .impact-search-feedback button {
+    width: 100%;
+  }
+}

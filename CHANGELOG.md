@@ -2,6 +2,13 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Jump to a tool, tensor or exact coordinate with Quick search. Use browser
+  Back and Forward to move between tools in the same session.
+- Show the largest change on other prompts next to the edit decision, retry
+  a failed measurement in place and review or undo a single applied value.
+- Simplify model setup, conversion, expert selection, research forms, saved
+  results and export. Improve narrow layouts and keyboard navigation.
+
 - Use the offline workbench and README in English, Korean, Japanese,
   Simplified Chinese or Spanish. Switch language in place, keep the choice
   on this browser, and request AI explanations in the selected language.

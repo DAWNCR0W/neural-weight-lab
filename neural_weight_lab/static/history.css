@@ -1,0 +1,132 @@
+/* Export and result browsing share the workbench panel and control tokens. */
+.history-workspace,
+.journal-workspace { min-width:0 }
+.history-workspace :is(button,.button,input:not([type="file"])),
+.journal-workspace :is(button,.button,input,select),
+.journal-empty-state button { min-height:40px }
+.history-workspace button,
+.journal-workspace :is(button,.button),
+.journal-empty-state button { white-space:normal; text-align:left }
+.history-workspace .caption,
+.journal-workspace .caption,
+.journal-empty-state .caption { color:var(--muted) }
+
+.history-current {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--gap-3);
+  margin-bottom:var(--gap-4);
+  padding:var(--gap-4) var(--gap-5);
+}
+.history-current strong { overflow-wrap:anywhere }
+.history-current .caption { margin-bottom:var(--gap-1) }
+.history-context,
+.journal-workspace .experiment-context { display:flex; align-items:center; flex-wrap:wrap; gap:var(--gap-2) }
+.history-context .badge,
+.journal-workspace .experiment-context .badge { font-family:inherit; white-space:normal }
+.history-workspace .history-layout { grid-template-columns:minmax(0,1.14fr) minmax(0,1fr) }
+.history-workspace .history-card-content { display:grid; gap:var(--gap-4) }
+.history-card-content :is(p,.export-path) { margin:0 }
+.history-card-content [data-form="export"] button { justify-self:start }
+.history-card-content .export-path {
+  display:grid;
+  gap:var(--gap-1);
+  color:var(--text);
+  font-family:inherit;
+}
+.history-card-content .export-path strong { color:var(--positive) }
+.history-card-content .export-path .icon { margin-right:var(--gap-2); vertical-align:middle }
+.history-card-content .export-actions { display:flex; align-items:center; margin-top:0 }
+.history-card-content .patch-review {
+  display:grid;
+  gap:var(--gap-2);
+  margin:0;
+  padding:var(--gap-3);
+  background:var(--raised);
+  border:1px solid var(--line);
+  border-radius:var(--curve);
+}
+.history-card-content .patch-review h3 { margin:0 }
+.history-workspace .history-empty {
+  padding:var(--gap-5);
+  text-align:left;
+  color:var(--muted);
+}
+.history-workspace .history-empty p { margin:0 0 var(--gap-3) }
+.history-workspace .history-label { font-family:inherit; font-size:var(--body) }
+.history-workspace .history-desc { font-family:inherit; color:var(--muted) }
+.history-workspace .history-row {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:start;
+}
+
+.journal-workspace .journal-filters { padding:var(--gap-4) }
+.journal-filter-status {
+  grid-column:1/-1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--gap-2);
+  min-height:26px;
+}
+.journal-empty-state { padding:var(--gap-5) }
+.journal-empty-state h2 { margin:0 0 var(--gap-2) }
+.journal-empty-state p { margin:0 }
+.journal-empty-state button { margin-top:var(--gap-3) }
+.journal-workspace .experiment-card[open] { border-color:var(--field) }
+.journal-workspace .experiment-card > summary {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:start;
+}
+.journal-workspace .experiment-heading { min-width:0 }
+.journal-workspace .experiment-title { font-weight:650 }
+.journal-workspace .experiment-time { display:flex; flex-wrap:wrap; gap:var(--gap-1) var(--gap-3); font-family:inherit; color:var(--muted) }
+.journal-workspace .experiment-time span { color:var(--text) }
+.journal-workspace .experiment-body {
+  display:grid;
+  gap:var(--gap-3);
+  border-top:1px solid var(--line-soft);
+  padding:var(--gap-4) var(--gap-5);
+}
+.journal-workspace .experiment-card .result-metrics { padding:0; margin:0 }
+.journal-workspace .experiment-card :is(.experiment-record,.experiment-provenance) {
+  margin:0;
+  padding:0;
+  border:0;
+  min-width:0;
+}
+.journal-workspace .experiment-card :is(.experiment-record,.experiment-provenance) summary {
+  min-height:40px;
+  padding:var(--gap-2) 0;
+  border-top:1px solid var(--line-soft);
+}
+.journal-workspace .experiment-provenance:not([open]) > summary::after { content:"+" }
+.journal-workspace .experiment-meta {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  align-items:start;
+  margin:0;
+}
+.journal-workspace .experiment-meta dd { margin:var(--gap-1) 0 0; color:var(--text) }
+.journal-workspace .experiment-meta dt { color:var(--muted) }
+.journal-workspace [data-journal-json] { min-width:0 }
+.journal-workspace .json-block { margin:0 }
+
+@media (max-width:1010px) {
+  .history-workspace .history-layout { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:540px) {
+  .history-current,.history-workspace .history-empty,.journal-empty-state,
+  .journal-workspace .journal-filters,.journal-workspace .experiment-body { padding:var(--gap-3) }
+  .history-workspace .history-row { grid-template-columns:auto minmax(0,1fr) }
+  .history-workspace .history-row .badge { grid-column:2; margin:0; justify-self:start }
+  .history-workspace .history-list { max-height:none; overflow:visible }
+  .journal-workspace .experiment-card > summary { grid-template-columns:minmax(0,1fr) auto }
+  .journal-workspace .experiment-context { grid-column:1; grid-row:2 }
+  .journal-workspace .experiment-card > summary::after { grid-column:2; grid-row:1 }
+}

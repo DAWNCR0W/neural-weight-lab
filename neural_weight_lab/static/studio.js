@@ -1,5 +1,5 @@
 /* Trace an input once. Commit only a draft that has been run through the full model. */
-window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant}) {
+window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant, canRun, requirements}) {
   const $ = id => document.getElementById('ws-' + id);
   const t = window.NWLI18n?.translator('studio') ??
     ((key, values = {}) => key.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match));
@@ -77,10 +77,12 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   function inputs(s) {
     const options = s.trace?.options;
     const intro = !s.trace && !s.receipt;
+    const demoGoal=isDemo() && s.preset===0 && !s.receipt;
     return `<div class="ws-title"><h1>${t('Weight studio')}</h1>
       <div class="ws-row">${button('ai-plan',icon('flask')+t('Plan with AI'),'','small ghost')}
       ${s.history.length ? button('history',t('Saved trials ({count})',{count:s.history.length}), '', 'small') : ''}</div></div>
       ${s.showHistory ? historyView(s) : ''}
+      ${!s.pending && demoGoal?`<p class="ws-goal">${icon('target')}${t('Try changing 4 to 6. The model stays unchanged until you apply.')}</p>`:''}
       <form id="ws-form" class="ws-prompt">
         <div class="ws-row ws-presets"><span>${t('Try an example')}</span>
           ${presets().map(([label],i)=>button('preset',label,`data-index="${i}" aria-pressed="${s.preset===i}"`,'small')).join('')}
@@ -99,20 +101,23 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
             <label>${t('Optional weight coordinate')}<input id="ws-coord" autocomplete="off" placeholder="model.layers.27.mlp.down_proj.weight[752, 6305]" value="${esc(s.coord)}"></label>
             ${s.coord?button('clear',t('Find candidates automatically'),'','small'):''}
           </details>
+          <span class="ws-spacing" id="ws-spacing" ${s.prompt.endsWith(' ')?'':'hidden'}>${t('This input ends with a space.')}</span>
           <span>${t('First token only \xb7 \u2423 means a space')}</span>
         </div>
         ${s.imported ? `<p class="ws-note">${t('Testing this coordinate on the current model with up to eight single-line examples as literal text.')}</p>`:''}
         ${options ? tokenChoices(options) : ''}
       </form>
-      ${intro && !s.pending ? `<section class="ws-intro"><h2>${t('What would change this answer?')}</h2>
+      ${intro && !s.pending && !demoGoal ? `<section class="ws-intro"><h2>${t('What would change this answer?')}</h2>
         <p>${t('Pick an example or type a sentence. The model tries a change to one weight and checks other sentences for side effects.')}</p>
         <p>${isDemo()?t('This demo predicts one character at a time. Keep the space after the equals sign.'):t('The first run loads the model. Leave the next word empty to inspect the current winner.')}</p></section>`:''}`;
   }
   function tokenChoices(o) {
     const top = o.choices.slice(0,5);
     if (!top.some(x=>x.token_id===o.selected.token_id)) top.push(o.selected);
-    return `<div class="ws-row ws-choices"><span>${t('Current prediction')}</span>
-      ${top.map(x=>button('token',`${token(x)} <span>${pct(x.probability)}</span>`,`data-id="${x.token_id}" aria-pressed="${x.token_id===o.selected.token_id}"`)).join('')}
+    return `<div class="ws-row ws-choices">
+      <div class="ws-choice-label"><span>${t('Current favorite')} ${token(top[0])}</span>
+        <strong>${t('Select a token to test')}</strong></div>
+      ${top.map(x=>button('token',`${token(x)} <span>${pct(x.probability)}</span><i aria-hidden="true" style="width:${Math.min(100,Math.max(0,x.probability*100))}%"></i>`,`data-id="${x.token_id}" aria-pressed="${x.token_id===o.selected.token_id}"`)).join('')}
       </div>
       <span class="ws-note">${t('Token ID {id} \xb7 Rank {rank}',{id:o.selected.token_id,rank:o.selected.rank})}</span>
       ${o.remainder?`<p class="ws-note">${t('Tracking the first token {token} \xb7 Remaining text excluded {remainder}',{
@@ -151,10 +156,12 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const w = s.weight, c = w.contexts?.[0];
     if (!c?.eligible) return '';
     const {lo, hi} = s;
-    const point = v => 4 + 392 * (v-lo)/(hi-lo);
+    const span = hi - lo;
+    if (!(span > 0 && Number.isFinite(span))) return '';
+    const point = v => 4 + 392 * ((v-lo)/span);
     const y = v => 65 - 60 * formula(w,c,v).target.probability;
     const d = Array.from({length:121},(_,i)=>{
-      const v=lo+(hi-lo)*i/120;
+      const v=lo+span*(i/120);
       return (i?'L':'M')+point(v).toFixed(2)+' '+y(v).toFixed(2);
     }).join(' ');
     const now = numberValue(s);
@@ -187,7 +194,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const suggested = w.suggested_value!=null && s.mode==='output';
     const label = s.trace.options.selected.rank === 1 ? t('Try runner-up') : t('Try making it first');
     return `<div class="ws-editor">
-      <div class="ws-coordinate">${esc(coordinate(w))}</div>
+      <div class="ws-coordinate"><code>${esc(coordinate(w))}</code>
+        ${button('copy',icon('copy'),`title="${esc(t('Copy coordinate'))}" aria-label="${esc(t('Copy coordinate'))}"`,'ghost icon-button')}</div>
       <p>${explanation(s)}</p>
       <div class="ws-editline">
         <div><span>${t('Current weight')}</span><strong>${fmt(w.value)}</strong></div>${icon('arrow')}
@@ -196,20 +204,35 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <div id="ws-chart">${graphic(s)}</div>
       <input type="range" id="ws-slider" min="${s.lo}" max="${s.hi}" step="any" aria-label="${esc(t('Trial weight'))}" value="${esc(s.value)}">
       <div class="ws-scale"><span>${fmt(s.lo)}</span><span>${w.eligible?t('Target probability \xb7 before / trial') :t('Release to run the model')}</span><span>${fmt(s.hi)}</span></div>
-      <div class="ws-row">
+      <div class="ws-row ws-adjustments">
         ${suggested?button('suggest',label,'','small'):''}
         ${button('zero',t('Set to zero'),'','small')}
         ${button('reverse',t('Flip sign'),'','small')}
         ${button('reset',t('Reset'),'','small ghost')}
         ${button('sweep',icon('graph')+t('Compare values'),'id="ws-sweep"','small')}
       </div>
-      <details class="ws-tech"><summary>${t('Calculation and source matrix')}</summary>
+      <details class="ws-tech" data-disclosure="studio-formula"><summary>${t('Calculation and source matrix')}</summary>
         <p>${w.original!=null?t('Original file')+' '+fmt(w.original)+' \xb7 ':''}${t('Selected token')} #${s.trace.options.selected.token_id}</p>
         ${Number.isFinite(w.activation)?`<p>${t('Input signal \xd7 weight')}<br>${fmt(w.activation)} \xd7 ${fmt(w.value)} = ${signed(w.contribution)}</p>`:''}
         ${s.mode==='output' && s.trace.options.tied?`<p>${t('This row also embeds the same token when it appears in the input.')}</p>`:''}
         ${button('matrix',t('Open matrix'),'','small')}
       </details>
     </div>`;
+  }
+  // Only the other measured contexts belong in the side-effect summary.
+  function strongestComparison(report) {
+    return report.contexts.slice(1).reduce((best,row)=>
+      !best || Math.abs(row.target_change)>Math.abs(best.target_change) ? row : best,null);
+  }
+  function comparisonNotice(report) {
+    const rest=report.contexts.slice(1);
+    const peak=strongestComparison(report);
+    if(!peak) return button('compare',t('No other prompts checked. Add a comparison before applying.'),'','ws-impact');
+    const changed=rest.filter(x=>x.top_changed).length;
+    return button('review',`<span>${t('Changed first choice on {changed} of {total} other prompts.',{changed,total:rest.length})}
+       <span>${t('Largest shift for {token} on another prompt',{token:token(peak.before.target)})}
+         <strong class="${sign(peak.target_change)}">${points(peak.target_change)}</strong></span></span>${icon('chevron')}`,
+       'aria-controls="ws-comparisons-report"','ws-impact');
   }
   function prediction(s) {
     const w=s.weight, report=s.checked?.report, o=s.trace.options;
@@ -220,19 +243,22 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const unchanged=after?.top?.token_id===before.top.token_id;
     const name = report?t('Full model check'):after?t('Formula \xb7 before storage rounding'):t('Full check needed');
     const probLine = (text,value,kind)=>`<div class="ws-bar ${kind}"><span>${text}</span><div><i style="width:${Number.isFinite(value)?value*100:0}%"></i></div><strong>${pct(value)}</strong></div>`;
-    return `<div class="ws-row ws-method">${report?icon('check'):icon('graph')}${name}</div>
-      ${unchanged?`<div class="ws-caption">${token(before.top)} · ${t('Still first')} · ${t('{token} probability',{token:token(o.selected)})}</div>
+    if(!Number.isFinite(numberValue(s)))return `<div class="ws-problem" role="alert">${t('Enter a finite number to check this weight.')}</div>`;
+    return `<div class="ws-row ws-method ${report?'verified':''}">${report?icon('check'):icon('graph')}${name}</div>
+      ${unchanged?`<div class="ws-caption">${before.top.token_id===o.selected.token_id ? `${t('{token} probability',{token:token(o.selected)})} · ${t('Still first')}` : `${token(before.top)} · ${t('Still first')} · ${t('{token} probability',{token:token(o.selected)})}`}</div>
         <div class="ws-winner ws-probability">${pct(p)} ${icon('arrow')} <strong class="${sign(q-p)}">${pct(q)}</strong></div>`:
         `<div class="ws-caption">${t('Most likely next token')}</div>
         <div class="ws-winner">${token(before.top)} ${icon('arrow')} <strong>${token(after?.top)}</strong></div>`}
       <div class="ws-row ws-label"><span>${unchanged?t('Probability change'):t('{token} probability',{token:token(o.selected)})}</span>
         ${after?`<strong class="${sign(q-p)}">${points(q-p)}</strong>`:''}</div>
-      ${probLine(t('Before'),p,'before')}${probLine(t('Trial'),q,'after')}
+      ${probLine(t('Before'),p,'before')}${probLine(t('Trial'),q,'after '+sign(q-p))}
       ${report?`<div class="ws-note">${t('Stored value')} <b>${esc(report.value)}</b> \xb7 ${esc(s.checked.preview.dtype)}</div>`:''}
+      ${report?comparisonNotice(report):''}
       ${after && !report ? `<p class="ws-note">${t('The curve uses the captured input. Check the stored value with the full model before applying.')}</p>`:''}`;
   }
   function actions(s) {
-    const valid=Number.isFinite(numberValue(s)), ready=valid && !!s.checked?.preview.changed && !s.flight;
+    const valid=Number.isFinite(numberValue(s));
+    const ready=valid && !!s.checked?.preview.changed && s.checked.preview.value===numberValue(s) && !s.flight;
     return `<div class="ws-row">
       ${button('check', t('Check'),`id="ws-check" ${s.checked?'hidden':''} ${valid&&!s.flight?'':'disabled'}`)}
       ${button('generate',icon('play')+t('Compare text'),`id="ws-generate" ${valid&&!s.flight?'':'disabled'}`)}
@@ -245,7 +271,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const first = g.before_tokens.findIndex((x,i)=>x!==g.after_tokens[i]);
     const pos = first>=0?first:g.before_tokens.length;
     const repeat = g.after_tokens.some((id,i,a)=>i>=2&&a[i-1]===id&&a[i-2]===id);
-    return `<section id="ws-generation"><h3>${t('Greedy continuation \xb7 Up to {n} tokens',{n:g.max_tokens})}</h3>
+    return `<section id="ws-generation" tabindex="-1"><h3>${t('Greedy continuation \xb7 Up to {n} tokens',{n:g.max_tokens})}</h3>
       <div><span>${t('Before')}</span><samp>${esc(g.before)||'\u2205'}</samp></div>
       <div><span>${t('Trial')}</span><samp>${esc(g.after)||'\u2205'}</samp></div>
       <p class="ws-note">${g.tokens_changed?t('First different token at {n}',{n:pos+1}):t('Same tokens within this limit.')}
@@ -307,20 +333,25 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if (!r) return '';
     const [first,...rest]=r.contexts;
 
+    const peak=strongestComparison(r);
     const w=s.weight;
     const shifts = [...r.biggest_increases.slice(0,4),...r.biggest_decreases.slice(0,4)];
-    const item = row => `<div class="ws-observation">
+    const item = row => `<div class="ws-observation${row===peak && row.target_change!==0?' peak':''}">
       <span>${esc(row.prompt)}</span><span>${token(row.before.top)} ${icon('arrow')} ${token(row.after.top)}</span>
       <span>${pct(row.before.target.probability)} \u2192 ${pct(row.after.target.probability)}</span>
       <strong class="${sign(row.target_change)}">${points(row.target_change)}</strong>
     </div>`;
     return `${generationView(r.generation)}
-      <section class="ws-proof">
+      <section class="ws-proof" id="ws-comparisons-report" tabindex="-1">
         <div class="ws-title"><h3>${t('Where else does it matter?')}</h3>
           <div class="ws-row">${button('compare',t('Edit prompts'),'','small ghost')}
             ${button('ai-explain',icon('flask')+t('Explain with AI'),'','small')}</div></div>
         <p class="ws-note">${t('Next-token winners and the probability of {token} on each input.',{token:token(first.before.target)})} \xb7
           ${t('Other winners changed {changed}/{total}',{changed:rest.filter(x=>x.top_changed).length,total:rest.length})}</p>
+        <div class="ws-observation ws-columns" aria-hidden="true">
+          <span>${t('Input sentence')}</span><span>${t('Top token')}</span>
+          <span>${t('Target probability')}</span><span>${t('Difference')}</span>
+        </div>
         ${r.contexts.map(item).join('')}
         ${interpretation(r)}
         <details class="ws-tech"><summary>${t('Which tokens gained or lost probability?')}</summary>
@@ -343,11 +374,15 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <code>${esc(coordinate(a.weight))} \xb7 ${fmt(a.before)} \u2192 ${fmt(a.after)}</code>
       <p>${t('Only this session changed. Export to keep a separate checkpoint.')}</p>
       <p>${esc(a.prompt)} ${token(a.effect.before.top)} \u2192 ${token(a.effect.after.top)}</p></div>
-      ${button('undo',icon('undo')+t('Undo this edit'),'id="ws-undo"','primary')}</div>`;
+      <div class="ws-row">
+        ${button('undo',icon('undo')+t('Undo this edit'),'id="ws-undo"','primary')}
+        <button data-action="tab" data-tab="history" type="button">${icon('down')}${t('Review and export')}</button>
+      </div></div>`;
   }
   function historyView(s) {
     return `<section class="ws-history"><label>${t('Find a saved trial in this tab')}<input type="search" id="ws-filter" placeholder="${esc(t('Token, sentence or coordinate'))}" value="${esc(s.historyFilter)}"></label>
       <p class="ws-note">${t('Last 24 pinned trials. Choose one to test its value on the current revision. Download before refreshing.')}</p>
+      <p id="ws-no-trials" ${s.history.some(entry=>matchesTrial(entry,s.historyFilter))?'hidden':''}>${t('No trials match your search.')}</p>
       ${s.history.map((entry,i)=>{
         const row=entry.report.contexts[0], report=entry.report;
         const text=`r${entry.revision} \xb7 ${esc(entry.prompts[0])} ${token(row.before.top)} \u2192 ${token(row.after.top)}
@@ -410,30 +445,38 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       if(current===s) document.querySelector('.ws-values')?.scrollIntoView?.({block:'nearest'});
     }
   }
+  function statusView(s) {
+    return `<div id="ws-status" role="status" tabindex="-1">${status(s)}</div>`;
+  }
   function panel(s) {
-    if (!s.trace) return '';
+    if (!s.trace) return statusView(s);
     const candidates=candidateView(s);
     return `${s.weight?`<div class="ws-toolbar">
       <details data-disclosure="studio-candidates" class="ws-picker">
         <summary>${icon('layers')}${t('Choose another weight')}</summary>
         ${candidates}</details>
       <span class="ws-caption">${t('Trial only. Apply to change this session.')}</span>
-    </div>`:candidates}
-      ${s.weight?`<div class="ws-desk">
+      ${button('return-input',t('Edit the input'),'','small ghost ws-back')}
+    </div>`:statusView(s)+candidates}
+      ${s.weight?`<div class="ws-desk" id="ws-desk" tabindex="-1" role="region" aria-label="${esc(t('Edit one weight'))}">
         ${editor(s)}
-        <div class="ws-output"><div id="ws-result">${prediction(s)}</div>
+        <div class="ws-output"><div id="ws-result" aria-live="polite" aria-atomic="true">${prediction(s)}</div>
+          ${statusView(s)}
           <div id="ws-actions">${actions(s)}</div></div>
       </div>
       <div id="ws-values">${sweepView(s)}</div>
       <div id="ws-evidence">${evidence(s)}</div>`:''}`;
   }
   function view() {
+    if(canRun && !canRun())return `<div id="ws-root" lang="${esc(locale())}">
+      <div class="ws-title"><h1>${t('Weight studio')}</h1></div>
+      <section class="ws-prompt"><p>${t('This model is open for inspection. Review the execution requirements to run a trial.')}</p>
+        <div>${button('requirements',t('Check requirements'),'','primary')}</div></section></div>`;
     const s=same(current)?current:reset();
     return `<div id="ws-root" lang="${esc(locale())}">
       ${s.receipt?receipt(s):''}
       ${s.sweeping?button('stop',t('Stop after this value'),'','small'):''}
       <fieldset id="ws-controls"  ${s.pending?'disabled':''}>${inputs(s)}
-        <div id="ws-status" role="status">${status(s)}</div>
         <div id="ws-panel">${panel(s)}</div>
       </fieldset></div>`;
   }
@@ -455,10 +498,18 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     return t(message);
   }
   function status(s) {
-    if (s.error) return `<div class="ws-problem" role="alert">${esc(errorLabel(s.error))} ${button('retry',t('Refresh and retry'),'','small')}</div>`;
+    if (s.error) return `<div class="ws-problem" role="alert">${esc(errorLabel(s.error))}
+      ${button('retry',s.retryTokens!=null?t('Retry this value'):t('Refresh and retry'),'','small')}</div>`;
     const key = s.status || (s.flight?'Running the full model\u2026':'');
     const label = key ? t(key,s.statusValues) : '';
     return label?`<span class="spinner"></span> ${esc(label)}`:'';
+  }
+  function reveal(s, id, align='nearest') {
+    if(current!==s || state.tab!=='studio')return;
+    const target=$(id);
+    if(!target || target.disabled)return;
+    target.focus({preventScroll:true});
+    target.scrollIntoView?.({block:align});
   }
   function paint(s) {
     if (current===s && state.tab==='studio') {
@@ -482,6 +533,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     s.seq++;
     s.checked=null;
     s.probes=null;
+    s.retryTokens=null;
     s.error='';
   }
   async function check(s,tokens=0) {
@@ -494,10 +546,15 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if(seq!==s.seq || current!==s || !same(s) || state.tab!=='studio') return;
     const request = {...traceTarget(s),...address(s.weight),value,tokens};
     s.error='';
+    s.retryTokens=null;
     s.flight=api('/studio/check',request).then(result=>{
       if(s.seq===seq && same(s)) s.checked=result;
     }).catch(e=>{
-      if(s.seq===seq) s.error=e.message;
+      if(s.seq===seq) {
+        s.error=e.message;
+        s.retryTokens=tokens;
+        s.checked=null;
+      }
     }).finally(()=>{s.flight=null; update(s);});
     update(s);
     await s.flight;
@@ -548,7 +605,14 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       s.pending=false;
       if(same(s) && current===s) paint(s);
     }
-    if (ok && current===s && s.weight) await check(s);
+    if (ok && current===s && s.weight) {
+      const seq=s.seq+1;
+      await check(s);
+      const focus=document.activeElement;
+      if(seq===s.seq && (!focus || focus===document.body || focus.id==='ws-run' || focus.id==='main')) {
+        reveal(s,s.error?'status':'desk');
+      }
+    } else if(s.error) reveal(s,'status');
   }
   async function run(stored=null) {
     const s=current;
@@ -627,10 +691,12 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       }
       await refreshAfterEdit();
       if(undo) toast(t('Restored the previous weight.'));
+      reveal(next,undo?'run':'undo','center');
     });
   }
   async function dispatch(b) {
     const s=current, key=b.dataset.ws, i=Number(b.dataset.index);
+    if(key==='requirements') return requirements();
     if(key==='stop' && s.pending) {s.cancel=true;b.disabled=true;return;}
     if (!same(s) || s.pending || state.busy) return;
     if(key==='ai-plan') return openAssistant('plan',null,locale());
@@ -645,6 +711,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       s.hi=Math.max(s.hi,item.preview.value);
       s.checked=item;
       paint(s);
+      reveal(s,'desk');
       return;
     }
     if(key==='preset') {
@@ -655,7 +722,19 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       await run();
     }
     if(key==='clear') {s.coord='';s.imported=false;await run();}
-    if(key==='retry') await run();
+    if(key==='review')return reveal(s,'comparisons-report','start');
+    if(key==='return-input')return reveal(s,'prompt','center');
+    if(key==='copy') {
+      try {await navigator.clipboard.writeText(coordinate(s.weight));toast(t('Coordinate copied.'));}
+      catch {toast(t('Select the coordinate to copy it manually.'),true);}
+      return;
+    }
+    if(key==='retry') {
+      if(s.retryTokens==null)return run();
+      const tokens=s.retryTokens;
+      await check(s,tokens);
+      return reveal(s,s.error?'status':tokens?'generation':'desk');
+    }
     if(key==='compare') {s.custom=true;$('settings').open=true;$('comparisons').focus();}
     if(key==='token') await selectToken(s,Number(b.dataset.id));
     if(key==='inner') await findInner(s);
@@ -664,7 +743,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       const rows=s.mode==='inner'?s.inner.candidates:s.trace.options.candidates;
       selectWeight(s,rows[key==='weight'?i:0]);
       paint(s);
+      const seq=s.seq+1;
       await check(s);
+      if(seq===s.seq && document.activeElement===document.body) reveal(s,s.error?'status':'desk');
     }
     if(key==='matrix') {
       clearTimeout(s.timer);
@@ -675,7 +756,13 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if(key==='reverse') editValue(s,String(-s.weight.value));
     if(key==='suggest') editValue(s,String(s.weight.suggested_value));
     if(key==='reset') editValue(s,String(s.weight.value));
-    if(key==='check'||key==='generate') await check(s,key==='generate'?8:0);
+    if(key==='check'||key==='generate') {
+      const seq=s.seq+1;
+      await check(s,key==='generate'?8:0);
+      if(s.seq===seq && (!document.activeElement || document.activeElement===document.body)) {
+        reveal(s,s.error?'status':key==='generate'?'generation':'desk');
+      }
+    }
     if(key==='apply'||key==='undo') await apply(s,key==='undo');
     if(key==='download' && s.checked) download(s);
     if(key==='probe' && s.checked && !s.flight) return probe(s);
@@ -701,7 +788,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         coord:coordinate(entry.report),preset:null});
       await run(entry);
     }
-    if(key==='history') {s.showHistory=!s.showHistory;paint(s);}
+    if(key==='history') {s.showHistory=!s.showHistory;paint(s);reveal(s,s.showHistory?'filter':'prompt');}
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('#ws-root [data-ws]');
@@ -739,24 +826,27 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const s=current, key=e.target.id.slice(3), v=e.target.value;
     if(key==='filter') {
       s.historyFilter=v;
+      $('no-trials').hidden=s.history.some(entry=>matchesTrial(entry,v));
       document.querySelectorAll('[data-ws=reopen]').forEach(b=>{b.hidden=!matchesTrial(s.history[Number(b.dataset.index)],v);});
     } else if(key==='slider'||key==='value') editValue(s,v);
     else if(['prompt','target','comparisons','coord'].includes(key)) {
       invalidate(s);
       s[key]=v;
+      if(key==='prompt') $('spacing').hidden=!v.endsWith(' ');
+      document.querySelector('#ws-root .ws-goal')?.remove();
       if(key==='target') s.targetId=null;
       $('settings').querySelector('summary').innerHTML=comparisonLabel(s);
       s.preset=null;
       s.custom=$('settings').open;
       s.weight=s.trace=null;
       s.imported=false;
-      $('panel').innerHTML='';
-      $('status').innerHTML='';
+      $('panel').innerHTML=statusView(s);
       $('form').querySelectorAll('.ws-choices,.ws-note').forEach(x=>x.remove());
       $('form').querySelectorAll('[aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'));
     }
   });
   function startExample() {
+    if(canRun && !canRun()) return;
     reset(qwenCase()?3:0);
     return run();
   }

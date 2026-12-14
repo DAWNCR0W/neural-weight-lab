@@ -279,13 +279,13 @@ window.NWLI18n.register('weights',{
     "전체 {total}개 값 중 {n}개가 바뀝니다.",
     "全 {total} 個のうち {n} 個の値が変わります。",
     "将在 {total} 个值中修改 {n} 个。",
-    "Cambiarán {n} de {total} valores."
+    "Valores que cambiarán: {n} de {total}."
   ],
   "{n} requested values round to the storage format.": [
     "입력한 값 중 {n}개는 저장 형식에 맞춰 반올림됩니다.",
     "入力値のうち {n} 個は保存形式に合わせて丸められます。",
     "输入的值中有 {n} 个会按存储格式舍入。",
-    "Se redondean {n} valores solicitados al formato de almacenamiento."
+    "Valores redondeados al formato de almacenamiento: {n}."
   ],
   "Weight [{indices}]": [
     "가중치 [{indices}]",
@@ -375,7 +375,7 @@ window.NWLI18n.register('weights',{
     "예시 값 {n}개의 정확한 수치와 반올림 내역",
     "サンプル値 {n} 個の正確な値と丸め",
     "全部 {n} 个示例的精确值和舍入结果",
-    "Los {n} valores exactos de muestra y su redondeo"
+    "Valores exactos y redondeo de la muestra ({n})"
   ],
   "These samples come from the {n} values in the stated scope.": [
     "지정한 범위의 값 {n}개에서 가져온 예시입니다.",
@@ -1630,5 +1630,59 @@ window.NWLI18n.register('weights',{
     "層、専門家、射影を選んでください。専門家番号はチェックポイント内の識別子です。",
     "请选择层、专家和投影。专家编号是检查点中的标识。",
     "Selecciona una capa, un experto y una proyección. Los números identifican a los expertos dentro del punto de control."
+  ],
+  "No matching weight tensors": [
+    "일치하는 가중치 텐서 없음",
+    "一致する重みテンソルがありません",
+    "没有匹配的权重张量",
+    "No hay tensores de pesos coincidentes"
+  ],
+  "Preview only. No edits applied.": [
+    "미리보기입니다. 아직 편집을 적용하지 않았습니다.",
+    "プレビューです。編集はまだ適用されていません。",
+    "仅供预览。尚未应用编辑。",
+    "Vista previa. Los cambios están pendientes de aplicar."
+  ],
+  "Edited": [
+    "편집됨",
+    "編集済み",
+    "已编辑",
+    "Editado"
+  ],
+  "Edit this weight": [
+    "이 가중치 편집",
+    "この重みを編集",
+    "编辑此权重",
+    "Editar este peso"
+  ],
+  "Keyboard navigation": [
+    "키보드로 이동",
+    "キーボードで移動",
+    "键盘导航",
+    "Navegación por teclado"
+  ],
+  "Weight color scale": [
+    "가중치 색상 척도",
+    "重みのカラースケール",
+    "权重色标",
+    "Escala de color de los pesos"
+  ],
+  "Showing {n} sample value": [
+    "예시 값 {n}개 표시",
+    "サンプル値 {n} 個を表示",
+    "显示 {n} 个示例值",
+    "Se muestra {n} valor de ejemplo"
+  ],
+  "Showing {n} sample values": [
+    "예시 값 {n}개 표시",
+    "サンプル値 {n} 個を表示",
+    "显示 {n} 个示例值",
+    "Se muestran {n} valores de ejemplo"
+  ],
+  "Back to weights": [
+    "가중치 표로 돌아가기",
+    "重みの画面に戻る",
+    "返回权重页面",
+    "Volver a los pesos"
   ]
 });

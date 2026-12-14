@@ -22,6 +22,16 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.ok(checked.report.contexts[0].top_changed, 'The checked proposal flips the demo prediction');
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'Checking the proposal leaves the patch alone');
 
+  const other = checked.report.contexts.slice(1);
+  const peak = other.reduce((a,b) => Math.abs(b.target_change) > Math.abs(a.target_change) ? b : a);
+  const changed = other.filter(row => row.top_changed).length;
+  const summary = $('#ws-result [data-ws=review]');
+  assert.ok(summary.textContent.includes(`${changed} of ${other.length} other prompts`));
+  assert.equal(summary.querySelector('strong').textContent,
+    `${peak.target_change > 0 ? '+' : ''}${Number((100 * peak.target_change).toFixed(2))} pp`,
+    'The largest signed change excludes the main prompt');
+  assert.equal(summary.getAttribute('aria-controls'), 'ws-comparisons-report');
+
   const suggested = $('#ws-value').value;
   const slider = $('#ws-slider');
   assert.ok(slider, 'A scalar slider is available for the output weight');

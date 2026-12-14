@@ -60,11 +60,16 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       window.history.replaceState(null, '', next === 'exact' ? '#atlas-exact' : '#atlas');
     }
   }
-  function openExact(priority = []) {
+  function setRoute(hash) {
+    if (!['#atlas', '#atlas-exact'].includes(hash)) return false;
+    setMode(hash === '#atlas-exact' ? 'exact' : 'estimates');
+    return true;
+  }
+  function openExact(priority = [], destination = '') {
     setMode('exact');
-    exact.prepare(priority);
+    exact.prepare(priority, destination);
     show();
-    focus(priority.length ? 'exact-new-heading' : 'exact-heading');
+    if (!destination) focus(priority.length ? 'exact-new-heading' : 'exact-heading');
   }
   function atlasModes() {
     if (!exact) return '';
@@ -89,7 +94,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       address: {tensor: '', indices: ''}, results: null, profile: null, evidence: null, similar: null, pinned: [],
       role: roleDefaults(), validation: validationDefaults(), validations: null, validationRequest: 0,
       dose: doseDefaults(), dosePanel: null, doseRequest: 0, sample: {size: '12', seed: '0', examples: 'first', precision: 'scan'},
-      error: '', pending: false, loading: false, searchPending: false, profilePending: false, handoff: false, job: null,
+      error: '', searchError: null, pending: false, loading: false, searchPending: false, profilePending: false, handoff: false, job: null,
       mapTop: 0, mapLeft: 0, mapCell: null, pollFailures: 0, resultsMode: 'ranked', resultsPage: 0,
       scanRequest: 0, searchRequest: 0, profileRequest: 0, similarRequest: 0
     };
@@ -152,8 +157,8 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     const target = document.getElementById(id);
     target?.focus({preventScroll: true});
     const top = target?.getBoundingClientRect().top;
-    if (top < 75 || top > window.innerHeight * 0.8) {
-      target.scrollIntoView({block: 'nearest'});
+    if (top < 75 || top > window.innerHeight * 0.65) {
+      target.scrollIntoView({block: 'start'});
     }
   }
   function caseList(scan) {
@@ -169,7 +174,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   function budgetText(values) {
     return `<span class="${values.blocked ? 'negative' : 'muted'}">
       ${t('{size} estimated score storage', {size:bytes(values.required)})}${values.free == null ? '' : ' · ' + t('{size} available', {size:bytes(values.free)})}
-    </span>`;
+    </span>${values.blocked ? `<strong>${t('Free up disk space to continue.')}</strong>` : ''}`;
   }
   function paintBudget() {
     const output = document.getElementById('atlas-budget');
@@ -247,55 +252,43 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
           done:list(scan.completed).length, total:list(scan.examples).length
         }) + (scan.created_at ? ' · ' + time(scan.created_at) : ''), data.selected)).join('')}
       </select></label>
-      ${button('refresh', icon('refresh') + ' ' + t('Refresh scans'), live(data.job) ? 'disabled' : '', 'small ghost')}
+      ${button('refresh', icon('refresh') + `<span class="atlas-refresh-label">${t('Refresh scans')}</span>`,
+        `aria-label="${esc(t('Refresh scans'))}" ${live(data.job) ? 'disabled' : ''}`, 'small ghost atlas-refresh')}
     </div>`;
   }
   function renderDraft() {
     const draft = data.draft;
-    return `<section class="panel atlas-section" aria-labelledby="atlas-plan-title">
+    const presets = list(data.inventory?.presets);
+    const canStartWithPreset = presets.length && !draft.examples.some(e => e.prompt || e.target || e.group);
+    return `<section class="panel atlas-section atlas-plan-panel" aria-labelledby="atlas-plan-title">
       <div class="atlas-heading"><div><h2 id="atlas-plan-title" tabindex="-1">${t("New scan")}</h2>
-        <p class="atlas-copy">${t("Group prompts by the behavior you want to test. Each example scores every eligible weight. Keep leading spaces in the target continuation when the answer requires them.")}</p>
-      </div>${data.scan ? button('hide-plan', t("Back to scan"), '', 'small ghost') : ''}</div>
+        <p class="atlas-copy">${t('Choose examples with a target answer. Give related examples the same behavior label.')}</p>
+      </div>${button('hide-plan', data.scan ? t("Back to scan") : t('Back to scans'), '', 'small ghost')}</div>
       <form id="atlas-plan" class="atlas-draft">
         <div class="atlas-index">
-          <label class="atlas-field">${t("Scan name")}<input id="atlas-scan-name" name="name" value="${esc(data.draft.name)}" required maxlength="80" placeholder="${esc(t("Language and arithmetic"))}"></label>
+          <label class="atlas-field">${t("Scan name")}<input id="atlas-scan-name" name="name" value="${esc(draft.name)}" required maxlength="80" placeholder="${esc(t("Language and arithmetic"))}"></label>
           <label class="atlas-field">${t("Example preset")}<select id="atlas-preset"><option value="">${t("Choose examples")}</option>
-            ${list(data.inventory?.presets).map((p, i) => option(i, t(p.name), data.draft.preset)).join('')}
+            ${presets.map((p, i) => option(i, t(p.name), draft.preset)).join('')}
           </select></label>
         </div>
-        <div class="atlas-method-controls">
-          <label class="atlas-field">${t("Scan method")}<select id="atlas-method" data-draft="method">
-            ${[['linear', t("Gradient estimate")], ['hybrid', t("Analytic output layer + gradient")], ['curvature', t("Curvature estimate · experimental")]]
-              .map(([key, label]) => option(key, label, draft.method)).join('')}
-          </select></label>
-          <label class="atlas-field">${t("Execution precision")}<select id="atlas-precision" data-draft="precision">
-            ${[['current', t("Server default")], ['reference', t("FP32 reference")], ['native', t("Checkpoint native")]]
-              .map(([key, label]) => option(key, label, draft.precision)).join('')}
-          </select></label>
-          <p class="caption">${draft.method === 'hybrid' ?
-            t("Uses the output-layer formula where supported. A gradient estimate covers other coordinates.") :
-            draft.method === 'curvature' ?
-              t("Estimates how each coordinate’s effect changes with its value. More probes take longer. Use FP32 reference execution.") :
-              t("Uses the local gradient to estimate the effect of removing each weight.")}</p>
+        ${canStartWithPreset ? `<div class="atlas-starter atlas-actions">
+          ${button('starter-preset', t('Fill in starter examples'))}
+          <p class="caption">${t('A preset fills in editable examples. Review them before running the scan.')}</p>
+        </div>` : ''}
+        <div class="atlas-plan-footer">
+          <div class="atlas-actions"><button id="atlas-start" type="submit" class="primary"
+            ${data.pending || live(data.job) || budget().blocked ? 'disabled' : ''}>${icon('play')}${t("Start scan")}</button>
+            ${button('scan-settings', t('Adjust scan settings'), '', 'ghost')}
+            <span class="caption atlas-budget" id="atlas-budget" role="status">${budgetText(budget())}</span></div>
+          <p class="caption">${t("Scans save each finished example. FP32 reference execution can require more model memory.")}</p>
         </div>
-        <details data-disclosure="atlas-scan-options"><summary>${t("Score storage and import")}</summary>
-          <div class="atlas-method-controls">
-            <label class="atlas-field">${t("Score storage")}<select id="atlas-storage" data-draft="storage_dtype">
-              ${[['bf16',t("BF16 · smaller files")],['fp32',t("FP32 · preserves small changes")]]
-                .map(([key,label]) => option(key,label,draft.storage_dtype)).join('')}
-            </select></label>
-            ${draft.method === 'curvature' ? `<label class="atlas-field">${t("Hessian probes")}
-              <input id="atlas-probes" data-draft="probes" type="number" min="1" max="32" value="${esc(draft.probes)}"></label>` : ''}
-            <label class="atlas-field">${t("Import a JSON prompt set")}<input id="atlas-import-examples" type="file" accept=".json,application/json"></label>
-            <p class="caption">${t("Import an array of objects with prompt, target and group fields.")}</p>
-          </div>
-        </details>
-        <div class="atlas-actions"><button id="atlas-start" type="submit" class="primary"
-          ${data.pending || live(data.job) || budget().blocked ? 'disabled' : ''}>${icon('play')}${t("Start scan")}</button>
-          <span class="caption" id="atlas-budget" role="status">${budgetText(budget())}</span></div>
-        <p class="caption">${t("Scans save each finished example. FP32 reference execution can require more model memory.")}</p>
+        <div class="atlas-example-heading">
+          <h3>${t('Examples')}</h3>
+          <p class="caption">${t('Enter the exact continuation you want to score, including any leading space.')}</p>
+        </div>
         <div class="atlas-prompt-set">
-          ${data.draft.examples.map((example, i) => `<div class="atlas-example">
+          ${data.draft.examples.map((example, i) => `<fieldset class="atlas-example">
+            <legend>${t('Example {n}', {n:i + 1})}</legend>
             ${[
               ['prompt', t("Prompt"), 8192],
               ['target', t("Target continuation"), 2048],
@@ -305,14 +298,47 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
                 aria-label="${esc(t('{label} {n}', {label, n:i + 1}))}" maxlength="${max}" ${field === 'prompt' ? '' : 'required'}`;
               return `<label class="atlas-field">${label}${field === 'group'
                 ? `<input ${attributes} value="${esc(example[field])}" placeholder="${esc(t("Addition"))}">`
-                : `<textarea ${attributes} rows="1" spellcheck="false">${esc(example[field])}</textarea>`}</label>`;
+                : `<textarea ${attributes} rows="2" spellcheck="false">${esc(example[field])}</textarea>`}</label>`;
             }).join('')}
             ${button('remove-example', icon('cross'), `data-index="${i}" aria-label="${esc(t('Remove example {n}', {n:i + 1}))}" ${data.draft.examples.length < 2 ? 'disabled' : ''}`, 'ghost')}
-          </div>`).join('')}
+          </fieldset>`).join('')}
         </div>
         <div class="atlas-actions">
           ${button('add-example', t("Add example"), data.draft.examples.length >= maxExamples ? 'disabled' : '', 'small')}
+          ${draft.examples.length > 4 ? button('review-scan', t('Review and start'), '', 'ghost') : ''}
           <span class="caption">${t('{done} of {total} examples', {done:count(data.draft.examples.length), total:maxExamples})}</span>
+        </div>
+
+        <div class="atlas-plan-settings">
+          <h3 id="atlas-plan-settings" tabindex="-1">${t('Scan settings')}</h3>
+          <div class="atlas-method-controls">
+            <label class="atlas-field">${t("Scan method")}<select id="atlas-method" data-draft="method">
+              ${[['linear', t("Gradient estimate")], ['hybrid', t("Analytic output layer + gradient")], ['curvature', t("Curvature estimate · experimental")]]
+                .map(([key, label]) => option(key, label, draft.method)).join('')}
+            </select></label>
+            <label class="atlas-field">${t("Execution precision")}<select id="atlas-precision" data-draft="precision">
+              ${[['current', t("Server default")], ['reference', t("FP32 reference")], ['native', t("Checkpoint native")]]
+                .map(([key, label]) => option(key, label, draft.precision)).join('')}
+            </select></label>
+            <p class="caption">${draft.method === 'hybrid' ?
+              t("Uses the output-layer formula where supported. A gradient estimate covers other coordinates.") :
+              draft.method === 'curvature' ?
+                t("Estimates how each coordinate’s effect changes with its value. More probes take longer. Use FP32 reference execution.") :
+                t("Uses the local gradient to estimate the effect of removing each weight.")}</p>
+          </div>
+          <details data-disclosure="atlas-scan-options"><summary>${t("Score storage and import")}</summary>
+            <div class="atlas-method-controls">
+              <label class="atlas-field">${t("Score storage")}<select id="atlas-storage" data-draft="storage_dtype">
+                ${[['bf16',t("BF16 · smaller files")],['fp32',t("FP32 · preserves small changes")]]
+                  .map(([key,label]) => option(key,label,draft.storage_dtype)).join('')}
+              </select></label>
+              ${draft.method === 'curvature' ? `<label class="atlas-field">${t("Hessian probes")}
+                <input id="atlas-probes" data-draft="probes" type="number" min="1" max="32" value="${esc(draft.probes)}"></label>` : ''}
+              <label class="atlas-field">${t("Import a JSON prompt set")}<input id="atlas-import-examples" type="file" accept=".json,application/json"></label>
+              <p class="caption">${t("Import an array of objects with prompt, target and group fields.")}</p>
+            </div>
+          </details>
+
         </div>
       </form>
     </section>`;
@@ -326,7 +352,8 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     const entries = new Map(values.map(x => [JSON.stringify([String(x.layer), x.group]), x]));
     const strongest = Math.max(0, ...values.map(x => Math.max(0, Number(x.mean_abs) || 0)));
     const first = values[0];
-    const tab = data.mapCell || [String(first.layer), first.group];
+    const tab = data.mapCell && entries.has(JSON.stringify(data.mapCell)) ?
+      data.mapCell : [String(first.layer), first.group];
     const cell = (layer, group, rowIndex, colIndex) => {
       const entry = entries.get(JSON.stringify([layer, group]));
       if (!entry) return `<td><span class="faint" aria-label="${esc(t("No estimates"))}">—</span></td>`;
@@ -361,33 +388,43 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       a === 'other' ? 1 : b === 'other' ? -1 : Number(a) - Number(b));
     const filter = data.filters;
     return `<section class="atlas-section" aria-labelledby="atlas-search-title">
-      <h2 id="atlas-search-title" tabindex="-1">${t("Find weights")}</h2>
-      <p class="caption">${t("A positive score means removing the weight may raise the target score.")}</p>
+      <div class="atlas-heading">
+        <div><h2 id="atlas-search-title" tabindex="-1">${t("Find weights")}</h2>
+          <p class="atlas-copy">${t('Search estimated effects by behavior, layer, or tensor.')}</p>
+        </div>
+        ${exact ? button('search-exact', t('Search exact results'), '', 'ghost') : ''}
+      </div>
+      ${data.searchError ? `<div class="atlas-notice" id="atlas-search-error" tabindex="-1" role="alert">
+        <strong>${t('Search could not finish.')}</strong>
+        <span>${esc(displayError(data.searchError))}</span>
+        ${data.results ? `<span class="caption">${t('The previous results are still available.')}</span>` : ''}
+        ${button('dismiss-search', t('Dismiss'), '', 'small ghost')}
+      </div>` : ''}
       <form id="atlas-search" class="atlas-filters">
         <label class="atlas-field atlas-search-query">${t("Search")}<input id="atlas-query" data-filter="query" type="search"
           maxlength="512" placeholder="${esc(t("For example, addition or mlp"))}" value="${esc(filter.query)}"></label>
+        <button type="submit" class="primary atlas-submit-search" ${data.searchPending || busy() ? 'disabled' : ''}>
+          ${icon('search')}${data.resultsMode === 'browse' ? t("Apply filters") : t("Search")}</button>
         ${selectField('group', t("Behavior"), [['', t("All behaviors")], ...groups.map(x => [x, x])], filter.group)}
         ${selectField('layer', t("Layer"), [['', t("All layers")], ...layers.map(x => [x, layerName(x)])], filter.layer)}
         ${selectField('direction', t("Estimated effect on removal"), [['any', t("Either direction")],
           ['positive', t("Raises target score")], ['negative', t("Lowers target score")]],
           data.resultsMode === 'browse' ? 'any' : filter.direction, data.resultsMode === 'browse')}
         <div class="atlas-search-actions atlas-actions">
-          <button type="submit" class="primary" ${data.searchPending || busy() ? 'disabled' : ''}>
-            ${icon('search')}${data.resultsMode === 'browse' ? t("Apply filters") : t("Search")}</button>
-          ${button('similar', t("Similar examples"), 'id="atlas-similar" ' + (!filter.query.trim() || data.similar?.loading ? 'disabled' : ''))}
-          ${button('clear-filters', t("Clear filters"), '', 'small ghost')}
+          ${button('similar', t("Similar examples"), 'id="atlas-similar" ' + (!filter.query.trim() || data.similar?.loading ? 'disabled' : ''), 'ghost')}
+          ${button('clear-filters', t("Clear filters"), busy() ? 'disabled' : '', 'small ghost')}
           ${button('jump-validation', t("Search saved measurements"), 'id="atlas-validation-shortcut"', 'small ghost')}
         </div>
         ${renderRoleSearch(scan, groups)}
       </form>
       ${renderSimilar(scan)}
-      <details data-disclosure="atlas-search-help"><summary>${t("Search examples and score coverage")}</summary>
+      <details class="atlas-disclosure" data-disclosure="atlas-search-help"><summary>${t("Search examples and score coverage")}</summary>
         <p class="caption">${t('Try {target}, {layer}, or an exact address such as {address}.', {
           target:'<code>target:Tokyo</code>', layer:'<code>layer 3</code>', address:'<code>head.weight[2, 5]</code>'
         })}
           ${t('Search matches words and known phrases in English and Korean. Similar examples uses cosine similarity between token embeddings from this checkpoint. Search ranks indexed effects, up to 32 in each direction per tensor and example. Exact lookup reads any stored coordinate.')}</p>
       </details>
-      <details data-disclosure="atlas-coordinate" ${data.address.tensor ? 'open' : ''}>
+      <details class="atlas-disclosure" data-disclosure="atlas-coordinate" ${data.address.tensor ? 'open' : ''}>
         <summary>${t("Look up an exact coordinate")}</summary>
         <form id="atlas-lookup" class="atlas-lookup">
           <label class="atlas-field">${t("Tensor")}<input id="atlas-tensor" name="tensor" required maxlength="2048" list="atlas-tensors"
@@ -403,7 +440,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   }
   function renderRoleSearch(scan, groups) {
     const role = data.role;
-    return `<details class="atlas-search-actions" data-disclosure="atlas-role-search"><summary>${t("Search all scores by behavior")}</summary>
+    return `<details class="atlas-search-actions atlas-disclosure" data-disclosure="atlas-role-search"><summary>${t("Search all scores by behavior")}</summary>
       <div class="atlas-analysis">
         <p class="atlas-copy">${t("Use the Behavior filter above to choose what should change. Add a behavior to preserve or require an effect across several examples. This search reads every stored score and can take longer.")}</p>
         <p class="caption">${t('Try a search like {query}. The results show which behaviors the search used.',
@@ -456,9 +493,17 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     const loading = data.searchPending ? t("Searching saved scores…") : data.results
       ? (total ? t(browsing ? '{n} matching coordinates' : '{n} ranked results', {n:count(total)}) : t("No matching weights. Try a tensor name or a less specific filter."))
       : t("Search the scan or choose a cell in the layer map.");
+    const applied = data.visibleFilters;
+    const filters = data.results && !roles ? [
+      applied.group, applied.layer !== '' && layerName(applied.layer),
+      !browsing && (applied.direction === 'positive' ? t('Raises target score') :
+        applied.direction === 'negative' ? t('Lowers target score') : '')
+    ].filter(Boolean) : [];
     return `<section class="atlas-section" aria-labelledby="atlas-hits-title">
       <div><h3 id="atlas-hits-title" tabindex="-1">${roles ? t("Behavior search results") : browsing ? t("Browse all weights") : t("Ranked weights")}</h3>
         <p class="caption" role="status">${loading}</p>
+        ${filters.length ? `<ul class="atlas-active-filters" aria-label="${esc(t('Applied filters'))}">
+          ${filters.map(value => `<li>${esc(value)}</li>`).join('')}</ul>` : ''}
         ${roles && data.results ? `<p class="caption">${t('{matched} matched in {scanned} scanned coordinates. Showing the top {n}.', {
           matched:count(data.results.matched ?? 0),
           scanned:count(data.results.scanned ?? data.results.total ?? 0), n:count(hits.length)
@@ -468,16 +513,9 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
           ${Object.keys(data.results.preserve || {}).length ? `<p class="caption"><strong>${t("Preserve")}</strong>
             ${Object.entries(data.results.preserve).map(([g,value]) => `${esc(g)} ≤ ${magnitude(value)}`).join(', ')}</p>` : ''}` : ''}</div>
       <div class="atlas-actions">${button('result-mode', browsing || roles ? t("Return to ranked weights") : t("Browse all weights"), '', 'small')}
-        ${verification ? button('verify-top', t("Verify top matches"), busy() ? 'disabled' : '', 'small') : ''}
-        ${verification ? button('new-prompts', t("Test on new prompts"), busy() ? 'disabled' : '', 'small') : ''}
-        ${exact && hits.length && !browsing ? button('exact-results', t("Analyze top matches exactly"), busy() ? 'disabled' : '', 'small') : ''}
       </div>
-      ${verification ? `<p class="caption">${t('Measure complete removal for {weights} weights across {examples} target and preservation examples.',
-          {weights:count(verification.coordinates.length), examples:count(verification.example_indices.length)})}
-        ${t('To check whether those effects carry over, open a draft in Influence map with separate prompts.')}
-        ${esc(t('Review the suggestions before running at the server precision ({precision}).',
-          {precision:data.inventory?.execution_precision || t('default')}))}</p>` : ''}
-      ${browsing ? `<p class="caption">${t("Coordinates follow their stored tensor order and include zero estimates. Direction filtering applies to ranked search.")}</p>` : ''}
+      ${browsing ? `<p class="caption">${t("Coordinates follow their stored tensor order and include zero estimates. Direction filtering applies to ranked search.")}</p>` :
+        hits.length ? `<p class="caption">${t("A positive score means removing the weight may raise the target score.")}</p>` : ''}
       <div class="atlas-results" aria-busy="${data.searchPending}">
         ${visible.map((hit, i) => `<button type="button" class="atlas-result" data-atlas="result" data-index="${(browsing ? 0 : from) + i}"
           aria-pressed="${Boolean(data.profile && coordinate(data.profile) === coordinate(hit))}">
@@ -490,6 +528,17 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
           </span>
         </button>`).join('')}
       </div>
+      ${verification || exact && hits.length && !browsing ? `<div class="atlas-next">
+        <h4>${t('Verify a candidate')}</h4>
+        <div class="atlas-actions">
+          ${verification ? button('verify-top', t("Verify top matches"), busy() ? 'disabled' : '', 'small') : ''}
+          ${verification ? button('new-prompts', t("Test on new prompts"), busy() ? 'disabled' : '', 'small ghost') : ''}
+          ${exact && hits.length && !browsing ? button('exact-results', t("Analyze top matches exactly"), busy() ? 'disabled' : '', 'small ghost') : ''}
+        </div>
+        ${verification ? `<p class="caption">${t('Measure complete removal for {weights} weights across {examples} target and preservation examples.',
+          {weights:count(verification.coordinates.length), examples:count(verification.example_indices.length)})}
+          ${t('Use new prompts to check whether those effects carry over.')}</p>` : ''}
+      </div>` : ''}
       ${total > pageSize ? `<div class="atlas-result-pages">
         ${button('prev-page', t("Previous"), from === 0 || data.searchPending ? 'disabled' : '', 'small')}
         ${button('next-page', t("Next"), from + pageSize >= total || data.searchPending ? 'disabled' : '', 'small')}
@@ -507,8 +556,8 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   function renderExample(example, index, active) {
     return `<details ${active ? 'open' : ''} data-disclosure="atlas-example-${index}">
       <summary>${esc(example.group)} · ${t('Example {n}', {n:index + 1})}</summary>
-      <p class="caption">${t("Prompt")}</p><p><code style="white-space:pre-wrap">${esc(example.prompt)}</code></p>
-      <p class="caption">${t("Target continuation")}</p><p><code style="white-space:pre-wrap">${esc(example.target)}</code></p>
+      <p class="caption">${t("Prompt")}</p><p><code class="atlas-example-text">${esc(example.prompt)}</code></p>
+      <p class="caption">${t("Target continuation")}</p><p><code class="atlas-example-text">${esc(example.target)}</code></p>
     </details>`;
   }
   function renderEvidence() {
@@ -601,9 +650,9 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       ${circuit.length ? `<div class="atlas-circuit" aria-label="${esc(t("Structural connections"))}">
         ${circuit.map(x => `<span>${esc(x.replaceAll('_', ' '))}</span>`).join('')}
       </div>` : ''}
+      ${renderDoseControls(scan, profile)}
       ${list(description.notes).map(x => `<p class="caption">${esc(structuralLabel(x, description))}</p>`).join('')}
       ${profile.interpretation ? `<p class="atlas-copy">${esc(weightInterpretation(profile))}</p>` : ''}
-      ${renderDoseControls(scan, profile)}
       ${renderBehaviorSummary(profile)}
       <div>
         <h3>${t("Effect of removing this weight")}</h3>
@@ -618,7 +667,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
           <span class="atlas-result-meta">${esc(t(String(item.relation || '').replaceAll('_', ' ')))}</span>
         </button>`).join('')}</div>
       </details>` : ''}
-      <div class="atlas-actions">
+      <div class="atlas-actions atlas-weight-actions">
         ${button('studio', t("Try in studio"), data.handoff ? 'disabled' : '')}
         ${button('open-weight', t("Open in Weights"), data.handoff ? 'disabled' : '')}
         ${exact ? button('exact-coordinate', t("Analyze this weight exactly"), busy() ? 'disabled' : '') : ''}
@@ -677,9 +726,10 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     return `<section class="atlas-analysis" aria-labelledby="atlas-dose-heading">
       <div class="atlas-heading"><div>
         <h3 id="atlas-dose-heading" tabindex="-1">${t("Measure what changes")}</h3>
-        <p class="atlas-copy">${t("Reduce this weight in steps to see when the answer score changes direction.")}</p>
+        <p class="atlas-copy">${t('Run the model with smaller values of this weight to see how the target score changes.')}</p>
       </div><div class="atlas-actions">${button('dose', t("Measure this weight"), busy() ? 'disabled' : '', 'primary')}
       ${button('dose-saved', t("Find saved curves"), busy() ? 'disabled' : '', 'small ghost')}</div></div>
+      ${!latest ? `<p class="caption">${t('The first measurement uses one example by default. Open the settings to change the examples or reduction percentages.')}</p>` : ''}
       <details data-disclosure="atlas-dose-options"><summary>${t("Measurement settings")}</summary>
         <div class="atlas-validation-grid">
           <label class="atlas-field">${t("Examples")}<select id="atlas-dose-examples" data-dose="examples">
@@ -829,25 +879,46 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
           ${renderValidation(scan)}`}
     </div>`;
   }
+  function renderEntry() {
+    if (list(data.inventory?.scans).length) {
+      return `<section class="panel atlas-section" aria-label="${esc(t('Scan library'))}">
+        <div class="atlas-heading atlas-picker">${renderLibrary()}
+          ${button('new-scan', icon('play') + ' ' + t('New scan'),
+            'id="atlas-new-scan" ' + (data.composing || data.loading || live(data.job) ? 'disabled' : ''), 'primary')}
+        </div>
+      </section>`;
+    }
+    if (data.composing) return '';
+    if (!data.inventory && data.error) return `<div class="atlas-actions">
+      ${button('refresh', t('Retry loading scans'), '', 'primary')}</div>`;
+    return `<section class="panel atlas-section atlas-empty" aria-labelledby="atlas-empty-title">
+      <div class="atlas-empty-content">
+        <h2 id="atlas-empty-title">${t('Explore weights by behavior')}</h2>
+        <p class="atlas-copy">${t('Choose a few prompts and target answers to see which weights affect those scores.')}</p>
+      </div>
+      <div class="atlas-start-options">
+        <div>
+          ${button('new-scan', icon('play') + ' ' + t('New scan'),
+            'id="atlas-new-scan" ' + (!data.inventory || data.loading || busy() ? 'disabled' : ''), 'primary')}
+          <p class="caption">${t('Start with a fast ranking of estimated effects.')}</p>
+        </div>
+        ${exact ? `<div>
+          ${button('mode-exact', t('Open exact analysis'))}
+          <p class="caption">${t('Choose specific weights to measure directly and search the measured effects.')}</p>
+        </div>` : ''}
+      </div>
+      ${!data.inventory ? `<p class="caption" role="status">${t('Loading scans…')}</p>` : ''}
+    </section>`;
+  }
   function view() {
     ensure();
     if (exact && mode === 'exact') return `<div class="atlas">${atlasModes()}${exact.view()}</div>`;
-    const noScans = !list(data.inventory?.scans).length;
     return `<div class="atlas">
       ${atlasModes()}
       ${data.error ? `<div class="atlas-notice" role="alert"><span>${esc(displayError(data.error))}</span>
         ${button('dismiss', t("Dismiss"), '', 'small ghost')}</div>` : ''}
       ${renderStatus()}
-      <section class="panel atlas-section ${noScans ? 'atlas-empty' : ''}" aria-label="${esc(t("Scan library"))}">
-        <div class="atlas-heading atlas-picker">
-          ${noScans ? `<div><h2>${t("Explore weights by behavior")}</h2>
-            <p class="atlas-copy">${t("Estimate how each weight affects the answers you choose. Select weights on the layer map to measure them directly.")}</p></div>` : renderLibrary()}
-          ${button('new-scan', icon('play') + ' ' + t('New scan'),
-            'id="atlas-new-scan" ' + (data.composing || data.loading || live(data.job) ? 'disabled' : ''), 'primary')}
-        </div>
-        ${!data.inventory && data.loading ? `<p class="caption" role="status">${t("Loading scans…")}</p>` : ''}
-        ${!data.inventory && data.error ? button('refresh', t("Retry loading scans"), '', 'small') : ''}
-      </section>
+      ${renderEntry()}
       ${data.composing ? renderDraft() : data.scan ? renderScan(data.scan) : ''}
     </div>`;
   }
@@ -944,6 +1015,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     if (clear) {
       current.scan = null;
       current.results = null;
+      current.searchError = null;
       current.profile = null;
       current.evidence = null;
       current.similar = null;
@@ -992,9 +1064,10 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     if (current.resultsMode === 'roles') current.resultsMode = 'ranked';
     const browsing = current.resultsMode === 'browse';
     current.error = '';
+    current.searchError = null;
     current.searchPending = true;
-    if (applyFilters) current.visibleFilters = {...current.filters};
-    const params = {...current.visibleFilters};
+    const applied = {...(applyFilters ? current.filters : current.visibleFilters)};
+    const params = {...applied};
     if (browsing) {
       delete params.direction;
       Object.assign(params, {start, limit: pageSize});
@@ -1004,21 +1077,23 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       const result = await read(route(scan, browsing ? '/browse' : '/search') + queryParams(params), owns);
       if (!owns() || !result) return;
       current.results = result;
+      current.visibleFilters = applied;
       current.resultsPage = 0;
       show();
       if (focusResults) {
         const first = document.querySelector('[data-atlas="result"]');
         if (first) {
           first.focus({preventScroll: true});
-          if (first.getBoundingClientRect().top > window.innerHeight * 0.8) first.scrollIntoView({block: 'nearest'});
-        }
+          if (first.getBoundingClientRect().top > window.innerHeight * 0.65) first.scrollIntoView({block: 'start'});
+        } else focus('atlas-hits-title');
       }
     } catch (error) {
-      if (owns()) fail(error);
+      if (owns()) current.searchError = error;
     } finally {
       if (owns()) {
         current.searchPending = false;
         show();
+        if (current.searchError) focus('atlas-search-error');
       }
     }
   }
@@ -1090,7 +1165,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     else {
       clearTimeout(timer);
       if (job.kind === 'atlas') {
-        data.composing = false;
+        if (job.status !== 'failed') data.composing = false;
         void loadLibrary({refresh: true, preferred: job.result?.id});
       } else if (job.status === 'succeeded' && job.result) {
         const onSameScan = !current.jobScan || current.jobScan === current.scan?.id;
@@ -1417,6 +1492,12 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     current.error = '';
     try {
       if (exact && key === 'mode-exact') return openExact();
+      if (exact && key === 'search-exact') return openExact([], 'search');
+      if (key === 'dismiss-search') {
+        current.searchError = null;
+        show();
+        return focus('atlas-query');
+      }
       if (key === 'mode-estimates') {
         setMode('estimates');
         show();
@@ -1432,7 +1513,17 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
         focus('atlas-plan-title');
         return;
       }
-      if (key === 'hide-plan') current.composing = false;
+      if (key === 'hide-plan') {
+        current.composing = false;
+        show();
+        return focus('atlas-new-scan');
+      }
+      if (key === 'starter-preset') {
+        preset(0);
+        return focus('atlas-scan-name');
+      }
+      if (key === 'scan-settings') return focus('atlas-plan-settings');
+      if (key === 'review-scan') return focus(budget().blocked ? 'atlas-plan-title' : 'atlas-start');
       if (key === 'add-example' && current.draft.examples.length < maxExamples) {
         current.draft.examples.push({...blank(), group: current.draft.examples.at(-1)?.group || ''});
         show();
@@ -1588,13 +1679,21 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
         const movement = {ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1]}[event.key];
         if (!cell || !movement || event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
-        const row = Number(cell.dataset.row) + movement[0], col = Number(cell.dataset.col) + movement[1];
-        const next = map.querySelector(`.atlas-map-cell[data-row="${row}"][data-col="${col}"]`);
-        if (next) {
+        const rowLimit = map.querySelectorAll('tbody tr').length;
+        const colLimit = map.querySelectorAll('thead th').length - 1;
+        let row = Number(cell.dataset.row) + movement[0], col = Number(cell.dataset.col) + movement[1];
+        while (row >= 0 && row < rowLimit && col >= 0 && col < colLimit) {
+          const next = map.querySelector(`.atlas-map-cell[data-row="${row}"][data-col="${col}"]`);
+          if (!next) {
+            row += movement[0];
+            col += movement[1];
+            continue;
+          }
           data.mapCell = [next.dataset.layer, next.dataset.group];
           cell.tabIndex = -1;
           next.tabIndex = 0;
           next.focus();
+          break;
         }
       });
     }
@@ -1690,5 +1789,5 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     }
   });
   window.addEventListener('pagehide', () => clearTimeout(timer));
-  return {view, bind, reset, pick, resumeExact: () => setMode('exact')};
+  return {view, bind, reset, pick, setRoute, resumeExact: () => setMode('exact')};
 };

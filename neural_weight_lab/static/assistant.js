@@ -19,6 +19,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
   const numeric = n => isFiniteNumber(n) ? n : undefined;
   const text = (value, size = 512) => typeof value === 'string' ? value.slice(0, size) : undefined;
   const provider = s => s.providers?.find(item => item.id === s.provider);
+  const address = endpoint => esc(endpoint).replaceAll('/', '/<wbr>');
 
   function makeEvidence(source) {
     const report = source?.report || source;
@@ -68,75 +69,107 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
 
   function providerFields(s) {
     const selected = provider(s);
-    return `<div class="na-fields">
-      <label for="na-provider">${t('Provider')}
-        <select id="na-provider" ${s.loading || s.busy ? 'disabled' : ''}>
-          <option value="">${t('Choose a provider')}</option>
-          ${(s.providers || []).map(item => `<option value="${esc(item.id)}"
-            ${item.id === s.provider ? 'selected' : ''} ${item.available ? '' : 'disabled'}>
-            ${esc(item.available ? t(item.label) : t('{provider} (unavailable)', {provider:t(item.label)}))}
-          </option>`).join('')}
-        </select>
-      </label>
-      <label for="na-model">${t('Assistant model')}
-        <input id="na-model" type="text" value="${esc(s.model)}"
-          placeholder="${esc(selected?.default_model || t('Provider default'))}"
-          maxlength="104" autocomplete="off" spellcheck="false" ${!selected || s.busy ? 'disabled' : ''}>
-      </label>
-    </div>
-    ${selected?.external ? `<div class="na-credential">
-      <label for="na-key">${selected.key_configured ? t('API key override (optional)') : t('Provider API key')}
-        <input id="na-key" type="password" autocomplete="off" spellcheck="false"
-          maxlength="1024" aria-describedby="na-key-help" ${s.busy ? 'disabled' : ''}>
-      </label>
-      <p id="na-key-help">${selected.key_configured ? t('A server key is already configured.') + ' ' : ''}${t('The key you enter is held in memory until you close this window or change providers.')}</p>
-    </div>` : ''}
-    ${selected && !selected.external ? `<p class="na-local">${t('This provider runs at the local endpoint configured on the server.')}</p>` : ''}`;
+    const connection = !selected ? t('Choose a local service or a provider you have an API key for.')
+      : selected.external ? t('The provider uses your API account and may charge for requests.')
+        : t('Start an OpenAI-compatible service with the selected model installed before sending.');
+    return `<section class="na-connection" aria-labelledby="na-connection">
+      <h3 id="na-connection">${t('Where to run the assistant')}</h3>
+      <div class="na-fields">
+        <label for="na-provider">${t('Provider')}
+          <select id="na-provider" aria-describedby="na-provider-help" ${s.busy ? 'disabled' : ''}>
+            <option value="">${t('Choose a provider')}</option>
+            ${(s.providers || []).map(item => `<option value="${esc(item.id)}"
+              ${item.id === s.provider ? 'selected' : ''} ${item.available ? '' : 'disabled'}>
+              ${esc(item.available ? t(item.label) : t('{provider} (unavailable)', {provider:t(item.label)}))}
+            </option>`).join('')}
+          </select>
+        </label>
+        <label for="na-model">${t('Assistant model (optional)')}
+          <input id="na-model" type="text" value="${esc(s.model)}"
+            placeholder="${esc(selected?.default_model || t('Provider default'))}"
+            maxlength="104" autocomplete="off" spellcheck="false" ${!selected || s.busy ? 'disabled' : ''}>
+        </label>
+      </div>
+      <p id="na-provider-help">${connection}</p>
+      ${selected?.external ? `<div class="na-credential">
+        <label for="na-key">${selected.key_configured ? t('API key override (optional)') : t('Provider API key')}
+          <input id="na-key" type="password" autocomplete="off" spellcheck="false"
+            maxlength="1024" aria-describedby="na-key-help" ${s.busy ? 'disabled' : ''}>
+        </label>
+        <p id="na-key-help">${selected.key_configured ? t('A server key is already configured.')
+          : t('Enter a key to send. You can preview without one.')}</p>
+      </div>` : ''}
+      ${selected && !selected.external ? `<details class="na-local">
+        <summary>${t('Local connection details')}</summary>
+        <p>${t('For a different loopback port, set NWL_ASSISTANT_LOCAL_ORIGIN before starting the workbench.')}</p>
+        <code>${address(selected.endpoint)}</code>
+      </details>` : ''}
+    </section>`;
   }
 
   function taskFields(s) {
     if (s.mode === 'explain') {
       if (!s.evidence) return `<p class="na-notice">${t('Run a model check in Weight Studio, then open AI explanation from that result.')}</p>`;
-      return `<div class="na-evidence">
-        <strong>${t('Measured result')}</strong>
+      return `<section class="na-evidence" aria-label="${esc(t('Measured result'))}">
+        <div class="na-evidence-title">
+          <strong>${t('Measured result')}</strong>
+          <span>${esc(t('Prompts measured: {count}', {count:s.evidence.contexts.length}))}</span>
+        </div>
         <code>${esc(s.evidence.tensor || '')}${s.evidence.indices ? '[' + esc(s.evidence.indices.join(', ')) + ']' : ''}</code>
-        <label class="na-check"><input type="checkbox" id="na-text" ${s.includeText ? 'checked' : ''} ${s.busy ? 'disabled' : ''}>
+        <label class="na-check"><input type="checkbox" id="na-text" aria-describedby="na-text-help"
+          ${s.includeText ? 'checked' : ''} ${s.busy ? 'disabled' : ''}>
           ${t('Include prompt, token and continuation text')}
         </label>
-        <p>${t('By default, the assistant receives the coordinate and numeric results. Preview the request to see what will be shared.')}</p>
-      </div>`;
+        <p id="na-text-help">${t('Leave this off to share only the weight coordinate and measured values.')}</p>
+      </section>`;
     }
     return `<label for="na-goal">${t('What behavior do you want to test?')}
       <textarea id="na-goal" rows="3" maxlength="2048"
-        placeholder="${esc(t('Example: Can a single weight make London outrank Paris on a France capital prompt while preserving an unrelated answer?'))}"
+        placeholder="${esc(t('Example: Change the predicted capital without changing an arithmetic answer.'))}"
         ${s.busy ? 'disabled' : ''}>${esc(s.goal)}</textarea>
     </label>`;
+  }
+
+  function reviewedContent(request) {
+    // Summarize the server-redacted user content. The original preview remains
+    // the exact payload the user can inspect or approve.
+    const content = request.input?.find(item => item.role === 'user')?.content
+      ?? request.messages?.find(item => item.role === 'user')?.content
+      ?? request.contents?.[0]?.parts?.[0]?.text;
+    if (typeof content !== 'string') return null;
+    try { return JSON.parse(content); } catch { return null; }
   }
 
   function requestView(s) {
     const review = s.preview;
     if (!review) return '';
+    const content = reviewedContent(review.request);
     return `<section class="na-preview" data-na="request" aria-labelledby="na-review-title">
       <header class="na-review-head">
         <div><h3 id="na-review-title" tabindex="-1">${t('Review the request')}</h3>
-        <div>${esc(review.model)} <span class="na-divider" aria-hidden="true">/</span>
-          ${review.external ? t('External provider') : t('Local provider')}</div></div>
+        <p>${esc(t(provider(s)?.label || review.provider))} <span aria-hidden="true">/</span>
+          ${review.external ? t('External provider') : t('Local provider')}</p></div>
         ${icon(review.external ? 'arrow' : 'cpu')}
       </header>
+      <dl class="na-destination">
+        <div><dt>${t('Assistant model')}</dt><dd><code>${esc(review.model)}</code></dd></div>
+        <div><dt>${t('Destination')}</dt><dd><code class="na-endpoint">${address(review.endpoint)}</code></dd></div>
+      </dl>
+      ${s.mode === 'plan' && typeof content?.goal === 'string' ? `<div class="na-share">
+        <strong>${t('Goal being shared')}</strong>
+        <samp>${esc(content.goal)}</samp>
+      </div>` : s.mode === 'explain' && Array.isArray(content?.contexts) ? `<div class="na-share">
+        <strong>${esc(t('Measurements being shared: {count} prompts', {count:content.contexts.length}))}</strong>
+        <p>${t(s.sentBody?.include_text ? 'Includes input, token and continuation text when available.'
+          : 'Includes the weight coordinate and numeric results.')}</p>
+      </div>` : ''}
+      ${review.redactions ? `<p class="na-redactions">${esc(t('Sensitive-looking items masked by the server: {count}', {count:review.redactions}))}</p>` : ''}
       <p>${review.external ? t('Sending shares this payload with the provider and may use your API quota.')
         : t('Sending delivers this payload to the configured local endpoint.')}</p>
-      <code class="na-endpoint">${esc(review.endpoint)}</code>
-      <details open>
+      <details id="na-raw-request" ${s.showRequestDetails ? 'open' : ''}>
         <summary>${t('Exact request body')}</summary>
         <pre tabindex="0" aria-label="${esc(t('Exact request body'))}">${esc(JSON.stringify(review.request, null, 2))}</pre>
       </details>
-      ${review.redactions ? `<p>${esc(t('Sensitive-looking items masked by the server: {count}', {count:review.redactions}))}</p>` : ''}
-      <div class="na-actions">
-        ${button('send', t(review.external ? 'Send to provider' : 'Run on local provider'),
-          `class="primary" ${sendReady(s) ? '' : 'disabled'}`)}
-      </div>
-      ${review.external && !provider(s)?.key_configured ? `
-        <p data-na="key-needed" ${session.key.trim() ? 'hidden' : ''}>${t('Enter an API key above to send this request.')}</p>` : ''}
     </section>`;
   }
 
@@ -157,11 +190,49 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
             <dd>${result.comparisons.map(item => `<samp>${esc(item)}</samp>`).join('')}</dd></div>` : ''}
         </dl>
         ${list(result.notes, 'Design notes')}
-        ${button('plan', t('Review draft in Weight Studio'), `class="primary" ${s.busy ? 'disabled' : ''}`)}` :
+        <p>${t('Open the draft in Weight Studio to review and edit it before running the experiment.')}</p>` :
         `<p class="na-summary">${esc(result.summary)}</p>
         ${list(result.findings, 'Findings')}
-        ${list(result.limitations, 'Limits of the evidence')}`}
+        ${list(result.limitations, 'Limits of the evidence')}
+        <p>${t('Use the measured result in Weight Studio to verify this interpretation.')}</p>`}
     </section>`;
+  }
+
+  function needsKey(s) {
+    return Boolean(s.preview?.external && !provider(s)?.key_configured && !session.key.trim());
+  }
+
+  function actionBar(s) {
+    const previewButton = button('preview', t(s.reply ? 'Review another request' : 'Preview request'),
+      `class="${s.reply ? '' : 'primary'}" ${previewReady(s) ? '' : 'disabled'}`);
+    const keyMissing = needsKey(s);
+    let actions = '';
+    let status = s.status;
+    if (s.providers) {
+      if (s.preview) {
+        actions = button('key', t('Enter API key'), `class="primary" data-na-key-needed ${keyMissing ? '' : 'hidden'}`)
+          + button('send', t(s.preview.external ? 'Send to provider' : 'Run on local provider'),
+          `class="${keyMissing ? '' : 'primary'}" ${sendReady(s) ? '' : 'disabled'}`)
+          + button('edit', t('Back to inputs'), 'class="ghost"');
+      } else if (s.reply) {
+        actions = (s.mode === 'plan'
+          ? button('plan', t('Review draft in Weight Studio'), `class="primary" ${s.busy ? 'disabled' : ''}`)
+          : button('done', t('Back to the measured result'), 'class="primary"')) + previewButton;
+      } else {
+        actions = previewButton;
+        if (!status && !s.error && (s.mode === 'plan' || s.evidence)) {
+          status = 'The preview stays on this workbench until you send the request.';
+        }
+      }
+    } else if (!s.loading) {
+      actions = button('reload', t('Retry provider options'), 'class="primary"');
+    }
+    return `<p id="na-status" role="status">${status ? esc(t(status)) : ''}</p>
+      ${actions ? `<div class="na-actions">${actions}</div>` : ''}`;
+  }
+
+  function primaryInput(s) {
+    return s.mode === 'plan' ? 'goal' : 'provider';
   }
 
   function paint(focusId) {
@@ -175,6 +246,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     if (s.sentBody && s.sentBody.language !== language) {
       s.preview = s.sentBody = null;
       s.error = 'The language changed. Preview the request again.';
+      focusId = 'error';
     }
     node.lang = language;
     const replacedKeyInput = node.querySelector('#na-key');
@@ -185,22 +257,17 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     </header>
     <div class="na-body">
       ${s.loading ? `<p role="status">${t('Loading provider options\u2026')}</p>` : `
-        ${s.providers ? `${taskFields(s)}${providerFields(s)}` : ''}
         ${s.error ? `<p class="na-error" id="na-error" tabindex="-1" role="alert">${esc(displayError(s.error))}</p>` : ''}
-        ${!s.providers ? button('reload', t('Retry provider options')) : `
-          <div class="na-actions">
-            ${button('preview', t(s.preview || s.reply ? 'Review another request' : 'Preview request'),
-              `class="${s.preview || s.reply ? '' : 'primary'}" ${previewReady(s) ? '' : 'disabled'}`)}
-          </div>
-          <p id="na-status" role="status">${s.status ? esc(t(s.status)) : ''}</p>
-          ${requestView(s)}
-          ${resultView(s)}`}`}
-    </div>`;
+        ${requestView(s)}
+        ${resultView(s)}
+        ${s.providers ? `${taskFields(s)}${providerFields(s)}` : ''}`}
+    </div>
+    ${!s.loading ? `<footer class="na-footer">${actionBar(s)}</footer>` : ''}`;
     if (field('key')) field('key').value = session.key;
     if (!wasOpen) node.showModal();
     node.querySelector('.na-body').scrollTop = scroll;
     const focused = focusId ? field(focusId) : !wasOpen ? field('heading') : null;
-    if (focused) focused.focus({preventScroll:!['review-title', 'result-title', 'error'].includes(focusId)});
+    if (focused) focused.focus({preventScroll:focusId === 'heading'});
   }
 
   function previewReady(s) {
@@ -260,16 +327,22 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
   }
 
   function invalidate(s) {
+    const editedReview = Boolean(s.preview);
     s.preview = s.sentBody = s.reply = null;
+    s.showRequestDetails = false;
     s.error = s.status = '';
     const node = dialog();
     node.querySelectorAll('[data-na="request"], [data-na="result"], #na-error').forEach(item => item.remove());
-    field('status').textContent = '';
     // Leave the edited field in place, including while an IME is composing.
     const control = node.querySelector('[data-na="preview"]');
-    control.disabled = !previewReady(s);
-    control.classList.add('primary');
-    control.textContent = t('Preview request');
+    if (control && !editedReview && control.classList.contains('primary')) {
+      control.disabled = !previewReady(s);
+      const status = field('status');
+      const notice = t('The preview stays on this workbench until you send the request.');
+      if (status.textContent !== notice) status.textContent = notice;
+    } else {
+      node.querySelector('.na-footer').innerHTML = actionBar(s);
+    }
   }
 
   async function loadProviders(s) {
@@ -287,7 +360,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
       if (session.draft === s) {
         const maintainClose = document.activeElement?.dataset.na === 'close';
         s.loading = false;
-        paint(maintainClose ? null : s.error ? 'error' : s.mode === 'plan' ? 'goal' : 'provider');
+        paint(maintainClose ? null : s.error ? 'error' : primaryInput(s));
         if (maintainClose) dialog()?.querySelector('[data-na="close"]')?.focus({preventScroll:true});
       }
     }
@@ -310,6 +383,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     const body = requestBody(s);
     if (!guardRequestText(s, body)) return;
     s.preview = s.sentBody = s.reply = null;
+    s.showRequestDetails = false;
     s.error = '';
     s.status = 'Preparing a preview on this server\u2026';
     s.busy = true;
@@ -400,11 +474,16 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
       const control = event.target.closest('[data-na]');
       const s = session.draft;
       if (!control || !s || control.disabled) return;
-      if (control.dataset.na === 'close') close();
+      if (control.dataset.na === 'close' || control.dataset.na === 'done') close();
       if (control.dataset.na === 'reload') loadProviders(s);
       if (control.dataset.na === 'preview') preview(s);
       if (control.dataset.na === 'send') send(s);
       if (control.dataset.na === 'plan') importPlan(s);
+      if (control.dataset.na === 'key') field('key')?.focus();
+      if (control.dataset.na === 'edit') {
+        invalidate(s);
+        field(primaryInput(s))?.focus();
+      }
     });
     node.addEventListener('input', event => {
       const s = session.draft;
@@ -412,12 +491,18 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
       if (event.target === field('key')) {
         session.key = event.target.value;
         const sendButton = node.querySelector('[data-na="send"]');
-        if (sendButton) sendButton.disabled = !sendReady(s);
-        const keyHelp = node.querySelector('[data-na="key-needed"]');
-        if (keyHelp) keyHelp.hidden = Boolean(session.key.trim());
+        if (sendButton) {
+          sendButton.disabled = !sendReady(s);
+          sendButton.classList.toggle('primary', !needsKey(s));
+        }
+        const keyButton = node.querySelector('[data-na-key-needed]');
+        if (keyButton) keyButton.hidden = !needsKey(s);
         return;
       }
-      if (event.target === field('model')) s.model = event.target.value;
+      if (event.target === field('model')) {
+        s.model = event.target.value;
+        s.modelByProvider.set(s.provider, s.model);
+      }
       else if (event.target === field('goal')) s.goal = event.target.value;
       else return;
       invalidate(s);
@@ -427,7 +512,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
       if (!s || s.busy) return;
       if (event.target === field('provider')) {
         s.provider = event.target.value;
-        s.model = '';
+        s.model = s.modelByProvider.get(s.provider) || '';
         clearCredential(node);
         s.preview = s.sentBody = s.reply = null;
         s.error = s.status = '';
@@ -440,6 +525,11 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     node.addEventListener('keydown', event => {
       if (event.key === 'Escape') event.stopPropagation();
     });
+    node.addEventListener('toggle', event => {
+      if (session.draft && event.target === field('raw-request')) {
+        session.draft.showRequestDetails = event.target.open;
+      }
+    }, true);
     node.addEventListener('cancel', event => {
       event.preventDefault();
       close();
@@ -455,7 +545,8 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     session.opener = document.activeElement;
     const s = {mode:mode === 'explain' ? 'explain' : 'plan', evidence:makeEvidence(report),
       goal:'', model:'', provider:'', providers:null, includeText:false, error:'', status:'',
-      preview:null, sentBody:null, reply:null, busy:false, loading:true};
+      preview:null, sentBody:null, reply:null, busy:false, loading:true,
+      modelByProvider:new Map(), showRequestDetails:false};
     session.draft = s;
     bind();
     await loadProviders(s);
