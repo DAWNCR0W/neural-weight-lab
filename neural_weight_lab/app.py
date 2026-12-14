@@ -617,11 +617,12 @@ def create_app(
             indexes = sorted(f for f in files if f.endswith(".safetensors.index.json"))
             if indexes or (len(st_files) == 1 and any((base / name).is_file()
                     for name in ("config.json", "nwl_model.json"))):
-                relative = str(base.relative_to(lab.models_dir))
+                relative = base.relative_to(lab.models_dir).as_posix()
                 result.append({"path": relative, "name": base.name, "format": "SafeTensors checkpoint"})
                 dirs.clear()
             else:
-                result.extend({"path": str((base / f).relative_to(lab.models_dir)), "name": f, "format": "SafeTensors"} for f in st_files[:200-len(result)])
+                result.extend({"path": (base / f).relative_to(lab.models_dir).as_posix(), "name": f,
+                               "format": "SafeTensors"} for f in st_files[:200-len(result)])
             ggufs = sorted(f for f in files if f.lower().endswith(".gguf") and not (base / f).is_symlink())
             result.extend({"path": (base / f).relative_to(lab.models_dir).as_posix(), "name": f,
                            "format": "GGUF", "kind": "gguf"} for f in ggufs[:200-len(result)])

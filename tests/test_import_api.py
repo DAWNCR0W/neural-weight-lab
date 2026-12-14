@@ -105,6 +105,23 @@ def test_import_catalog_plan_and_atomic_publication(client, setup):
     assert {m["path"] for m in visible} == {"source.gguf", "Converted demo/model.safetensors"}
 
 
+def test_model_library_has_consistent_relative_paths_for_all_sources(client, setup):
+    models = setup[0]
+    nested = models / "collection" / "local"
+    nested.mkdir(parents=True)
+    (nested / "config.json").write_text("{}", encoding="utf-8")
+    save_file({"model.weight": np.ones((2, 3), dtype="float32")}, nested / "model.safetensors")
+    (nested / "local.gguf").write_bytes(b"small quantized input")
+    save_file({"model.weight": np.ones((2, 3), dtype="float32")}, nested.parent / "single.safetensors")
+    visible = client.get("/api/models").json()["models"]
+    assert {m["path"] for m in visible} == {
+        "source.gguf", "collection/local", "collection/local/local.gguf", "collection/single.safetensors"
+    }
+    for entry in visible:
+        if entry["format"] != "GGUF":
+            assert client.post("/api/models/check", json={"path": entry["path"]}).status_code == 200
+
+
 def test_conversion_job_cancel_discards_staging_and_releases_reservation(client, setup):
     models, _, knobs, entered, release = setup
     knobs["pause"] = True
