@@ -37,7 +37,7 @@ Open **Quick search** with `⌘K` or `Ctrl+K`. Enter a tool or tensor name, or p
 
 For a wider search, **Experiments → Weight atlas** can index every stored coordinate, distinguish estimates from finite interventions and resume partial work. [Studio walkthrough](docs/why-edit-this-weight.md) · [Atlas and CLI](docs/workbench-reference.md#map-every-weight)
 
-## Qwen predicts 8 instead of 7. What else changes?
+## Inside Qwen2.5-1.5B
 
 Given `1 week = ` with a trailing space, **Qwen2.5-1.5B** predicted `7`. We deliberately made `8` the top choice by changing `model.embed_tokens.weight[23, 222]` from `0.052978515625` to `0.51171875`. The probability of `8` rose from **0.85% to 37.77%**.
 
