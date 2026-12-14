@@ -289,6 +289,9 @@ class Lab:
             path.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.jobs = ResearchJobs()
+        # Immutable pre-intervention metadata lets a reloaded browser reconnect
+        # without inspecting the temporary model state while an exact job runs.
+        self.exact_snapshot = None
         self.token = secrets.token_urlsafe(32)
         self.workspace: TensorWorkspace | None = None
         self.runtime: ResearchRuntime | None = None
@@ -324,7 +327,8 @@ class Lab:
             "session_id": self.session_id, "token": self.token,
             "capabilities": [
                 {"id": "weights", "status": "implemented", "label": "SafeTensors read / edit / export"},
-                {"id": "atlas", "status": "estimated", "label": "Search stored per-weight effects by example and layer"},
+                {"id": "atlas", "status": "estimated", "label": "Search estimated and independently calculated effects by example and layer"},
+                {"id": "exact", "status": "measured", "label": "Single-weight finite interventions and measured behavior search"},
                 {"id": "influence", "status": "measured", "label": "Screen projections and test weight effects on supplied examples"},
                 {"id": "sensitivity", "status": "measured", "label": "Gradient vs actual intervention"},
                 {"id": "holdout", "status": "measured", "label": "Paired held-out task evaluation"},
@@ -391,7 +395,7 @@ class Lab:
         snapshot_id = hashlib.sha256(payload).hexdigest()
         snapshot_path = self.snapshots_dir / f"{snapshot_id}.json"
         provenance = self.require_runtime().provenance()
-        if kind in {"atlas", "atlas_roles", "atlas_dose"} and isinstance(result, dict) and result.get("execution"):
+        if kind in {"atlas", "atlas_roles", "atlas_dose", "atlas_exact", "atlas_exact_search"} and isinstance(result, dict) and result.get("execution"):
             # A job can select a different policy without changing the session.
             # Catalog searches use only saved scores and never load the model.
             execution = result["execution"]
@@ -401,7 +405,12 @@ class Lab:
                 f"Atlas {execution['execution_precision']} ({execution['compute_dtype']}). "
                 "Dose points use the execution dtype. Stored-score precision is recorded separately."
             )
-            if kind == "atlas_roles":
+            if kind.startswith("atlas_exact"):
+                provenance["precision_policy"] = (
+                    f"Finite zeroing using {execution['execution_precision']} ({execution['compute_dtype']}). "
+                    "Float64 scores, with the calculation path recorded per observation."
+                )
+            if kind in {"atlas_roles", "atlas_exact_search"}:
                 provenance["forward_policy"] = "Read stored Atlas scores. No new model forward."
         record = {
             "id": uuid.uuid4().hex,
@@ -579,6 +588,9 @@ def create_app(
 
     @app.get("/api/state")
     def state():
+        snapshot = lab.exact_snapshot
+        if snapshot is not None:
+            return {**snapshot["state"], "exact_running": True}
         with lab.readable():
             return lab.state()
 

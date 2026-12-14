@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
 import { checkAtlas, checkPreciseAtlas } from './atlas-smoke.mjs';
+import { checkExact } from './exact-smoke.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const staticRoot = path.join(repoRoot, 'neural_weight_lab/static');
@@ -161,7 +162,7 @@ try {
       if(index>=0){expectedHttpFailures.splice(index,1);observedExpectedFailures.push(key);}
       else if(response.status===409&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0&&body.includes('An experiment is using the model.'))pollingMetadataConflicts.push({request:uiRequests.length,path:endpoint.pathname,status:409,resolvedAtRequest:null});
       else if (response.status === 409 && (!options.method || options.method === 'GET')
-          && (endpoint.pathname === '/api/atlas' || endpoint.pathname.startsWith('/api/atlas/'))
+          && /^\/api\/(?:atlas|exact)(?:\/|$)/.test(endpoint.pathname)
           && body.includes('An experiment is using the model. Job status and cancellation remain available.')) {
         atlasReadConflicts.add(endpoint.pathname + endpoint.search);
       }
@@ -198,6 +199,7 @@ try {
   }});
   window.eval(await fs.readFile(path.join(staticRoot, 'influence.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas-analysis.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'exact.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
@@ -1246,6 +1248,8 @@ try {
 
   await checkAtlas({ $, api, click, input, submit, idle, waitUntil, latest });
   await checkPreciseAtlas({ $, api, click, input, submit, idle, waitUntil, uiRequests });
+  await checkExact({ $, api, click, input, submit, idle, waitUntil });
+  checks.push('Exact evidence planning, bounded runs and pause, coordinate checks, search, and resumption');
   checks.push('FP32 Atlas with controlled behavior search, multi-step measurements, and saved validation');
   checks.push('Atlas full demo coverage, behavior search, coordinate lookup, direct intervention, and persistence');
   assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);

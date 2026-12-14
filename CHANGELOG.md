@@ -2,6 +2,11 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Add exact single-weight intervention scans to the workbench and CLI.
+  Measure each executable scalar with finite formulas or model replay,
+  pair results with full forwards and search partial coverage. Resume
+  saved ranges or merge disjoint worker results across machines.
+
 - Add hybrid analytical output scoring, opt-in blockwise curvature estimates
   and per-scan execution and storage precision. Search all stored coordinates
   across target and control behaviors, then measure selected weights, pairs

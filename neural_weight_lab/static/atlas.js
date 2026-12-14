@@ -33,6 +33,38 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   const validationDefaults = () => ({filter: 'all', group: '', fraction: '0', delta: '0'});
   const doseDefaults = () => ({precision: 'scan', examples: 'selected', example: '', fractions: '1, 10, 25, 50, 75, 100', epsilon: '0'});
   let data, timer, resizeChart;
+  const startingMode = () => {
+    if (window.location.hash === '#atlas-exact') return 'exact';
+    try { return sessionStorage.getItem('nwl.atlas.mode') === 'exact' ? 'exact' : 'estimates'; }
+    catch { return 'estimates'; }
+  };
+  let mode = startingMode();
+  const exact = window.NWLExact?.({
+    state, api, esc, count, bytes, time, render, icon, openWeight, focus,
+    available: () => state.tab === 'atlas' && mode === 'exact',
+    context: () => ({inventory: data.inventory, scan: data.scan, draft: data.draft, estimatesBusy: busy()}),
+    readyToSubmit: () => finishReads(data)
+  });
+  function setMode(next) {
+    mode = next;
+    try { sessionStorage.setItem('nwl.atlas.mode', next); } catch { /* optional storage */ }
+    if (['#atlas', '#atlas-exact'].includes(window.location.hash)) {
+      window.history.replaceState(null, '', next === 'exact' ? '#atlas-exact' : '#atlas');
+    }
+  }
+  function openExact(priority = []) {
+    setMode('exact');
+    exact.prepare(priority);
+    show();
+    focus(priority.length ? 'exact-new-heading' : 'exact-heading');
+  }
+  function atlasModes() {
+    if (!exact) return '';
+    return `<nav class="atlas-mode-switch" aria-label="Analysis mode">
+      ${button('mode-estimates', 'Estimate effects', `id="atlas-estimate-mode" aria-pressed="${mode === 'estimates'}"`)}
+      ${button('mode-exact', 'Exact analysis', `id="exact-mode" aria-pressed="${mode === 'exact'}"`)}
+    </nav>`;
+  }
   function detachChart() {
     if (!resizeChart) return;
     window.removeEventListener('resize', resizeChart);
@@ -53,6 +85,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       mapTop: 0, mapLeft: 0, mapCell: null, pollFailures: 0, resultsMode: 'ranked', resultsPage: 0,
       scanRequest: 0, searchRequest: 0, profileRequest: 0, similarRequest: 0
     };
+    exact?.reset();
   }
   reset();
   function ensure() {
@@ -421,6 +454,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       <div class="atlas-actions">${button('result-mode', browsing || roles ? 'Return to ranked weights' : 'Browse all weights', '', 'small')}
         ${verification ? button('verify-top', 'Verify top matches', busy() ? 'disabled' : '', 'small') : ''}
         ${verification ? button('new-prompts', 'Test on new prompts', busy() ? 'disabled' : '', 'small') : ''}
+        ${exact && hits.length && !browsing ? button('exact-results', 'Analyze top matches exactly', busy() ? 'disabled' : '', 'small') : ''}
       </div>
       ${verification ? `<p class="caption">Measure complete removal for ${count(verification.coordinates.length)} weights
         across ${count(verification.example_indices.length)} target and preservation examples.
@@ -549,6 +583,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       </details>` : ''}
       <div class="atlas-actions">
         ${button('open-weight', 'Open in Weights', data.handoff ? 'disabled' : '')}
+        ${exact ? button('exact-coordinate', 'Analyze this weight exactly', busy() ? 'disabled' : '') : ''}
         ${button('pin', pinned ? 'Remove from verification' : 'Add to verification',
           `aria-pressed="${pinned}" ${!pinned && data.pinned.length >= 2 ? 'disabled' : ''}`)}
       </div>
@@ -647,6 +682,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       </li>`).join('')}</ul>
       <div class="atlas-actions">${button('verify', data.pinned.length === 2 ? 'Set up joint measurement' : 'Set up direct measurement',
         data.handoff ? 'disabled' : '')}
+        ${exact ? button('exact-pinned', 'Analyze selected weights exactly', busy() ? 'disabled' : '') : ''}
         ${data.pinned.length === 2 ? button('dose-pair', 'Measure pair interaction', busy() ? 'disabled' : '', 'primary') : ''}
       </div>
       <p class="caption">Influence map uses ${scan.examples.length > 64 ? 'the first 64' : 'the'} examples from ${esc(scanName(scan))}.
@@ -757,8 +793,10 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
   }
   function view() {
     ensure();
+    if (exact && mode === 'exact') return `<div class="atlas">${atlasModes()}${exact.view()}</div>`;
     const noScans = !list(data.inventory?.scans).length;
     return `<div class="atlas">
+      ${atlasModes()}
       ${data.error ? `<div class="atlas-notice" role="alert"><span>${esc(data.error)}</span>
         ${button('dismiss', 'Dismiss', '', 'small ghost')}</div>` : ''}
       ${renderStatus()}
@@ -1341,6 +1379,15 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     const scan = current.scan;
     current.error = '';
     try {
+      if (exact && key === 'mode-exact') return openExact();
+      if (key === 'mode-estimates') {
+        setMode('estimates');
+        show();
+        return focus('atlas-estimate-mode');
+      }
+      if (exact && key === 'exact-coordinate' && active) return openExact([active]);
+      if (exact && key === 'exact-pinned' && current.pinned.length) return openExact(current.pinned);
+      if (exact && key === 'exact-results' && current.results?.hits?.length) return openExact(current.results.hits.slice(0, 24));
       if (key === 'refresh') return void loadLibrary({refresh: true});
       if (key === 'new-scan') {
         current.composing = true;
@@ -1463,6 +1510,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     ensure();
     const tensor = item?.tensor || state.tensor, indices = item?.indices || state.selection?.indices;
     if (!tensor || !Array.isArray(indices)) return;
+    setMode('estimates');
     data.composing = false;
     data.address = {tensor, indices: indices.join(', ')};
     if (data.scan && list(data.scan.completed).length) return loadProfile({tensor, indices});
@@ -1472,6 +1520,10 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     detachChart();
     if (state.tab !== 'atlas') return;
     ensure();
+    if (exact && mode === 'exact') {
+      exact.bind();
+      return;
+    }
     const view = document.querySelector('.atlas');
     if (!view) return;
     if (data.dosePanel?.report) {
@@ -1600,5 +1652,5 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     }
   });
   window.addEventListener('pagehide', () => clearTimeout(timer));
-  return {view, bind, reset, pick};
+  return {view, bind, reset, pick, resumeExact: () => setMode('exact')};
 };

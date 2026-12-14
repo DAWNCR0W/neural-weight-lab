@@ -1288,7 +1288,14 @@ async function boot(){
   bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
-    if(state.server.model && window.location.hash==='#atlas')state.tab='atlas';
+    if(state.server.model && ['#atlas','#atlas-exact'].includes(window.location.hash))state.tab='atlas';
+    if(state.server.exact_running){
+      state.tab='atlas';
+      atlas.resumeExact();
+      render();
+      bootTimer=setTimeout(boot,3000);
+      return;
+    }
     if(state.server.model){state.fields.exportName=suggestExportName();research.configureModel();await loadTensors();await loadExperts();state.tensor=initialTensor();await loadView(true);}
     render();
   }catch(error){
