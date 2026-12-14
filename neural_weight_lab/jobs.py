@@ -111,14 +111,21 @@ class ResearchJobs:
             if job["kind"] == "atlas":
                 phases = {"preflight", "scanning", "completed"}
                 limit = 128
-            if job["kind"] in {"atlas_roles", "atlas_dose"}:
-                phases = {"preflight", "screening", "probing", "sampling", "completed"}
+            if job["kind"] in {"atlas_roles", "atlas_dose", "atlas_exact", "atlas_exact_search"}:
+                phases = {"preflight", "scanning", "screening", "probing", "sampling", "completed"}
                 limit = 2**53 - 1
             if job["kind"] == "influence":
                 phases = {"preflight", "screening", "probing", "completed"}
                 limit = 10_000_000
+            keys = {"phase", "task_id", "completed_tasks", "total_tasks"}
+            if job["kind"] == "atlas_exact" and isinstance(value, dict) and "method" in value:
+                keys.update({"method", "phase_rate"})
+                if (value["method"] not in ("head", "tail", "direct", "priority")
+                        or type(value.get("phase_rate")) not in (int, float)
+                        or not 0 <= value["phase_rate"] <= 2**53):
+                    raise ValueError("Invalid exact scan progress")
             if (not isinstance(value, dict)
-                    or set(value) != {"phase", "task_id", "completed_tasks", "total_tasks"}
+                    or set(value) != keys
                     or value["phase"] not in phases
                     or (value["task_id"] is not None and (not isinstance(value["task_id"], str)
                         or re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value["task_id"]) is None))

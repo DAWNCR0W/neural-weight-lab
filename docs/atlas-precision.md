@@ -6,6 +6,10 @@ model with a selected weight reduced by several amounts. Each observation
 applies to the supplied checkpoint, prompt, target continuation and execution
 settings.
 
+To exclude all estimates, use [Exact analysis](exact-atlas.md). It can reuse
+these examples and selected coordinates, and stores its own independent
+measurements and finite formula results.
+
 ## Start a scan
 
 Install the research extra, then run `nwl serve --demo` or open a local

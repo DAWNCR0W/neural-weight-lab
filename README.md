@@ -9,6 +9,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
 | **[Weight atlas](docs/atlas-precision.md)** | Scan every eligible scalar, search across behavior groups, and measure how selected effects change as weights approach zero |
+| **[Exact analysis](docs/exact-atlas.md)** | Calculate finite single-weight removal effects, pause and resume a census, and search saved evidence without estimates |
 | **[Influence map](docs/influence.md)** | Find weights from examples, trace a selected coordinate, and search saved measurements |
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
@@ -32,6 +33,24 @@ explained without guessing expert boundaries. See the
 [complete expert workflow and scope](docs/expert-workbench.md).
 
 ## Map every weight
+
+### Calculate only finite interventions
+
+Open **Weight atlas → Exact analysis** to select examples and run a pilot.
+Search the saved cases by behavior, layer or coordinate. A pending case has
+no score. Choose a result and **Check with full model** to compare it against
+an independent forward pass. The default method uses finite formulas where
+supported and replays the model for other coordinates. Choose full forwards
+to use the same isolated intervention throughout.
+
+The [exact analysis guide](docs/exact-atlas.md) covers focused measurements,
+unlimited scans, worker partitions and merging. The scan can cover every
+executable scalar, one weight and one fixed target at a time. A census of
+1.54 billion weights on 12 examples has more than 18 billion cases and about
+148 GB of float64 values before metadata. Whole-model replay can take years.
+Start with a small run and check throughput on the layers you intend to measure.
+
+### Explore estimates and compare selected effects
 
 Start the [local demo](#try-the-development-workspace), then open **Weight atlas** and
 select **New scan**. Choose prompts, check the disk estimate, and select a method.
@@ -432,6 +451,7 @@ Setting `NWL_MEMORY_BUDGET_MB` enables preflight checks against planned allocati
 
 ```text
 .nwl/
+  exact/         Resumable finite intervention ranges and paired full forwards
   atlases/       Completed example scores and saved direct measurements
   exports/       Newly exported checkpoints
   experiments/   Experiment inputs, results, revisions, and fingerprints

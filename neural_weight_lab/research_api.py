@@ -13,7 +13,10 @@ from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError
 
-from .atlas import AtlasPlan, run_atlas
+from .atlas import AtlasPlan, _source, run_atlas
+from .exact import ExactPlan, open_exact, run_exact
+from .exact_api import register_exact_routes
+from .exact_query import ExactSearch, search_exact
 from .atlas_analysis import AtlasDose, AtlasRoles, run_analysis
 from .atlas_api import register_atlas_routes
 from .influence import InfluenceRequest
@@ -187,7 +190,8 @@ class CertificateInput(Input):
     epsilon: FiniteFloat = Field(default=0.01, ge=0, le=1)
 
 
-MODELS = {"atlas_roles": AtlasRoles, "atlas_dose": AtlasDose, "atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
+MODELS = {"atlas_exact": ExactPlan, "atlas_exact_search": ExactSearch,
+          "atlas_roles": AtlasRoles, "atlas_dose": AtlasDose, "atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
@@ -196,12 +200,12 @@ MODELS = {"atlas_roles": AtlasRoles, "atlas_dose": AtlasDose, "atlas": AtlasPlan
           "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput,
           "evaluation_suite": EvaluationSuiteInput}
 
-COMPLETE_EVIDENCE_KINDS = {"atlas_dose", "atlas_roles", "atlas", "influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
+COMPLETE_EVIDENCE_KINDS = {"atlas_exact", "atlas_exact_search", "atlas_dose", "atlas_roles", "atlas", "influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
                            "benchmark", "evaluation_suite"}
 
 
 class JobInput(Input):
-    kind: Literal["atlas_dose", "atlas_roles", "atlas", "influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
+    kind: Literal["atlas_exact", "atlas_exact_search", "atlas_dose", "atlas_roles", "atlas", "influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -378,6 +382,7 @@ def _saved_semantic_reuse(result, records):
 
 def register_research_routes(app, lab):
     register_atlas_routes(app, lab)
+    register_exact_routes(app, lab)
 
     def artifact_path(identifier):
         if not re.fullmatch(r"[a-f0-9]{32}", identifier):
@@ -390,6 +395,16 @@ def register_research_routes(app, lab):
     def run(kind, payload, check_cancel):
         runtime = lab.require_runtime()
         values = payload.model_dump()
+        if kind in {"atlas_exact", "atlas_exact_search"}:
+            lab.exact_snapshot = {"state": lab.state(), "source": _source(runtime.workspace, runtime)}
+            try:
+                if kind == "atlas_exact":
+                    return run_exact(runtime, lab.work_dir, payload, cancel_check=check_cancel)
+                with open_exact(runtime.workspace, lab.work_dir, payload.scan_id) as scan:
+                    result = search_exact(scan, payload, cancel_check=check_cancel)
+                    return {**result, "execution": scan.plan["execution"]}
+            finally:
+                lab.exact_snapshot = None
         if kind in {"atlas_dose", "atlas_roles"}:
             return run_analysis(runtime, lab.work_dir, payload, cancel_check=check_cancel)
         if kind == "atlas":
