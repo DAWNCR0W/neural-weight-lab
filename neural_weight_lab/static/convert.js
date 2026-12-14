@@ -14,14 +14,17 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
   let source = '';
   let dtype = 'float16';
   let destination = '';
+  let suggested = '';
   let catalog = null;
   let catalogError = '';
   let plan = null;
   let job = null;
   let error = '';
+  let errorArea = 'source';
   let statusError = '';
   let pending = false;
   let reading = false;
+  let cancelling = false;
   let recovered = false;
   let timer = null;
 
@@ -36,11 +39,23 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
 
   function applySource(path) {
     source = path;
-    destination = '';
     plan = null;
     error = '';
     statusError = '';
     if (stopped(job)) job = null;
+  }
+
+  function focus(id) {
+    if (state.tab !== 'convert') return;
+    const element = document.getElementById('convert-' + id);
+    if (!element) return;
+    element.focus({preventScroll: true});
+    if (id === 'review-heading' && matchMedia('(max-width: 860px)').matches) {
+      element.scrollIntoView?.({block: 'start'});
+    } else {
+      const rect = element.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) element.scrollIntoView?.({block: 'nearest'});
+    }
   }
 
   function formatBytes(value) {
@@ -71,6 +86,7 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
   }
 
   async function track(id) {
+    const wasActive = job && !stopped(job);
     try {
       job = await api('/import/jobs/' + encodeURIComponent(id));
       statusError = '';
@@ -88,37 +104,40 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
       }
     }
     refresh();
+    if (wasActive && stopped(job)) focus('outcome-heading');
   }
 
   async function inspect() {
     const path = source.trim();
-    if (!path || pending) return;
+    if (!path || pending || (job && !stopped(job))) return;
     pending = true;
     error = '';
+    errorArea = 'source';
     plan = null;
     if (stopped(job)) job = null;
     refresh();
     try {
       plan = await api('/import/plan', {source: path, dtype});
       source = plan.source || path;
-      if (!destination) {
-        const name = source.split('/').pop().replace(/\.(gguf|safetensors)$/i, '');
-        const safe = name.replace(/[^a-zA-Z0-9_.-]+/g, '-').replace(/^[.-]+/, '').slice(0, 75);
-        destination = (safe || 'model') + (dtype === 'float32' ? '-fp32' : '-fp16');
-      }
+      const name = source.split('/').pop().replace(/\.(gguf|safetensors)$/i, '');
+      const safe = name.replace(/[^a-zA-Z0-9_.-]+/g, '-').replace(/^[.-]+/, '').slice(0, 75);
+      const nextSuggestion = (safe || 'model') + (dtype === 'float32' ? '-fp32' : '-fp16');
+      if (!destination || destination === suggested) destination = nextSuggestion;
+      suggested = nextSuggestion;
     } catch (e) {
       error = e.message;
     } finally {
       pending = false;
       refresh();
-      if (plan?.can_convert) document.getElementById('convert-destination')?.focus();
+      focus(plan ? 'review-heading' : 'source-error');
     }
   }
 
   async function convert() {
-    if (!plan?.can_convert || pending || (job && !stopped(job))) return;
+    if (!plan?.can_convert || !destination.trim() || pending || (job && !stopped(job))) return;
     pending = true;
     error = '';
+    errorArea = 'output';
     statusError = '';
     refresh();
     try {
@@ -130,6 +149,7 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
     } finally {
       pending = false;
       refresh();
+      focus(error ? 'output-error' : 'outcome-heading');
     }
   }
 
@@ -139,13 +159,17 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
     ).filter(Boolean);
   }
 
+  function details(id, title, contents) {
+    return `<details class="convert-details" data-disclosure="convert-${id}">
+      <summary>${title}</summary>${contents}
+    </details>`;
+  }
+
   function outcome() {
     if (!job && !statusError) return '';
     const complete = job?.status === 'succeeded';
-    const failed = job?.status === 'failed';
-    const cancelled = job?.status === 'cancelled';
-    const progress = job?.progress;
     const active = !!job && !stopped(job);
+    const progress = job?.progress;
     const result = job?.result;
     const path = typeof result?.model === 'string' ? result.model :
       result?.model?.path ?? result?.destination ?? result?.path;
@@ -153,104 +177,136 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
     const phase = {preflight:t('Checking source files'), scanning:t('Reading model data'), converting:t('Writing model tensors'),
       writing:t('Writing model tensors'), reading:t('Reading model data'), metadata:t('Copying model metadata'),
       validating:t('Checking the output'), completed:t('Checking the output'), publishing:t('Saving the output')}[progress?.phase];
-    const heading = complete ? t('Converted model saved') : failed ? t('Conversion failed') :
-      cancelled ? t('Conversion cancelled') : active ?
-      (job.status === 'queued' ? t('Waiting to start') : t('Conversion running')) : t('Job status unavailable');
+    const heading = {
+      succeeded:t('Converted model saved'), failed:t('Conversion failed'), cancelled:t('Conversion cancelled'),
+      queued:t('Waiting to start'), running:t('Conversion running')
+    }[job?.status] || t('Job status unavailable');
     const total = Number(progress?.total_tasks);
     const done = Number(progress?.completed_tasks);
-    return `<section class="panel convert-outcome" aria-labelledby="convert-outcome-heading">
+    const known = progress?.phase === 'converting' && total > 0 && Number.isFinite(done);
+    const percent = known ? new Intl.NumberFormat(window.NWLI18n?.locale, {style: 'percent'}).format(done / total) : '';
+    return `<section class="panel convert-outcome" aria-labelledby="convert-outcome-heading" data-status="${esc(job?.status)}">
       <div class="panel-body">
         <div class="convert-outcome-main">
-          <div aria-live="polite">
-            <h2 id="convert-outcome-heading">${heading}</h2>
+          <div role="status">
+            <h2 id="convert-outcome-heading" tabindex="-1">${heading}</h2>
             ${active && phase ? `<p>${phase}</p>` : ''}
-            ${complete && path ? `<p><code>${esc(path)}</code></p>` : ''}
+            ${complete && path ? `<p><code>${esc(path)}</code>${result?.size_bytes ? ` <span>${formatBytes(result.size_bytes)}</span>` : ''}</p>` : ''}
             ${complete ? `<p>${result?.runnable ? t('Open this model to edit weights and run measurements.') :
-              t('Open this model to inspect the converted tensors. Set up runtime files to run it locally.')}</p>` : ''}
-            ${failed || cancelled ? `<p>${notice(job?.error || 'You can check the input and try again.')}</p>` : ''}
+              t('Open the copy to inspect and edit weights. This copy cannot run inference.')}</p>` : ''}
+            ${job && !active && !complete ? `<p>${notice(job.error || 'You can check the input and try again.')}</p>` : ''}
           </div>
-          ${complete && path ? `<button type="button" id="convert-open" class="primary" data-path="${esc(path)}">${icon('folder')}${result?.runnable ? t('Open converted model') : t('Inspect converted weights')}</button>` : ''}
-          ${active ? `<button type="button" id="convert-cancel" ${job.cancel_requested ? 'disabled' : ''}>${t(job.cancel_requested ? 'Cancelling conversion' : 'Cancel conversion')}</button>` : ''}
+          ${complete && path ? `<div class="convert-outcome-actions">
+            <button type="button" id="convert-open" class="primary" data-path="${esc(path)}">${icon('folder')}${result?.runnable ? t('Open converted model') : t('Inspect converted weights')}</button>
+            <button type="button" id="convert-new">${t('Convert another model')}</button>
+          </div>` : ''}
+          ${active ? `<button type="button" id="convert-cancel" ${job.cancel_requested || cancelling ? 'disabled' : ''}>${t(job.cancel_requested || cancelling ? 'Cancelling conversion' : 'Cancel conversion')}</button>` : ''}
         </div>
-        ${active ? `<progress aria-label="${esc(t('Conversion progress'))}" ${Number.isFinite(done) && total > 0 ? `value="${done}" max="${total}"` : ''}></progress>` : ''}
-        ${active && Number.isFinite(done) && total > 0 ? `<p class="caption">${done.toLocaleString(window.NWLI18n?.locale)} / ${total.toLocaleString(window.NWLI18n?.locale)}</p>` : ''}
+        ${active ? `<div class="convert-progress"><progress aria-label="${esc(t('Conversion progress'))}" ${known ? `value="${done}" max="${total}"` : ''}></progress>
+          ${percent ? `<span aria-hidden="true">${esc(percent)}</span>` : ''}
+        </div><p class="caption">${t('You can leave this page while the copy is being created.')}</p>` : ''}
         ${statusError ? `<div class="callout warning" role="alert"><p>${notice(statusError)}</p>
           ${active ? `<button type="button" id="convert-retry">${t('Retry status')}</button>` : ''}
         </div>` : ''}
-        ${warnings.length ? `<ul class="convert-notes">${warnings.map(warning => `<li>${notice(warning)}</li>`).join('')}</ul>` : ''}
+        ${warnings.length ? details('result-details', t('Conversion details'), `<ul class="convert-notes">${warnings.map(warning => `<li>${notice(warning)}</li>`).join('')}</ul>`) : ''}
       </div>
     </section>`;
   }
 
+  function formError(area, heading) {
+    return error && errorArea === area
+      ? `<div id="convert-${area}-error" class="callout warning" role="alert" tabindex="-1"><strong>${heading}</strong><p>${notice(error)}</p></div>` : '';
+  }
+
   function review(blocked) {
-    if (!plan) return `<div class="convert-placeholder"><span class="convert-symbol">${icon('layers')}</span>
-      <p>${t('Check the source to see its format, storage needs, and runtime readiness.')}</p></div>`;
     const estimates = formatBytes(plan.output_bytes ?? plan.estimated_output_bytes);
     const free = formatBytes(plan.free_bytes ?? catalog?.free_bytes);
     const dependencies = listItems(plan.dependencies);
     const warnings = listItems(plan.warnings);
-    return `<dl class="convert-facts">
-      <div><dt>${t('Source format')}</dt><dd>${esc(plan.format || "\u2014")}</dd></div>
-      ${estimates ? `<div><dt>${t('Estimated output size')}</dt><dd>${esc(estimates)}</dd></div>` : ''}
-      ${free ? `<div><dt>${t('Available disk space')}</dt><dd>${esc(free)}</dd></div>` : ''}
-      <div><dt>${t('After conversion')}</dt><dd>${plan.can_convert ? (plan.runnable ? t('Editable weights and local model execution') : t('Editable weights for inspection')) : "\u2014"}</dd></div>
-    </dl>
-    ${plan.reason || !plan.can_convert ? `<div class="callout warning" role="status"><p>${notice(plan.reason || 'This source cannot be converted.')}</p></div>` : ''}
-    ${dependencies.length ? `<p class="caption">${t('Optional local dependencies')}</p><ul class="convert-notes">${dependencies.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}
-    ${warnings.length ? `<ul class="convert-notes">${warnings.map(item => `<li>${notice(item)}</li>`).join('')}</ul>` : ''}
-    ${plan.can_convert ? `<form id="convert-run-form" class="convert-form">
-      <label for="convert-destination">${t('New folder name')}
-        <input id="convert-destination" name="destination" type="text" required maxlength="96" value="${esc(destination)}" ${blocked ? 'disabled' : ''}>
-      </label>
-      <p class="caption">${t('The converted copy will be saved in the models directory. Keep the original to reproduce results.')}</p>
-      <button type="submit" class="primary" id="convert-start" ${blocked ? 'disabled' : ''}>${icon('down')}${t('Convert weights')}</button>
-    </form>` : ''}`;
+    const title = !plan.can_convert ? t('This source cannot be converted.') :
+      plan.runnable ? t('Ready to convert') : t('Weight editing only');
+    const note = !plan.can_convert ? (plan.reason ? notice(plan.reason) : '') :
+      plan.runnable ? t('The copy can run prompts and support weight experiments.') :
+        t('You can inspect and edit the copy. Local inference is unavailable for this source.');
+    const buttonTitle = pending ? t('Starting conversion…') : t('Convert weights');
+    return `<section class="panel" aria-labelledby="convert-review-heading">
+      <div class="panel-head"><h2 id="convert-review-heading" tabindex="-1">${t('Conversion plan')}</h2></div>
+      <div class="panel-body">
+        <div class="convert-readiness ${plan.can_convert && plan.runnable ? 'ready' : 'limited'}" role="status">
+          ${icon(plan.can_convert && plan.runnable ? 'check' : 'info')}
+          <div><strong>${title}</strong>${note ? `<p>${note}</p>` : ''}</div>
+        </div>
+        <dl class="convert-facts">
+          ${estimates ? `<div><dt>${t('Estimated output size')}</dt><dd>${esc(estimates)}</dd></div>` : ''}
+          ${free ? `<div><dt>${t('Available disk space')}</dt><dd>${esc(free)}</dd></div>` : ''}
+        </dl>
+        ${plan.can_convert ? `<form id="convert-run-form" class="convert-form">
+          <label for="convert-destination">${t('New folder name')}
+            <input id="convert-destination" name="destination" type="text" required maxlength="96" value="${esc(destination)}" ${blocked ? 'disabled' : ''}>
+          </label>
+          <p class="caption">${t('The copy goes into the models directory. The source stays intact.')}</p>
+          ${formError('output', t('Could not start conversion'))}
+          <button type="submit" class="primary" id="convert-start" ${blocked || !destination.trim() ? 'disabled' : ''}>${icon('down')}${buttonTitle}</button>
+        </form>` : ''}
+        ${plan.format || dependencies.length || warnings.length ? details('plan-details', t('Conversion details'), `
+          ${plan.format ? `<p class="caption">${t('Source format')} <code>${esc(plan.format)}</code></p>` : ''}
+          ${dependencies.length ? `<p class="caption">${t('Optional local dependencies')}</p><ul class="convert-notes">${dependencies.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}
+          ${warnings.length ? `<ul class="convert-notes">${warnings.map(item => `<li>${notice(item)}</li>`).join('')}</ul>` : ''}
+        `) : ''}
+      </div>
+    </section>`;
   }
 
   function view() {
     const sources = Array.isArray(catalog?.sources) ? catalog.sources : [];
+    const counts = new Map();
+    for (const item of sources) {
+      const name = item.source.split('/').pop();
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
     const available = Array.isArray(catalog?.dtypes) && catalog.dtypes.length ? catalog.dtypes : ['float16', 'float32'];
-    const blocked = pending || (job && !stopped(job));
+    const active = !!job && !stopped(job);
     return `<div class="convert-page">
       <header class="convert-heading">
         <h1>${t('Convert a model')}</h1>
-        <p>${t('Turn a local GGUF or supported packed SafeTensors checkpoint into a separate floating-point copy you can edit.')}</p>
+        <p>${t('Make an editable copy of a local GGUF or quantized SafeTensors model.')}</p>
       </header>
       ${outcome()}
-      <div class="convert-grid">
+      ${!active && job?.status !== 'succeeded' ? `<div class="convert-grid ${plan ? 'with-plan' : ''}">
         <section class="panel" aria-labelledby="convert-source-heading">
           <div class="panel-head"><h2 id="convert-source-heading">${t('Source checkpoint')}</h2>
-            <button id="convert-refresh" class="small ghost" type="button" ${reading || blocked ? 'disabled' : ''}>${icon('refresh')}${t('Refresh sources')}</button></div>
+            <button id="convert-refresh" class="small ghost" type="button" ${reading || pending ? 'disabled' : ''}>${icon('refresh')}${t('Refresh sources')}</button></div>
           <div class="panel-body">
             ${reading ? `<p class="caption" role="status">${t('Looking for local sources...')}</p>` : ''}
-            ${sources.length ? `<label for="convert-pick">${t('Discovered sources')}
-              <select id="convert-pick" ${blocked ? 'disabled' : ''}>
+            ${sources.length ? `<label for="convert-pick">${t('Choose a model from your library')}
+              <select id="convert-pick" ${pending ? 'disabled' : ''}>
                 <option value="">${t('Choose a local source')}</option>
-                ${sources.map(item => `<option value="${esc(item.source)}" ${item.source === source ? 'selected' : ''}>${esc(item.source)} (${esc(item.format)})${item.supported === false ? ` — ${t('Check support')}` : ''}</option>`).join('')}
+                ${sources.map(item => {
+                  const name = item.source.split('/').pop();
+                  const label = counts.get(name) > 1 ? item.source : name;
+                  return `<option value="${esc(item.source)}" ${item.source === source ? 'selected' : ''}>${esc(label)} (${esc(item.format)})${item.supported === false ? ` · ${t('Check support')}` : ''}</option>`;
+                }).join('')}
               </select></label>` : (!reading && catalog ? `<p class="caption">${t('No sources found. Enter a path below or add the checkpoint to the models directory and refresh.')}</p>` : '')}
             <form id="convert-check-form" class="convert-form">
-              <label for="convert-source">${t('Source path in the models directory')}
+              <label for="convert-source">${t(sources.length ? 'Or enter a source path' : 'Source path in the models directory')}
                 <input id="convert-source" name="source" type="text" value="${esc(source)}" maxlength="1024" required autocomplete="off" spellcheck="false"
-                  placeholder="model.gguf" ${blocked ? 'disabled' : ''}>
+                  placeholder="team/model.gguf" aria-describedby="convert-path-help" ${pending ? 'disabled' : ''}>
               </label>
-              <label for="convert-dtype">${t('Output precision')}
-                <select id="convert-dtype" ${blocked ? 'disabled' : ''}>
-                  ${available.map(item => `<option value="${esc(item)}" ${dtype === item ? 'selected' : ''}>${esc(item)} — ${item === 'float32' ? t('Higher precision, larger file') : t('Smaller file')}</option>`).join('')}
-                </select>
-              </label>
-              <button id="convert-check" type="submit" ${blocked ? 'disabled' : ''}>${icon('search')}${pending && !plan ? t('Checking source...') : t('Check source')}</button>
+              <p class="caption" id="convert-path-help">${t('Use a path relative to the models directory.')}</p>
+              ${details('options', t('Output precision') + ` <code>${esc(dtype)}</code>`, `
+                <label for="convert-dtype">${t('Output precision')}
+                  <select id="convert-dtype" ${pending ? 'disabled' : ''}>
+                    ${available.map(item => `<option value="${esc(item)}" ${dtype === item ? 'selected' : ''}>${esc(item)} — ${item === 'float32' ? t('Higher precision, larger file') : t('Smaller file')}</option>`).join('')}
+                  </select>
+                </label>`)}
+              ${formError('source', t('Could not check this source'))}
+              <button id="convert-check" class="${plan?.can_convert ? '' : 'primary'}" type="submit" ${pending || !source.trim() ? 'disabled' : ''}>${icon('search')}${pending && !plan ? t('Checking source...') : plan ? t('Check again') : t('Check source')}</button>
             </form>
             ${catalogError ? `<p class="caption" role="alert">${notice(catalogError)}</p>` : ''}
           </div>
         </section>
-        <section class="panel" aria-labelledby="convert-review-heading">
-          <div class="panel-head"><h2 id="convert-review-heading">${t('Conversion plan')}</h2></div>
-          <div class="panel-body">
-            ${review(blocked)}
-            ${error ? `<div class="callout warning" role="alert"><p>${notice(error)}</p></div>` : ''}
-          </div>
-        </section>
-      </div>
+        ${plan ? review(pending) : ''}
+      </div>` : ''}
       <div class="convert-footnote">
         ${icon('info')}<p>${t('Conversion expands the values stored in the source. Quantization has already discarded information from the original floating-point model.')}</p>
       </div>
@@ -259,7 +315,7 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
 
   function bind() {
     const $ = id => document.getElementById('convert-' + id);
-    if (!$('check-form')) return;
+    if (!document.querySelector('.convert-page')) return;
     if (!recovered) {
       recovered = true;
       const id = sessionStorage.getItem(storageKey);
@@ -268,38 +324,51 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
         void track(id);
       }
     }
-    $('refresh').onclick = readSources;
+    if ($('refresh')) $('refresh').onclick = readSources;
     if ($('pick')) $('pick').onchange = event => {
       if (event.target.value) applySource(event.target.value);
       refresh();
     };
-    $('source').oninput = event => {
+    if ($('source')) $('source').oninput = event => {
       source = event.target.value;
-      if (!plan && !error) return;
+      if (!plan && !error) {
+        $('check').disabled = !source.trim();
+        return;
+      }
       applySource(source);
       refresh();
     };
-    $('dtype').onchange = event => {
+    if ($('dtype')) $('dtype').onchange = event => {
       dtype = event.target.value;
       applySource(source);
       refresh();
     };
-    $('check-form').onsubmit = event => {
+    if ($('check-form')) $('check-form').onsubmit = event => {
       event.preventDefault();
       void inspect();
     };
-    if ($('destination')) $('destination').oninput = event => { destination = event.target.value; };
+    if ($('destination')) $('destination').oninput = event => {
+      destination = event.target.value;
+      $('start').disabled = !destination.trim();
+    };
     if ($('run-form')) $('run-form').onsubmit = event => {
       event.preventDefault();
       void convert();
     };
-    if ($('cancel')) $('cancel').onclick = async event => {
-      event.target.disabled = true;
+    if ($('cancel')) $('cancel').onclick = async () => {
+      const id = job.id;
+      cancelling = true;
+      refresh();
       try {
-        await api('/import/jobs/' + encodeURIComponent(job.id) + '/cancel', {});
-        schedule(job.id);
+        await api('/import/jobs/' + encodeURIComponent(id) + '/cancel', {});
+        if (job?.id === id && !stopped(job)) {
+          job.cancel_requested = true;
+          schedule(id);
+        }
       } catch (e) {
         statusError = e.message;
+      } finally {
+        cancelling = false;
         refresh();
       }
     };
@@ -308,7 +377,14 @@ window.NWLConvert = function ({api, state, esc, icon, render, toast, action, ope
       const path = event.currentTarget.dataset.path;
       void action(t('Opening converted model...'), () => openModel(path));
     };
-    if (!catalog && !reading && !catalogError) void readSources();
+    if ($('new')) $('new').onclick = () => {
+      applySource('');
+      suggested = '';
+      destination = '';
+      refresh();
+      focus('source');
+    };
+    if ($('refresh') && !catalog && !reading && !catalogError) void readSources();
   }
 
   return {view, bind, choose};

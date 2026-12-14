@@ -24,7 +24,16 @@
   align-content: start;
   gap: var(--gap-4);
   min-width: 0;
-  padding: var(--gap-5);
+  padding: clamp(var(--gap-3), 2vw, var(--gap-5));
+}
+.exact-section .atlas-copy,
+.exact-section .caption {
+  max-inline-size: 74ch;
+}
+.exact-section :is(.atlas-actions button, .atlas-field input, .atlas-field select),
+.exact-library :is(button, select),
+.exact-status button {
+  min-block-size: 40px;
 }
 .exact-coverage,
 .exact-start {
@@ -134,15 +143,71 @@
   gap: var(--gap-3);
   min-width: 0;
 }
+.exact-form > .atlas-actions,
+.exact-coordinate > .atlas-actions {
+  align-items: center;
+}
 .exact-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
   gap: var(--gap-3);
   align-items: end;
 }
+.exact-budget {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--gap-2);
+  padding: var(--gap-3);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: var(--raised);
+}
+.exact-budget h3,
+.exact-result-heading h3 {
+  margin: 0;
+}
+#exact-budget {
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--gap-2);
+}
+.exact-budget-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+  gap: var(--gap-2) var(--gap-3);
+  margin: 0;
+}
+.exact-budget-facts > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.exact-budget-facts dt,
+.exact-budget-note {
+  color: var(--muted);
+  font-size: var(--caption);
+}
+.exact-budget-facts dd {
+  margin: 0;
+  font-size: var(--body);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.exact-budget-note {
+  margin: 0;
+}
+.exact-budget-warning {
+  color: var(--warn);
+}
 .exact-disclosure {
   border-block: 1px solid var(--line-soft);
   padding-block: var(--gap-2);
+}
+.exact-disclosure > summary,
+.exact-example > summary,
+.exact-observations summary {
+  min-block-size: 32px;
+  padding-block: var(--gap-1);
+  align-content: center;
 }
 .exact-disclosure > :not(summary) {
   margin-block-start: var(--gap-3);
@@ -195,6 +260,16 @@
   border-top: 1px solid var(--line);
   padding-block-start: var(--gap-3);
 }
+.exact-result-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+#exact-filters-changed[hidden] {
+  display: none;
+}
 .exact-hits,
 .exact-observations {
   display: grid;
@@ -209,6 +284,12 @@
 }
 .exact-coordinate > code {
   overflow-wrap: anywhere;
+}
+.exact-coordinate-summary {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
 }
 .exact-observations details {
   padding: var(--gap-2) var(--gap-3);
@@ -254,6 +335,8 @@
   .exact-section { padding: var(--gap-3) }
   .exact-start { grid-template-columns: minmax(0, 1fr) }
   .exact-number { justify-content: start }
+  .exact-form > .atlas-actions > .primary { flex: 1 0 100% }
+  .exact-budget-facts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .exact-observations summary { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) }
   .exact-observations summary > .caption { grid-row: 2; grid-column: 1 / -1 }
   .exact-layer-list li { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) }

@@ -461,5 +461,124 @@ window.NWLI18n.register('exact', {
   'nonfloating or read only': ['부동소수점이 아니거나 읽기 전용', '非浮動小数点型または読み取り専用', '非浮点数或只读', 'Valor no flotante o de solo lectura'],
   'empty parameter': ['비어 있는 파라미터', '空のパラメーター', '空参数', 'Parámetro vacío'],
   'unsupported parameter layout': ['지원하지 않는 파라미터 구조', '未対応のパラメーター配置', '不支持的参数布局', 'Disposición de parámetros sin compatibilidad'],
-  'overlapping parameter views': ['파라미터 저장 영역이 겹침', 'パラメーターのビューが重複', '参数视图重叠', 'Vistas de parámetros superpuestas']
+  'overlapping parameter views': ['파라미터 저장 영역이 겹침', 'パラメーターのビューが重複', '参数视图重叠', 'Vistas de parámetros superpuestas'],
+  'See what changes when you set a single weight to zero. Start with examples of the behavior you want to study.': [
+    '가중치 하나를 0으로 바꿨을 때 달라지는 점을 확인합니다. 살펴볼 행동의 예시부터 준비하세요.',
+    '重みを一つだけゼロにしたときの変化を調べます。まず調べたい動作の例を用意してください。',
+    '查看单个权重置零后发生的变化。先准备想研究的行为示例。',
+    'Mide qué cambia al poner un solo peso en cero. Empieza con ejemplos del comportamiento que quieras estudiar.'
+  ],
+  'Cancel queued analysis': ['대기 중인 분석 취소', '待機中の解析をキャンセル', '取消排队的分析', 'Cancelar análisis en cola'],
+  'Choose an example preset or enter your own prompts and target continuations.': [
+    '예시 모음을 선택하거나 프롬프트와 목표 후속 텍스트를 직접 입력하세요.',
+    '例のプリセットを選ぶか、プロンプトと目標の続きのテキストを入力してください。',
+    '请选择示例预设，或自行输入提示词和目标续写。',
+    'Elige un conjunto de ejemplos o introduce tus propios prompts y continuaciones objetivo.'
+  ],
+  'Run preview': ['실행 규모 미리 보기', '実行規模の見積もり', '运行规模预览', 'Previsión de la ejecución'],
+  'Formulas only': ['수식 계산만 실행', '数式による計算のみ', '仅用公式计算', 'Solo fórmulas'],
+  'Maximum new cases': ['최대 신규 조합 수', '新規件数の上限', '新增组合数上限', 'Máximo de casos nuevos'],
+  'Depends on selected tensor': ['선택한 텐서에 따라 달라짐', '選択するテンソルによって変わります', '取决于所选张量', 'Depende del tensor seleccionado'],
+  'Raw score data': ['점수 데이터 예상 크기', 'スコアデータの見積容量', '分数数据估算大小', 'Espacio estimado para puntuaciones'],
+  'Raw score data could exceed the available disk space ({size}). Use a smaller scope or free space before starting.': [
+    '점수 데이터가 사용 가능한 디스크 공간({size})을 초과할 수 있습니다. 범위를 줄이거나 공간을 확보한 뒤 시작하세요.',
+    'スコアデータがディスクの空き容量（{size}）を超える可能性があります。実行前に範囲を狭めるか、空き容量を確保してください。',
+    '分数数据可能超出可用磁盘空间（{size}）。请缩小运行范围或释放空间后再开始。',
+    'Las puntuaciones podrían superar el espacio libre en disco ({size}). Reduce el alcance o libera espacio antes de iniciar.'
+  ],
+  'Time depends on the model and examples. Use a small run to measure speed.': [
+    '실행 시간은 모델과 예시에 따라 달라집니다. 작은 범위로 실행해 속도를 확인할 수 있습니다.',
+    '所要時間はモデルと例によって変わります。まず少ない件数で実行速度を測れます。',
+    '耗时取决于模型和示例。可以先运行少量组合测算速度。',
+    'El tiempo depende del modelo y de los ejemplos. Ejecuta un conjunto pequeño para medir la velocidad.'
+  ],
+  'One case combines one weight and one example. Storage excludes bookkeeping.': [
+    '한 조합은 가중치 하나와 예시 하나입니다. 추가 기록 공간은 예상 크기에 포함되지 않습니다.',
+    '1 件は重み一つと例一つの組み合わせです。管理データ用の容量は別に必要です。',
+    '每个组合对应一个权重和一个示例。估算大小不含管理数据。',
+    'Cada caso combina un peso y un ejemplo. Los datos de seguimiento requieren espacio adicional.'
+  ],
+  'Full coverage budgets {size} for raw scores. Actual storage depends on the results and their indexes.': [
+    '전체 점수 데이터는 {size}로 예상합니다. 실제 저장 크기는 결과와 인덱스에 따라 달라집니다.',
+    '全件のスコアデータは {size} の見積もりです。実際の容量は結果やインデックスによって変わります。',
+    '全部分数数据的估算大小为 {size}。实际存储占用取决于结果和索引。',
+    'La cobertura completa prevé {size} para las puntuaciones. El espacio real depende de los resultados y sus índices.'
+  ],
+  'Cross-checks add full model passes within this run.': [
+    '교차 검증을 위해 이번 실행에서 전체 모델을 추가로 실행합니다.',
+    '照合のため、この実行ではモデル全体の追加順伝播が発生します。',
+    '交叉验证会在本次运行中增加完整的模型前向传播。',
+    'En esta ejecución, las verificaciones añaden pasadas completas del modelo.'
+  ],
+  'Save up to the chosen limit and continue later.': [
+    '선택한 건수까지 저장한 뒤 나중에 이어서 실행할 수 있습니다.',
+    '指定した件数まで保存し、後で続きを実行できます。',
+    '保存到指定数量后，可以稍后继续。',
+    'Guarda hasta el límite indicado y continúa más adelante.'
+  ],
+  'Search saved measurements by behavior, tensor, or coordinate.': [
+    '저장한 결과를 행동, 텐서 또는 좌표로 검색합니다.',
+    '保存済みの測定結果を、動作、テンソル、座標で検索できます。',
+    '按行为、张量或坐标搜索已保存的结果。',
+    'Busca en los resultados guardados por comportamiento, tensor o coordenada.'
+  ],
+  'Uses the full-model result when a paired check is available.': [
+    '교차 검증을 한 조합은 전체 모델로 측정한 값을 사용합니다.',
+    '全体モデルで照合済みの組み合わせには、その測定結果を使います。',
+    '存在配对验证时，使用完整模型的测量结果。',
+    'Usa el resultado del modelo completo cuando hay una verificación emparejada.'
+  ],
+  'Uses the first saved result for each weight and example.': [
+    '가중치와 예시 조합별로 처음 저장된 결과를 사용합니다.',
+    '重みと例の組み合わせごとに、最初に保存した結果を使います。',
+    '使用每个权重与示例组合最初保存的结果。',
+    'Usa el primer resultado guardado de cada combinación de peso y ejemplo.'
+  ],
+  'Searches results calculated using an exact formula.': [
+    '정확한 수식으로 계산한 결과를 검색합니다.',
+    '厳密な数式で計算した結果を検索します。',
+    '搜索通过精确公式计算的结果。',
+    'Busca resultados calculados con una fórmula exacta.'
+  ],
+  'Searches full forwards, layer replays, and independent batches.': [
+    '전체 순전파, 변경한 층부터 재실행, 독립 개입 배치로 측정한 결과를 검색합니다.',
+    '全体の順伝播、変更層からの再実行、独立介入のバッチによる測定結果を検索します。',
+    '搜索完整前向传播、从修改层重跑和独立干预批次得到的结果。',
+    'Busca resultados de pasadas completas, reejecuciones desde una capa y lotes independientes.'
+  ],
+  'Requires a paired full-model check on each included example.': [
+    '검색에 포함할 각 예시에 대응하는 전체 모델 교차 검증이 필요합니다.',
+    '検索対象に含める各例について、モデル全体での照合結果が必要です。',
+    '纳入搜索的每个示例都必须有配对的完整模型验证。',
+    'Exige una verificación con el modelo completo para cada ejemplo incluido.'
+  ],
+  'Shows paired results that point in opposite directions outside the neutral tolerance.': [
+    '두 결과의 변화량이 모두 중립 허용 범위를 벗어나고, 부호가 반대인 조합을 찾습니다.',
+    '中立の許容幅を超え、照合前後で変化の方向が逆になった組み合わせを表示します。',
+    '显示两次结果都超出中性容差且方向相反的配对组合。',
+    'Muestra pares con efectos en direcciones opuestas fuera de la tolerancia neutra.'
+  ],
+  'Finds recorded zero changes on the selected examples.': [
+    '선택한 예시에서 변화량이 0으로 기록된 결과를 찾습니다.',
+    '選択した例で変化量ゼロと記録された結果を探します。',
+    '查找所选示例中记录的零变化结果。',
+    'Busca cambios con valor cero registrados en los ejemplos seleccionados.'
+  ],
+  'Reset search filters': ['검색 필터 초기화', '検索フィルターをリセット', '重置搜索筛选', 'Restablecer filtros'],
+  'Filters changed. Search again to update these results.': [
+    '필터가 바뀌었습니다. 다시 검색하면 결과가 갱신됩니다.',
+    'フィルターが変更されました。再検索すると結果が更新されます。',
+    '筛选条件已更改。请重新搜索以更新结果。',
+    'Los filtros cambiaron. Vuelve a buscar para actualizar los resultados.'
+  ],
+  'Review filters': ['필터 확인', 'フィルターを確認', '检查筛选条件', 'Revisar filtros'],
+  'Use all saved evidence': ['저장된 근거 모두 사용', '保存済みの結果をすべて使う', '使用全部已保存证据', 'Usar toda la evidencia guardada'],
+  'The signed score shows the strongest matching example. Open a weight to see what happened on each input.': [
+    '부호가 붙은 점수는 조건에 맞는 예시 중 가장 큰 변화를 표시합니다. 가중치를 열면 입력별 결과를 확인할 수 있습니다.',
+    '符号付きスコアは、条件に合った例での最大の変化を示します。重みを開くと入力ごとの結果を確認できます。',
+    '带符号的分数展示匹配示例中最大的变化。打开权重可查看每个输入对应的结果。',
+    'La puntuación con signo muestra el mayor cambio entre los ejemplos que coinciden. Abre un peso para ver el resultado de cada entrada.'
+  ],
+  '{n} paired checks': ['교차 검증 {n}건', '照合 {n} 件', '配对验证 {n} 次', '{n} verificaciones emparejadas'],
+  '{done} of {total} examples have evidence': ['예시 {total}개 중 {done}개에 근거 있음', '全 {total} 例中 {done} 例に測定結果あり', '共 {total} 个示例，其中 {done} 个有证据', '{done} de {total} ejemplos con evidencia']
 });

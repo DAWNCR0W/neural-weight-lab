@@ -27,6 +27,14 @@ window.NWLAtlasAnalysis = function ({esc, count, signed, magnitude, coordinate, 
     const compute = report.execution?.compute_dtype || report.execution?.dtype;
     const tokenChanges = list(points[index].token_changes);
     return `<div class="atlas-dose-report">
+      <div class="atlas-dose-heading"><div>
+        <strong>${reversal ? t("Measured direction changed") : t("Measured response")}</strong>
+        <p class="caption">${reversal ?
+          t('The target score changed sign between {start} and {end} reduction.',
+            {start:percent(reversal.start_fraction), end:percent(reversal.end_fraction)}) :
+          t("Each point shows what happened when this weight was reduced toward zero.")}</p>
+        </div>${compute ? `<span class="badge neutral">${esc(compute)}</span>` : ''}</div>
+      <div class="atlas-curve-selectors">
       ${report.weights.length > 1 ? `<label>${t("Measured weight")}<select id="atlas-dose-weight">
         ${report.weights.map((w, i) => option(i, coordinate(w), report.weights.indexOf(matching))).join('')}
       </select></label>` : ''}
@@ -35,18 +43,15 @@ window.NWLAtlasAnalysis = function ({esc, count, signed, magnitude, coordinate, 
           (selected(list(report.examples), c.example_index, 0)?.group || t("Example")) + ' · ' + (c.example_index + 1),
           curve.example_index)).join('')}</select></label>` :
         `<p class="caption">${t('Example {n}', {n:curve.example_index + 1})}${example?.group ? ' · ' + esc(example.group) : ''}</p>`}
+      </div>
       ${example ? `<details data-disclosure="atlas-dose-example-evidence"><summary>${t("Prompt and target")}</summary>
         <p class="atlas-dose-prompt">${esc(example.prompt)}<mark>${esc(example.target)}</mark></p></details>` : ''}
-      <div class="atlas-dose-heading"><div>
-        <strong>${reversal ? t("Measured direction changed") : t("Measured response")}</strong>
-        <p class="caption">${reversal ?
-          t('The target score changed sign between {start} and {end} reduction.',
-            {start:percent(reversal.start_fraction), end:percent(reversal.end_fraction)}) :
-          t("Each point shows what happened when this weight was reduced toward zero.")}</p>
-        </div>${compute ? `<span class="badge neutral">${esc(compute)}</span>` : ''}</div>
-      <div class="atlas-dose-legend" aria-hidden="true"><span>${t("Direct measurement")}</span>
-        ${points.some(p => p.fraction > 0 && Number.isFinite(p.local_linear_delta)) ? `<span>${t("Local linear estimate")}</span>` : ''}</div>
-      <canvas id="atlas-dose-chart" class="atlas-dose-chart" aria-hidden="true"></canvas>
+      <figure class="atlas-dose-figure">
+        <div class="atlas-dose-legend" aria-hidden="true"><span>${t("Direct measurement")}</span>
+          ${points.some(p => p.fraction > 0 && Number.isFinite(p.local_linear_delta)) ? `<span>${t("Local linear estimate")}</span>` : ''}</div>
+        <canvas id="atlas-dose-chart" class="atlas-dose-chart" aria-hidden="true"></canvas>
+        <figcaption class="caption">${t('Weight reduction runs from left to right. Select a reduction to inspect its score.')}</figcaption>
+      </figure>
       <label class="atlas-field">${t("Measured reduction")}<select id="atlas-dose-point">
         ${points.map((p, i) => option(i, percent(p.fraction) + (i === 0 ? ' · ' + t('original') : p.fraction === 1 ? ' · ' + t('weight removed') : ''), index)).join('')}
       </select></label>
@@ -183,7 +188,7 @@ window.NWLAtlasAnalysis = function ({esc, count, signed, magnitude, coordinate, 
       const low = Math.min(0, ...ys), high = Math.max(0, ...ys);
       const range = high - low || 1;
       const min = low - range * .1, max = high + range * .1;
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = `${styles.getPropertyValue('--caption').trim() || '13px'} ui-monospace, monospace`;
       const ticks = [low, 0, high].filter((value, i, all) => all.indexOf(value) === i);
       const labels = ticks.map(tick => {
         const size = Math.abs(tick);

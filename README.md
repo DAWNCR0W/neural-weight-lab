@@ -34,7 +34,9 @@ On Windows PowerShell, use `.venv\Scripts\Activate.ps1` for activation. The UI s
 2. Drag the slider or enter `0.50` in **Trial value**. Check the winning token and its probability. **Compare text** generates paired continuations.
 3. Read **Where else does it matter?** before applying. **Apply 1 weight** changes this session. **Undo this edit** restores the previous value. Use **Export** to keep changes.
 
-Already know a tensor? Go to **Weights**, select a cell and choose **Try in studio**. For a wider search, **Experiments → Weight atlas** can index every stored coordinate, distinguish estimates from finite interventions and resume partial work. [Studio walkthrough](docs/why-edit-this-weight.md) · [Atlas and CLI](docs/workbench-reference.md#map-every-weight)
+Open **Quick search** with `⌘K` or `Ctrl+K`. Enter a tool or tensor name, or paste `head.weight[13, 1]` in the demo to select that cell. Choose **Try in studio** to test it.
+
+For a wider search, **Experiments → Weight atlas** can index every stored coordinate, distinguish estimates from finite interventions and resume partial work. [Studio walkthrough](docs/why-edit-this-weight.md) · [Atlas and CLI](docs/workbench-reference.md#map-every-weight)
 
 ## A real example
 

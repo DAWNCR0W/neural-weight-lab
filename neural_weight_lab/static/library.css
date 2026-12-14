@@ -29,6 +29,7 @@
 }
 .library-mode button {
   background: transparent;
+  min-height: 40px;
 }
 .library-mode button[aria-pressed="true"] {
   background: var(--accent-dark);
@@ -66,6 +67,24 @@
   gap: var(--gap-4);
   padding: var(--gap-5);
 }
+.library-workspace {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--gap-4);
+}
+.library-workspace .library-main-pane {
+  min-width: 0;
+}
+@media (min-width: 1260px) {
+  .library-workspace.library-has-transfers {
+    grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 24rem);
+  }
+  .library-workspace > .library-transfers {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
 .library-section > div > h2 { margin-block-end: var(--gap-1) }
 .library-form-row {
   display: flex;
@@ -82,6 +101,16 @@
   min-width: 0;
   max-width: 100%;
   margin-block-start: var(--gap-1);
+}
+.library-form-row .primary { min-height: 40px }
+.library-filter {
+  padding-block-end: var(--gap-3);
+  border-block-end: 1px solid var(--line-soft);
+}
+.library-filter label:first-child { flex: 1 1 17rem }
+.library-filter label:last-child { flex: 0 1 12rem }
+.library-result-count {
+  margin-block-end: var(--gap-2);
 }
 .library-disclosure {
   border-block-end: 1px solid var(--line-soft);
@@ -125,6 +154,9 @@
 .library-facts .library-destination {
   flex-basis: 100%;
 }
+.library-facts .library-commit {
+  flex-basis: 17rem;
+}
 .library-facts dt { color: var(--muted); font-size: var(--caption) }
 .library-facts dd { font-weight: 620; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
 .library-list,
@@ -135,6 +167,14 @@
 .library-results {
   display: grid;
   gap: var(--gap-2);
+}
+.library-results-heading {
+  display: grid;
+  gap: var(--gap-1);
+}
+.library-results-heading + button { justify-self: start }
+.library-results strong {
+  unicode-bidi: isolate;
 }
 .library-results ul,
 .library-transfers ul {
@@ -168,6 +208,25 @@
   border-block-end: 1px solid var(--line-soft);
 }
 .library-model-row > :is(button, .library-actions) { justify-self: end }
+.library-model-row button,
+.library-actions button {
+  min-height: 32px;
+}
+.library-model-row .library-location {
+  margin-block-start: var(--gap-1);
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.library-location summary { min-height: 24px; line-height: 1.65 }
+.library-location :is(code, .caption) {
+  display: block;
+  margin-block-start: var(--gap-1);
+}
+.library-model-row.library-in-use {
+  padding-inline: var(--gap-3);
+  background: var(--accent-dark);
+  border-radius: var(--curve);
+}
 .library-row-body > code {
   display: block;
   margin-block-start: var(--gap-1);
@@ -204,6 +263,10 @@
   padding: var(--gap-2) var(--gap-3);
   line-height: 1.55;
 }
+.library-transfer .library-heading > div {
+  min-width: 0;
+  max-width: 100%;
+}
 .library-empty,
 .library-open,
 .library-trash-confirm {
@@ -233,4 +296,5 @@
   .library-model-row { grid-template-columns: minmax(0, 1fr) }
   .library-model-row > :is(button, .library-actions) { justify-self: start }
   .library-transfer .library-heading { align-items: start }
+  .library-filter label:last-child { flex: 1 1 8rem }
 }

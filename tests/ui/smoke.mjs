@@ -210,7 +210,7 @@ try {
   window.eval(await fs.readFile(path.join(staticRoot, 'exact.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'studio.js'), 'utf8'));
-  for (const script of ['library.js','convert.js','assistant.js','app.js']) window.eval(await fs.readFile(path.join(staticRoot, script), 'utf8'));
+  for (const script of ['library.js','convert.js','assistant.js','routes.js','finder.js','app.js']) window.eval(await fs.readFile(path.join(staticRoot, script), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
   assert.ok($('.readiness-card'));
   assert.equal(window.document.querySelectorAll('.task-card').length,4);

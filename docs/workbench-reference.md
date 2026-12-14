@@ -18,6 +18,23 @@ Detailed installation, settings, command-line examples, and validation records f
 
 Advanced research tools are grouped by purpose. The workspace stores edits separately from the source checkpoint. Export and conversion create a distinct checkpoint. See [methods and research](methods-and-papers.md) for what each result measures.
 
+## Find a tool or weight
+
+Open **Quick search** in the sidebar or press `Ctrl+K` (Mac `Command+K`).
+Use the arrow keys and Enter to open a result. Escape closes the search.
+With a model open, search for `SVD`, `SAE` or `Exact analysis` to open a
+specific tool without running a job. A tensor name opens the grid. A full zero-based address
+such as `head.weight[13, 1]` in the demo selects the corresponding cell.
+The search reads local tensor names and shapes. Use **Weight atlas** to
+search by measured behavior. Browser Back and Forward navigate between
+tools within the current model session. Use **Undo** to reverse an edit.
+
+In **Weight studio**, check the summary above **Apply 1 weight**. It counts
+other prompts where the leading token changed and shows the largest change
+in target probability among those comparison prompts, including prompts
+where the leader stayed the same. Select it to see the individual rows.
+The first row is the main prompt and is excluded from the summary.
+
 ## Choose a language
 
 Use the globe in the top bar to switch between English, Korean, Japanese,

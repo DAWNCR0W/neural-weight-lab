@@ -121,15 +121,15 @@ window.NWLI18n.register('assistant', {
     "Proveedor local"
   ],
   "Sending shares this payload with the provider and may use your API quota.": [
-    "보내기를 누르면 아래 내용을 제공업체에 전달하며 API 사용량이 발생할 수 있습니다.",
-    "送信すると以下の内容がプロバイダーに共有され、API の利用枠を消費する場合があります。",
-    "发送后，下方内容将传给服务提供商，并可能消耗 API 配额。",
+    "보내기를 누르면 요청 내용을 제공업체에 전달하며 API 사용량이 발생할 수 있습니다.",
+    "送信するとリクエスト内容がプロバイダーに共有され、API の利用枠を消費する場合があります。",
+    "发送后，请求内容将传给服务提供商，并可能消耗 API 配额。",
     "Al enviar la solicitud, se compartirán estos datos con el proveedor y es posible que se consuma parte de tu cuota de API."
   ],
   "Sending delivers this payload to the configured local endpoint.": [
-    "실행을 누르면 설정한 로컬 주소로 아래 내용을 보냅니다.",
-    "実行すると、設定済みのローカルの接続先に以下の内容を送信します。",
-    "执行后，下方内容将发送到已配置的本地地址。",
+    "실행을 누르면 설정한 로컬 주소로 요청 내용을 보냅니다.",
+    "実行すると、設定済みのローカルの接続先にリクエスト内容を送信します。",
+    "执行后，请求内容将发送到已配置的本地地址。",
     "Al ejecutar la solicitud, estos datos se enviarán a la dirección local configurada."
   ],
   "Exact request body": [
@@ -226,7 +226,7 @@ window.NWLI18n.register('assistant', {
     "실험 초안 만들기",
     "実験の下書きを作る",
     "起草实验",
-    "Preparar un borrador del experimento"
+    "Diseñar un experimento"
   ],
   "Close AI assistant": [
     "AI 도우미 닫기",
@@ -455,5 +455,137 @@ window.NWLI18n.register('assistant', {
     "ワークベンチのサーバーに接続できませんでした。",
     "无法连接到工作台服务器。",
     "No se pudo conectar con el servidor del entorno de trabajo."
+  ],
+  "Choose a local service or a provider you have an API key for.": [
+    "로컬 서비스나 API 키를 보유한 제공업체를 선택하세요.",
+    "ローカルサービス、または API キーをお持ちのプロバイダーを選んでください。",
+    "请选择本地服务，或选择你已拥有 API 密钥的服务提供商。",
+    "Elige un servicio local o un proveedor para el que tengas una clave de API."
+  ],
+  "The provider uses your API account and may charge for requests.": [
+    "제공업체의 API 계정을 사용하므로 요청에 요금이 부과될 수 있습니다.",
+    "プロバイダーの API アカウントを使用するため、リクエストに料金がかかる場合があります。",
+    "请求会使用你的 API 账户，服务提供商可能会收费。",
+    "El proveedor utiliza tu cuenta de API y puede cobrar por las solicitudes."
+  ],
+  "Start an OpenAI-compatible service with the selected model installed before sending.": [
+    "선택한 모델을 설치한 뒤 OpenAI 호환 서비스를 실행하세요.",
+    "送信する前に、選択したモデルをインストールした OpenAI 互換サービスを起動してください。",
+    "发送前，请启动已安装所选模型的 OpenAI 兼容服务。",
+    "Antes de enviar, inicia un servicio compatible con OpenAI que tenga instalado el modelo seleccionado."
+  ],
+  "Where to run the assistant": [
+    "AI 실행 위치",
+    "アシスタントの実行先",
+    "选择助手运行位置",
+    "Dónde ejecutar el asistente"
+  ],
+  "Assistant model (optional)": [
+    "AI 모델 (선택)",
+    "アシスタントのモデル（任意）",
+    "助手模型（可选）",
+    "Modelo del asistente (opcional)"
+  ],
+  "Enter a key to send. You can preview without one.": [
+    "요청을 보낼 때만 API 키가 필요합니다. 미리보기에는 필요하지 않습니다.",
+    "API キーが必要なのは送信時です。プレビューはキーなしで確認できます。",
+    "发送时需要 API 密钥，预览时无需填写。",
+    "La clave de API solo es necesaria para enviar la solicitud. Puedes previsualizarla sin clave."
+  ],
+  "Local connection details": [
+    "로컬 연결 정보",
+    "ローカル接続の詳細",
+    "本地连接详情",
+    "Detalles de la conexión local"
+  ],
+  "For a different loopback port, set NWL_ASSISTANT_LOCAL_ORIGIN before starting the workbench.": [
+    "다른 로컬 포트를 사용하려면 작업 공간을 시작하기 전에 NWL_ASSISTANT_LOCAL_ORIGIN을 설정하세요.",
+    "別のループバックポートを使う場合は、ワークベンチを起動する前に NWL_ASSISTANT_LOCAL_ORIGIN を設定してください。",
+    "若要改用其他本地环回端口，请在启动工作台前设置 NWL_ASSISTANT_LOCAL_ORIGIN。",
+    "Para usar otro puerto local, configura NWL_ASSISTANT_LOCAL_ORIGIN antes de iniciar el entorno de trabajo."
+  ],
+  "Prompts measured: {count}": [
+    "실측한 문장 {count}개",
+    "測定したプロンプト：{count} 件",
+    "已实测提示词：{count} 条",
+    "Entradas medidas: {count}"
+  ],
+  "Leave this off to share only the weight coordinate and measured values.": [
+    "선택하지 않으면 가중치 좌표와 실측 수치만 공유합니다.",
+    "選択しない場合は、重みの座標と測定値だけを共有します。",
+    "不勾选此项时，仅共享权重坐标和实测数值。",
+    "Deja esta opción desactivada para compartir solo la coordenada del peso y los valores medidos."
+  ],
+  "Example: Change the predicted capital without changing an arithmetic answer.": [
+    "예: 산술 문제의 답을 유지하면서 수도 질문의 예측을 바꿔 보세요.",
+    "例：計算問題の答えはそのままで、首都を尋ねたときの予測を変える。",
+    "例如：改变模型对首都的预测，同时保持算术题的答案不变。",
+    "Ejemplo: cambiar la capital que predice el modelo y mantener su respuesta a una operación aritmética."
+  ],
+  "Destination": [
+    "전송 주소",
+    "送信先",
+    "发送地址",
+    "Destino"
+  ],
+  "Goal being shared": [
+    "전송할 실험 목표",
+    "共有する実験の目的",
+    "将共享的实验目标",
+    "Objetivo que se compartirá"
+  ],
+  "Measurements being shared: {count} prompts": [
+    "전송할 실측 결과 · 문장 {count}개",
+    "共有する測定結果：プロンプト {count} 件",
+    "将共享的实测结果：{count} 条提示词",
+    "Mediciones que se compartirán: {count} entradas"
+  ],
+  "Includes input, token and continuation text when available.": [
+    "수집된 입력 문장, 토큰, 이어쓰기 텍스트도 포함합니다.",
+    "記録されている場合は、入力、トークン、続きを示すテキストも含みます。",
+    "如有记录，也会包含输入、词元和续写文本。",
+    "Incluye los textos de entrada, los tokens y las continuaciones que estén disponibles."
+  ],
+  "Includes the weight coordinate and numeric results.": [
+    "가중치 좌표와 수치 결과를 포함합니다.",
+    "重みの座標と数値結果を含みます。",
+    "包含权重坐标和数值结果。",
+    "Incluye la coordenada del peso y los resultados numéricos."
+  ],
+  "Open the draft in Weight Studio to review and edit it before running the experiment.": [
+    "가중치 스튜디오에서 초안을 열어 검토하고 수정한 뒤 실험을 실행하세요.",
+    "重みスタジオで下書きを開き、内容を確認して必要な箇所を編集してから実験を実行してください。",
+    "请先在权重工作台中打开并检查、编辑草案，然后再运行实验。",
+    "Abre el borrador en el Estudio de pesos para revisarlo y editarlo antes de ejecutar el experimento."
+  ],
+  "Use the measured result in Weight Studio to verify this interpretation.": [
+    "가중치 스튜디오의 실측 결과와 대조해 이 설명을 확인하세요.",
+    "重みスタジオの測定結果と照らし合わせて、この説明を確認してください。",
+    "请对照权重工作台中的实测结果验证此解读。",
+    "Contrasta esta interpretación con el resultado medido en el Estudio de pesos."
+  ],
+  "Enter API key": [
+    "API 키 입력",
+    "API キーを入力",
+    "输入 API 密钥",
+    "Introducir clave de API"
+  ],
+  "Back to inputs": [
+    "입력으로 돌아가기",
+    "入力に戻る",
+    "返回输入",
+    "Volver a los datos"
+  ],
+  "Back to the measured result": [
+    "실측 결과로 돌아가기",
+    "測定結果に戻る",
+    "返回实测结果",
+    "Volver al resultado medido"
+  ],
+  "The preview stays on this workbench until you send the request.": [
+    "요청을 보내기 전에는 이 작업 공간에서만 미리보기를 볼 수 있습니다.",
+    "リクエストを送信するまでは、プレビューはこのワークベンチ内に留まります。",
+    "发送请求前，预览只保留在此工作台中。",
+    "La vista previa se queda en este entorno de trabajo hasta que envíes la solicitud."
   ]
 });

@@ -161,7 +161,7 @@ main()
   };
   window.document.write((await fs.readFile(path.join(root,'neural_weight_lab/static/index.html'),'utf8')).replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
   await loadLocales(window, path.join(root, 'neural_weight_lab/static'));
-  for (const filename of ['workflows.js','research-examples.js','evaluation-ui.js','research.js','influence.js','atlas-analysis.js','atlas.js','studio.js','library.js','convert.js','assistant.js','app.js']) window.eval(await fs.readFile(path.join(root,'neural_weight_lab/static',filename),'utf8'));
+  for (const filename of ['workflows.js','research-examples.js','evaluation-ui.js','research.js','influence.js','atlas-analysis.js','atlas.js','studio.js','library.js','convert.js','assistant.js','routes.js','finder.js','app.js']) window.eval(await fs.readFile(path.join(root,'neural_weight_lab/static',filename),'utf8'));
   await waitUntil(() => $('.task-grid'), 'workspace');
   click('[data-tab="explorer"]');await idle();
   assert.equal($('#expert-layer'),null);
@@ -563,6 +563,9 @@ main()
   assert.equal((await api('/patch')).edits.length,0);
   checks.push('native rank-three coordinates validate inline, preserve exact values, and support keyboard navigation across real matrix windows');
 
+  assert.equal($('[data-scope="cell"]').getAttribute('aria-pressed'),'true',
+    'A direct lookup keeps single-value editing across matrix windows');
+  click('[data-action="manual-scope"][data-scope="window"]');
   // A file selection is reversible even before the server receives the patch.
   await submit('[data-form="weight-preview"]');
   click('[data-action="weight-apply"]');await idle();

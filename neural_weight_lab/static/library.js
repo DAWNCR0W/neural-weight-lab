@@ -13,18 +13,24 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   const button = (key, label, attributes = '', style = '') =>
     '<button type="button" data-library="' + key + '" class="' + style + '" ' + attributes + '>' + label + '</button>';
   const available = () => state.tab === 'library';
-  const scope = () => String(state.server?.models_dir ?? '') + '/' + String(state.server?.session_id ?? '');
+  const modelsDir = () => String(state.server?.models_dir ?? '');
+  const scope = () => modelsDir() + '/' + String(state.server?.session_id ?? '');
   const disabled = expression => expression ? 'disabled' : '';
   let d, token = '', timer, visible = false;
 
   function reset() {
     clearTimeout(timer);
     token = '';
+    const saved = d?.directory === modelsDir() ? d : null;
     d = {
-      scope: scope(), pane: list(state.models).length ? 'local' : 'hub',
-      query: '', searchedQuery: '', matches: [], searchPending: false, hasSearched: false, searchSeq: 0, searchError: '',
+      scope: scope(), directory: modelsDir(), pane: saved?.pane ?? (list(state.models).length ? 'local' : 'hub'),
+      query: saved?.query ?? '', searchedQuery: saved?.publicResults ? saved.searchedQuery : '',
+      matches: saved?.publicResults ? saved.matches : [], searchPending: false,
+      hasSearched: Boolean(saved?.publicResults && saved.hasSearched), publicResults: Boolean(saved?.publicResults),
+      searchSeq: 0, searchError: '',
       repo: '', revision: 'main', gguf: '', plan: null, planPending: false, planSeq: 0, planError: '', tokenRevision: 0,
-      local: [], localPath: '', localPending: false, localError: '', confirmTrash: '', openPending: false,
+      local: [], localPath: saved?.localPath ?? '', localQuery: saved?.localQuery ?? '', revealLocal: '',
+      localFormat: saved?.localFormat ?? '', localPending: false, localError: '', confirmTrash: '', openPending: false,
       jobs: [], jobsPending: false, jobsError: '', jobsVersion: 0, focusedJob: '', operations: new Set(), initialized: false,
     };
   }
@@ -93,7 +99,8 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       '<form id="library-search" class="library-form-row"><label for="library-query">' + text('Model name or repository ID') +
       '<input id="library-query" type="search" maxlength="160" placeholder="Qwen2.5, SmolLM2, Llama" value="' + esc(d.query) +
       '" autocomplete="off" spellcheck="false"></label><button class="primary" type="submit" ' + disabled(d.searchPending) + '>' +
-      icon('search') + text('Search Hub') + '</button></form>' + authPanel() +
+      icon('search') + text('Search Hub') + '</button>' +
+      button('popular', text('Browse popular models'), disabled(d.searchPending), 'small ghost') + '</form>' + authPanel() +
       '<details class="library-disclosure" id="library-direct-panel" data-disclosure="library-direct-repo"><summary>' +
       text('Review a repository directly') + '</summary><form id="library-review" class="library-form-row">' +
       '<label for="library-repo">' + text('Repository ID') + '<input id="library-repo" value="' + esc(d.repo) +
@@ -108,16 +115,22 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   function searchResults() {
     if (d.searchPending && !d.hasSearched)
       return '<p class="caption" role="status">' + text('Searching Hugging Face…') + '</p>';
-    if (!d.hasSearched) return '<p class="caption">' + text('Search with an empty field to see popular models.') + '</p>';
-    if (!d.matches.length) return '<p class="caption" role="status">' + text('No models matched. Search by publisher or repository name.') + '</p>';
-    return '<div class="library-results" aria-busy="' + d.searchPending + '"><h3 ' + heading('results-heading') + '>' +
-      text(d.searchedQuery ? 'Search results' : 'Popular models') + '</h3><ul class="library-list">' +
-      d.matches.map((model, i) => '<li class="library-model-row"><div><strong>' + esc(model.id) + '</strong>' +
+    if (!d.hasSearched) return '';
+    const description = d.searchedQuery
+      ? text('{n} results for {query}', {n: count(d.matches.length), query: d.searchedQuery})
+      : text('{n} models', {n: count(d.matches.length)});
+    return '<div class="library-results" aria-busy="' + d.searchPending + '"><div class="library-results-heading">' +
+      '<h3 ' + heading('results-heading') + '>' + text(d.searchedQuery ? 'Search results' : 'Popular models') + '</h3>' +
+      '<p class="caption" role="status">' + description + '</p></div>' +
+      (!d.matches.length ? '<p class="caption">' + text('No models matched. Search by publisher or repository name.') +
+        '</p>' + button('focus-search', text('Edit search'), '', 'small') : '<ul class="library-list">' +
+      d.matches.map((model, i) => '<li class="library-model-row"><div><strong>' + path(model.id) + '</strong>' +
         '<div class="library-meta">' + flag(model) + (model.pipeline_tag ? '<span>' + esc(model.pipeline_tag) + '</span>' : '') +
         (Number.isFinite(model.downloads) ? '<span>' + text('{n} downloads', {n: count(model.downloads)}) + '</span>' : '') +
         (Number.isFinite(model.likes) ? '<span>' + text('{n} likes', {n: count(model.likes)}) + '</span>' : '') + '</div></div>' +
-        button('review', text('Review files'), 'data-index="' + i + '" aria-label="' + text('Review files {repo}', {repo: model.id}) +
-          '" ' + disabled(d.planPending || d.operations.has('download')), 'small') + '</li>').join('') + '</ul></div>';
+        button('review', text('Review files'), 'data-index="' + i + '" data-repo="' + path(model.id) + '" aria-label="' +
+          text('Review files {repo}', {repo: model.id}) + '" ' + disabled(d.planPending || d.operations.has('download')), 'small') +
+        '</li>').join('') + '</ul>') + '</div>';
   }
   function renderPlan() {
     const plan = d.plan;
@@ -131,13 +144,13 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     const metadata = '<dl class="library-facts">' +
       '<div><dt>' + text(plan.unknown_sizes ? 'Known size' : 'Download size') + '</dt><dd>' + esc(bytes(plan.bytes)) + '</dd></div>' +
       '<div><dt>' + text('Free disk space') + '</dt><dd>' + esc(bytes(plan.free_bytes)) + '</dd></div>' +
-      (plan.commit ? '<div><dt>' + text('Commit') + '</dt><dd><code title="' + path(plan.commit) + '">' +
-        path(plan.commit.slice(0, 12)) + '</code></dd></div>' : '') +
+      (plan.commit ? '<div class="library-commit"><dt>' + text('Commit') + '</dt><dd><code><bdi>' +
+        path(plan.commit) + '</bdi></code></dd></div>' : '') +
       (plan.destination ? '<div class="library-destination"><dt>' + text('Destination') + '</dt><dd><code>' + path(plan.destination) +
         '</code></dd></div>' : '') + '</dl>';
     return '<div class="library-plan" id="library-plan" tabindex="-1" aria-labelledby="library-plan-heading">' +
       '<div class="library-heading"><div><h3 ' + heading('plan-heading') + '>' + text('Download review') + '</h3>' +
-      '<p class="library-id">' + path(plan.repo_id) + '</p>' +
+      '<p class="library-id"><bdi>' + path(plan.repo_id) + '</bdi></p>' +
       '<div class="library-meta">' + flag(plan) + (plan.kind ? '<span class="badge accent">' + (isGGUF ? 'GGUF' : 'SafeTensors') +
         '</span>' : '') + repoLink(plan.repo_id, 'Repository on Hugging Face') + '</div></div>' +
       button('close-plan', text('Close review'), disabled(d.planPending || d.operations.has('download')), 'small ghost') + '</div>' +
@@ -160,7 +173,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       list(plan.files).map(file => '<li><code>' + path(file.path) + '</code><span>' + esc(bytes(file.bytes)) + '</span></li>').join('') +
       '</ul></details>' : '') +
       '<div class="library-actions">' + (plan.installed || plan.in_trash
-        ? button('local', text('Open local library'), '', 'primary')
+        ? button('show-plan-local', text('Open local library'), '', 'primary')
         : button('download', icon('down') + text(isGGUF ? 'Download GGUF file' : 'Download checkpoint'),
           disabled(!plan.ready || busy || planStale()), 'primary')) + '</div></div>';
   }
@@ -170,19 +183,69 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     const unmanaged = list(state.models).filter(record => !managedPaths.has(record.path.replaceAll('\\', '/'))).map(record => ({
       ...record, kind: record.kind || (/\.gguf$/i.test(record.path) ? 'gguf' : 'safetensors')
     }));
-    return [...managed.map(record => ({...record, managed: true})), ...unmanaged];
+    return [...managed.map(record => ({...record, managed: true})), ...unmanaged]
+      .sort((a, b) => Number(isInUse(b)) - Number(isInUse(a)));
+  }
+  function isInUse(model) {
+    const source = state.server?.model?.source?.replaceAll('\\', '/');
+    if (!source) return false;
+    const directory = modelsDir().replaceAll('\\', '/').replace(/\/$/, '');
+    const absolutePath = directory + '/' + model.path.replaceAll('\\', '/');
+    return source === absolutePath || source.startsWith(absolutePath + '/');
+  }
+  function localMatches(models) {
+    const query = d.localQuery.trim().toLowerCase();
+    return models.filter(row => {
+      if (row.path === d.revealLocal) return true;
+      if (d.localFormat && row.kind !== d.localFormat) return false;
+      return !query || [row.repo_id, row.name, row.path, row.gguf_file]
+        .some(value => String(value ?? '').toLowerCase().includes(query));
+    });
+  }
+  function localResults(models = localModels()) {
+    const found = localMatches(models);
+    if (!models.length) {
+      return d.localPending ? '' : '<div class="library-empty"><h3>' + text('No checkpoints yet') +
+        '</h3><p class="caption">' + text('Download a model, use the demo, or open your own model below.') +
+        '</p>' + button('hub', text('Find and download'), '', 'small') + '</div>';
+    }
+    return '<p class="caption library-result-count" role="status">' +
+      text('{shown} of {total} models', {shown: count(found.length), total: count(models.length)}) + '</p>' +
+      (found.length ? '<ul class="library-list">' + found.map(localRow).join('') + '</ul>' :
+        '<div class="library-empty"><p>' + text('No local models match these filters.') + '</p>' +
+        button('clear-local-filter', text('Clear filters'), '', 'small') + '</div>');
+  }
+  function localFilters(models) {
+    if (!models.length) return '';
+    return '<div class="library-form-row library-filter">' +
+      '<label for="library-local-filter">' + text('Filter local models') + '<input type="search" id="library-local-filter" ' +
+      'placeholder="' + text('Name or path') + '" autocomplete="off" value="' + path(d.localQuery) + '"></label>' +
+      '<label for="library-local-format">' + text('Format') + '<select id="library-local-format">' +
+      [['', text('All formats')], ['safetensors', 'SafeTensors'], ['gguf', 'GGUF']].map(([value, label]) =>
+        '<option value="' + value + '"' + (value === d.localFormat ? ' selected' : '') + '>' + label + '</option>').join('') +
+      '</select></label></div>';
+  }
+  function refreshLocalResults() {
+    const results = $('local-results');
+    if (!results) return;
+    state.disclosures ||= {};
+    for (const disclosure of results.querySelectorAll('details[data-disclosure]')) {
+      state.disclosures[disclosure.dataset.disclosure] = disclosure.open;
+    }
+    results.innerHTML = localResults();
+    for (const disclosure of results.querySelectorAll('details[data-disclosure]')) {
+      disclosure.open = Boolean(state.disclosures[disclosure.dataset.disclosure]);
+    }
   }
   function localPane() {
     const models = localModels(), trashed = list(d.local).filter(item => item.trashed);
     return '<section class="panel library-section" aria-labelledby="library-local-heading">' +
       '<div class="library-heading"><h2 ' + heading('local-heading') + '>' + text('On this machine') + '</h2>' +
-      button('refresh-local', icon('refresh') + text('Refresh'), disabled(d.localPending), 'small ghost') + '</div>' +
+      '<div class="library-actions">' + button('focus-path', icon('folder') + text('Open a local path'), '', 'small') +
+      button('refresh-local', icon('refresh') + text('Refresh'), disabled(d.localPending), 'small ghost') + '</div></div>' +
       notice(d.localError) +
       (d.localPending ? '<p class="caption" role="status">' + text('Loading local models…') + '</p>' : '') +
-      (models.length ? '<ul class="library-list">' + models.map(localRow).join('') + '</ul>' :
-      (!d.localPending ? '<div class="library-empty"><h3>' + text('No checkpoints yet') + '</h3><p class="caption">' +
-        text('Download a model, use the demo, or open your own model below.') + '</p>' +
-        button('hub', text('Find and download'), '', 'small') + '</div>' : '')) +
+      localFilters(models) + '<div id="library-local-results">' + localResults(models) + '</div>' +
       (trashed.length ? '<details class="library-disclosure" id="library-trash" data-disclosure="library-trash">' +
       '<summary>' + text('Recently removed') + ' (' + count(trashed.length) + ')</summary>' +
       '<p class="caption">' + text('Trash keeps the checkpoint files so they can be restored.') + '</p><ul class="library-list">' +
@@ -191,7 +254,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       button('restore', text('Restore'), 'data-id="' + path(item.trash_id) + '" ' + disabled(d.operations.has('restore:' + item.trash_id)), 'small') +
       '</li>').join('') + '</ul></details>' : '') +
       '<div class="library-open"><h3>' + text('Open a local path') + '</h3><p class="caption">' +
-      text('Enter a SafeTensors file or checkpoint folder under the configured models directory.') +
+      text('Enter a path under the models directory. Open a SafeTensors checkpoint or choose a GGUF file to convert.') +
       (state.server?.models_dir ? ' <code>' + path(state.server.models_dir) + '</code>' : '') + '</p>' +
       '<form id="library-open-path" class="library-form-row"><label for="library-local-path">' + text('Relative model path') +
       '<input id="library-local-path" value="' + path(d.localPath) + '" maxlength="1024" placeholder="publisher/checkpoint" required></label>' +
@@ -205,25 +268,28 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   }
   function localRow(model, index) {
     const isGGUF = model.kind === 'gguf';
-    const source = state.server?.model?.source?.replaceAll('\\', '/');
-    const directory = String(state.server?.models_dir || '').replaceAll('\\', '/').replace(/\/$/, '');
-    const absolutePath = directory + '/' + model.path.replaceAll('\\', '/');
-    const inUse = source === absolutePath || source?.startsWith(absolutePath + '/');
+    const inUse = isInUse(model);
     const converting = typeof convertModel === 'function';
     const title = model.repo_id || model.name || model.path;
-    const target = 'data-index="' + index + '"';
-    return '<li class="library-model-row"><div class="library-row-body"><strong>' + esc(title) + '</strong><code>' +
-      path(model.path + (isGGUF && model.gguf_file ? '/' + model.gguf_file : '')) + '</code>' +
+    const location = conversionPath(model), target = 'data-index="' + index + '" data-path="' + path(model.path) + '"';
+    return '<li class="library-model-row' + (inUse ? ' library-in-use' : '') + '"><div class="library-row-body"><strong><bdi>' +
+      path(title) + '</bdi></strong>' +
+      (isGGUF && model.gguf_file ? '<code><bdi>' + path(model.gguf_file) + '</bdi></code>' : '') +
       '<div class="library-meta"><span>' + text(model.managed ? 'Managed download' : 'Local checkpoint') + '</span><span>' +
       (isGGUF ? 'GGUF' : 'SafeTensors') + '</span>' +
       (Number.isFinite(model.bytes) ? '<span>' + esc(bytes(model.bytes)) + '</span>' : '') +
-      (inUse && state.server?.model ? '<span class="badge accent">' + text('In use') + '</span>' : '') + '</div></div>' +
+      (inUse ? '<span class="badge accent">' + text('In use') + '</span>' : '') + '</div>' +
+      (location !== title || model.commit ? '<details class="library-location" data-disclosure="library-location-' + path(model.path) +
+        '"><summary>' + text('Local file location') + '</summary><code><bdi>' + path(location) + '</bdi></code>' +
+        (model.commit ? '<span class="caption">' + text('Commit') + '</span><code><bdi>' + path(model.commit) + '</bdi></code>' : '') +
+        '</details>' : '') + '</div>' +
       '<div class="library-actions">' + (openPath(model) ? button('open', text('Open'), target + ' ' + disabled(d.openPending), 'small') : '') +
-      (converting ? button('convert', text(isGGUF ? 'Convert GGUF' : 'Convert format'), target, 'small ghost') : '') +
+      (converting ? button('convert', text(isGGUF ? 'Convert GGUF' : 'Convert format'), target, isGGUF ? 'small' : 'small ghost') : '') +
       (model.managed ? button('trash', text('Move to trash'), target + ' ' + disabled(d.operations.has('trash:' + model.path) || inUse) +
         (inUse ? ' title="' + text('Close or switch models before moving this checkpoint to trash.') + '"' : ''), 'small ghost') : '') +
       '</div>' + (d.confirmTrash === model.path ? '<div class="library-trash-confirm" role="group" aria-labelledby="library-trash-warning">' +
       '<p id="library-trash-warning">' + text('Move this downloaded checkpoint to the library trash? It can be restored later.') + '</p>' +
+      '<strong><bdi>' + path(title) + '</bdi></strong>' +
       '<div class="library-actions">' +
       button('confirm-trash', text('Move to trash'), 'id="library-confirm-trash" ' + target + ' ' + disabled(d.operations.has('trash:' + model.path)), 'small') +
       button('dismiss-trash', text('Close review'), '', 'small ghost') + '</div></div>' : '') + '</li>';
@@ -231,10 +297,10 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   function transfers() {
     const current = d.jobs.filter(job => active(job) || job.id === d.focusedJob);
     if (!current.length && !d.jobsError) return '';
-    return '<section class="panel library-section library-transfers" aria-labelledby="library-jobs-heading">' +
+    return '<section class="panel library-section library-transfers" id="library-active-transfers" aria-labelledby="library-jobs-heading">' +
       '<div class="library-heading"><h2 ' + heading('jobs-heading') + '>' + text('Downloads') + '</h2>' +
       '<div class="library-actions">' +
-      button('refresh-jobs', icon('refresh') + text('Refresh'), disabled(d.jobsPending), 'small ghost') +
+      button('refresh-jobs', icon('refresh') + text('Refresh'), 'id="library-refresh-jobs" ' + disabled(d.jobsPending), 'small ghost') +
       (d.focusedJob && current.some(job => job.id === d.focusedJob && !active(job)) ?
         button('hide-transfer', text('Hide status'), '', 'small ghost') : '') + '</div></div>' +
       notice(d.jobsError) + '<ul class="library-list">' + current.map(transfer).join('') + '</ul></section>';
@@ -247,13 +313,13 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   }
   function transfer(job) {
     const isActive = active(job), cancelled = job.cancel_requested && isActive;
-    const currentFile = job.current_file ? '<code class="library-current-file">' + path(job.current_file) + '</code>' : '';
     const finished = job.status === 'succeeded', bytesKnown = Number.isFinite(job.bytes_total) && job.bytes_total > 0;
     const model = list(d.local).find(row => row.path === job.destination && !row.trashed);
-    return '<li class="library-transfer"><div class="library-heading"><div><strong>' + path(job.repo_id) + '</strong>' +
+    return '<li class="library-transfer" data-library-job="' + path(job.id) + '"><div class="library-heading"><div><strong><bdi>' +
+      path(job.repo_id) + '</bdi></strong>' +
       '<div class="library-meta"><span class="badge ' + (finished ? 'accent' : job.status === 'failed' ? 'warn' : 'neutral') + '">' +
       text(cancelled ? 'Waiting to cancel' : status[job.status] || 'Queued') + '</span>' +
-      (job.files_total ? '<span>' + text('{done} / {total} files', {done: count(job.files_done), total: count(job.files_total)}) + '</span>' : '') + '</div></div>' +
+      (job.files_total ? '<span data-library-files>' + esc(fileProgress(job)) + '</span>' : '') + '</div></div>' +
       '<div class="library-actions">' +
       (isActive ? button('cancel', text('Cancel download'), 'data-id="' + path(job.id) +
       '" ' + disabled(cancelled || d.operations.has('cancel:' + job.id)), 'small') :
@@ -262,15 +328,42 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       (finished && model && openPath(model) ? button('open-download', text('Open checkpoint'), 'data-id="' + path(job.id) + '" ' +
         disabled(d.openPending), 'small ghost') : '') + '</div></div>' +
       (isActive ? progress(bytesKnown ? job.bytes_total : job.files_total, bytesKnown ? job.bytes_done : job.files_done, 'Download activity') +
-        '<div class="library-transfer-summary"><span>' + esc(bytes(job.bytes_done)) + (bytesKnown ? ' / ' + esc(bytes(job.bytes_total)) : '') +
-        '</span>' + currentFile + '</div>' : '') +
+        '<div class="library-transfer-summary"><span data-library-bytes>' + esc(byteProgress(job)) +
+        '</span><code class="library-current-file" ' + (job.current_file ? '' : 'hidden') + '><bdi>' +
+        path(job.current_file) + '</bdi></code></div>' : '') +
       (cancelled ? '<p class="caption">' + text('Waiting for the server to confirm cancellation.') + '</p>' : '') +
       (job.error && job.status === 'failed' ? notice(safeError(job.error)) : '') +
       (job.status === 'cancelled' ? '<p class="caption">' + text('Download stopped. Review the files before trying again.') + '</p>' : '') +
       '</li>';
   }
+  function fileProgress(job) {
+    return t('{done} / {total} files', {done: count(job.files_done), total: count(job.files_total)});
+  }
+  function byteProgress(job) {
+    return bytes(job.bytes_done) + (job.bytes_total > 0 ? ' / ' + bytes(job.bytes_total) : '');
+  }
+  function syncTransfers() {
+    const refresh = $('refresh-jobs');
+    if (refresh) refresh.disabled = false;
+    for (const row of document.querySelectorAll?.('#library-active-transfers [data-library-job]') || []) {
+      const job = d.jobs.find(item => item.id === row.dataset.libraryJob);
+      if (!job) continue;
+      const files = row.querySelector('[data-library-files]');
+      if (files) files.textContent = fileProgress(job);
+      const size = row.querySelector('[data-library-bytes]');
+      if (size) size.textContent = byteProgress(job);
+      const current = row.querySelector('.library-current-file');
+      if (current) {
+        current.hidden = !job.current_file;
+        current.querySelector('bdi').textContent = job.current_file || '';
+      }
+      const meter = row.querySelector('progress');
+      if (meter && meter.hasAttribute('max')) meter.value = job.bytes_total > 0 ? job.bytes_done : job.files_done;
+    }
+  }
   function view() {
     ensure();
+    const activity = transfers();
     return '<div id="library-root" class="model-library" lang="' + esc(locale()) + '">' +
       '<div class="library-heading"><div><h1 ' + heading('heading') + '>' + text('Model library') + '</h1>' +
       '<p class="caption">' + text('Find a model on Hugging Face or open a checkpoint from this computer.') + '</p></div>' +
@@ -279,7 +372,9 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       '<nav class="library-mode" aria-label="' + text('Model sources') + '">' +
       button('hub', icon('search') + text('Find and download'), 'id="library-hub" aria-pressed="' + (d.pane === 'hub') + '"') +
       button('local', icon('folder') + text('On this machine'), 'id="library-local" aria-pressed="' + (d.pane === 'local') + '"') +
-      '</nav>' + transfers() + (d.pane === 'hub' ? hubPane() : localPane()) + history() + '</div>';
+      (activity ? button('focus-downloads', icon('down') + text('View downloads'), 'aria-controls="library-active-transfers"', 'ghost') : '') +
+      '</nav><div class="library-workspace' + (activity ? ' library-has-transfers' : '') + '">' +
+      '<div class="library-main-pane">' + (d.pane === 'hub' ? hubPane() : localPane()) + '</div>' + activity + '</div>' + history() + '</div>';
   }
 
   function repository(value) {
@@ -301,8 +396,9 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     try { return repository(query); }
     catch { return ''; }
   }
-  async function search() {
-    const current = d, serial = ++current.searchSeq, query = current.query.trim();
+  async function search(query = d.query.trim()) {
+    if (d.searchPending) return;
+    const current = d, serial = ++current.searchSeq;
     const owns = () => current === d && current.searchSeq === serial;
     const exactRepo = query ? asRepository(query) : '';
     if (exactRepo) {
@@ -311,20 +407,22 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     }
     current.searchPending = true;
     current.searchError = '';
+    const headers = auth();
     paint();
     try {
       const params = new URLSearchParams({q: query, limit: '20'});
-      const response = await api('/hub/search?' + params, undefined, auth());
+      const response = await api('/hub/search?' + params, undefined, headers);
       if (!owns()) return;
       current.matches = list(response.models);
       current.searchedQuery = query;
       current.hasSearched = true;
+      current.publicResults = !headers['X-HF-Token'] && current.matches.every(model => !model.private);
     } catch (error) {
       if (owns()) current.searchError = safeError(error);
     } finally {
       if (owns()) {
         current.searchPending = false;
-        paint(query && !current.searchError && current.matches.length ? 'results-heading' : '');
+        if (current.pane === 'hub') paint(!current.searchError ? 'results-heading' : '');
       }
     }
   }
@@ -361,7 +459,7 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     } finally {
       if (owns()) {
         current.planPending = false;
-        paint(!current.planError ? 'plan-heading' : '');
+        if (current.pane === 'hub') paint(!current.planError ? 'plan-heading' : '');
       }
     }
   }
@@ -380,10 +478,14 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     if (current.jobsPending) return;
     current.jobsPending = true;
     const version = current.jobsVersion;
+    let changed = false;
     try {
       const response = await api('/hub/jobs');
       if (d !== current || current.jobsVersion !== version) return;
       const jobs = list(response.jobs);
+      const structure = rows => JSON.stringify(rows.map(job =>
+        [job.id, job.status, job.cancel_requested, job.error, job.files_total, job.bytes_total]));
+      changed = Boolean(current.jobsError) || structure(jobs) !== structure(current.jobs);
       const newlyFinished = jobs.some(row => row.status === 'succeeded' &&
         !current.jobs.some(previous => previous.id === row.id && previous.status === 'succeeded'));
       const activeBye = jobs.some(row => !active(row) && current.jobs.some(previous => previous.id === row.id && active(previous)));
@@ -395,11 +497,16 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
         if (installed) current.plan = {...current.plan, installed: true, ready: false};
       }
     } catch (error) {
-      if (d === current) current.jobsError = safeError(error) || 'Download monitoring is temporarily unavailable. Refresh downloads to reconnect.';
+      if (d === current) {
+        const message = safeError(error) || 'Download monitoring is temporarily unavailable. Refresh downloads to reconnect.';
+        changed = message !== current.jobsError;
+        current.jobsError = message;
+      }
     } finally {
       if (d === current) {
         current.jobsPending = false;
-        paint();
+        if (changed) paint();
+        else if (available()) syncTransfers();
         nextPoll(current.jobsError ? 6500 : 1500);
       }
     }
@@ -502,7 +609,25 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
     d.confirmTrash = '';
     paint(changed ? (pane === 'hub' ? 'hub-heading' : 'local-heading') : '');
 
-    if (pane === 'local') void refreshLocal();
+    if (pane === 'local') return refreshLocal();
+  }
+  async function showPlanLocal() {
+    if (!d.plan?.destination) return selectPane('local');
+    const current = d;
+    const inTrash = d.plan.in_trash;
+    if (inTrash) reveal('library-trash');
+    // An existing user filter should survive. When it excludes this model, show
+    // the exact row alongside its current match rather than silently clearing it.
+    d.revealLocal = d.plan.destination;
+    await selectPane('local');
+    if (d !== current || d.pane !== 'local' || !available()) return;
+    if (inTrash) $('trash')?.querySelector('summary')?.focus();
+    else focusLocal(d.revealLocal);
+  }
+  function focusLocal(modelPath) {
+    const node = Array.from($('local-results')?.querySelectorAll('button[data-path]') || [])
+      .find(button => button.dataset.path === modelPath && !button.disabled);
+    (node || $('local-heading'))?.focus();
   }
   function reveal(key) {
     state.disclosures ||= {};
@@ -523,31 +648,54 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
   }
   function restore(id) {
     if (!id || !d.local.some(row => row.trashed && row.trash_id === id)) return;
-    return operation('restore:' + id, 'localError', () => api('/hub/restore', {trash_id: id}), async () => {
+    return operation('restore:' + id, 'localError', () => api('/hub/restore', {trash_id: id}), async answer => {
+      d.revealLocal = answer?.model?.path || '';
       await refreshLocal();
+      focusLocal(d.revealLocal);
       toast(t('Restored checkpoint'));
     });
   }
   function onClick(node) {
     const value = node.dataset.library;
-    const row = () => localModels()[Number(node.dataset.index)];
+    const row = () => node.dataset.path
+      ? localModels().find(model => model.path === node.dataset.path) : localModels()[Number(node.dataset.index)];
     const job = () => d.jobs.find(item => item.id === node.dataset.id);
     switch (value) {
       case 'hub': case 'local':
         return selectPane(value);
+      case 'show-plan-local':
+        return showPlanLocal();
+      case 'focus-path':
+        return $('local-path')?.focus();
+      case 'focus-downloads':
+        return $('jobs-heading')?.focus();
+      case 'focus-search':
+        return $('query')?.focus();
+      case 'popular':
+        return search('');
+      case 'clear-local-filter':
+        d.localQuery = '';
+        d.localFormat = '';
+        d.revealLocal = '';
+        return paint('local-filter');
       case 'review': {
-        const model = d.matches[Number(node.dataset.index)];
+        const model = node.dataset.repo ? d.matches.find(row => row.id === node.dataset.repo) : d.matches[Number(node.dataset.index)];
         return model && review(model.id, 'main');
       }
       case 'review-job': {
         const download = job();
         return download && review(download.repo_id, download.revision || download.commit || 'main', download.gguf_file || '');
       }
-      case 'close-plan':
+      case 'close-plan': {
+        const repo = d.plan?.repo_id;
         d.plan = null;
         d.planError = '';
         d.gguf = '';
-        return paint('hub-heading');
+        paint();
+        const reviewButton = Array.from(document.querySelectorAll?.('#library-root [data-library="review"]') || [])
+          .find(item => item.dataset.repo === repo);
+        return (reviewButton || $('query'))?.focus();
+      }
       case 'download':
         return download();
       case 'cancel':
@@ -637,6 +785,20 @@ window.NWLLibrary = function ({api, state, esc, icon, render, toast, openModel, 
       case 'library-revision': case 'library-plan-revision': d.revision = element.value; break;
       case 'library-gguf': d.gguf = element.value; break;
       case 'library-local-path': d.localPath = element.value; updateOpenPath(); break;
+      case 'library-local-filter':
+        if (d.localQuery !== element.value) {
+          d.localQuery = element.value;
+          d.revealLocal = '';
+          refreshLocalResults();
+        }
+        break;
+      case 'library-local-format':
+        if (d.localFormat !== element.value) {
+          d.localFormat = element.value;
+          d.revealLocal = '';
+          refreshLocalResults();
+        }
+        break;
       case 'library-token': changeToken(element.value.trim()); break;
     }
     if (d.plan && planStale()) {
