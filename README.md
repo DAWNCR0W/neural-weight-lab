@@ -62,7 +62,7 @@ Applying the edit produced `5` on the first prompt. Undo restored `4`. The contr
 
 </details>
 
-Single and sharded SafeTensors support inspection. Execution also needs a compatible standalone text model, its tokenizer and sufficient memory. **Check requirements** previews metadata. **Run execution check** performs a real forward pass. The runtime uses installed model code and disables remote checkpoint code.
+Single and sharded SafeTensors support inspection. Execution also needs a compatible standalone text model, its tokenizer and sufficient memory. **Check requirements** previews metadata. **Verify execution** performs a real forward pass. The runtime uses installed model code and disables remote checkpoint code.
 
 The default execution limit is **100 million stored values**. Browsing larger files remains available. If your machine has room, restart with an explicit limit. This example allows the Qwen 1.5B run above.
 
@@ -88,7 +88,7 @@ Exact packing and scale metadata matter. The preview reports unsupported variant
 
 ## Work with an AI assistant
 
-**Inside Studio** use **Plan with AI** to turn a goal into editable prompts. After a model check, **Explain with AI** can help interpret a probability change. Choose OpenAI, Anthropic, Gemini or a local OpenAI-compatible endpoint. Preview the outgoing JSON and destination before sending. Explanations share numeric evidence by default. Cloud calls can incur charges. Model measurements come from the local runtime. [Providers and key handling](docs/ai-assistant.md)
+**Inside Studio** use **Plan with AI** to turn a goal into editable prompts. After a model check, **Explain with AI** can help interpret a probability change. Choose OpenAI, Anthropic, Gemini or a local OpenAI-compatible endpoint. Preview the outgoing JSON and destination before sending. By default, explanation requests include the method, tensor name, coordinates, values and measurements. Including prompt and generated text is optional. Cloud calls can incur charges. Model measurements come from the local runtime. [Providers and key handling](docs/ai-assistant.md)
 
 **From another AI host** keep the workbench running and configure the [stdio MCP server](docs/mcp.md). Use the absolute path to `.venv/bin/nwl-mcp` if needed. The default tools support inspection, prediction and temporary trials. An explicit `--allow-edits` enables committing a checked preview and undoing an owned change. Only connect hosts trusted with the prompts, model data and results.
 

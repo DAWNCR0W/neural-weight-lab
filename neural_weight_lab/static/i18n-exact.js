@@ -318,7 +318,7 @@ window.NWLI18n.register('exact', {
   'Inspect a weight': ['가중치 상세 보기', '重みの詳細を確認', '查看权重详情', 'Inspeccionar un peso'],
   'Zero-based indices': ['인덱스 (0부터 시작)', 'インデックス（0 始まり）', '索引（从 0 开始）', 'Índices desde cero'],
   'Look up weight': ['가중치 조회', '重みを照会', '查询权重', 'Consultar peso'],
-  'Try in studio': ['스튜디오에서 실험', 'スタジオで試す', '在工作室中尝试', 'Probar en el estudio'],
+  'Try in studio': ['스튜디오에서 실험', 'スタジオで試す', '在工作台中试验', 'Probar en el estudio'],
   'Open in Weights': ['가중치 탭에서 열기', '重みタブで開く', '在权重页打开', 'Abrir en Pesos'],
   'Reading stored evidence…': ['저장된 근거를 불러오는 중…', '保存済みの結果を読み込み中…', '正在读取已保存的证据…', 'Leyendo la evidencia guardada…'],
   'Change in mean log probability per target token after zeroing this weight.': [

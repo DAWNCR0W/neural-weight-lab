@@ -52,12 +52,18 @@ def check_multilingual(browser, origin, report, errors):
         literal_target = " \uac00 & < > \u00a0"
         prompt.fill(literal_prompt)
         target.fill(literal_target)
+        localized.locator("#ws-settings summary").click()
+        comparisons = localized.locator("#ws-comparisons")
+        literal_comparisons = "\n  first line  \n<tag> & {label}\n"
+        comparisons.fill(literal_comparisons)
 
         for selection, locale in (("ko", "ko"), ("es", "es"), ("zh-CN", "zh-CN"), ("auto", "ja")):
             language.select_option(selection)
             expect_locale(locale, selection)
             expect(prompt).to_have_value(literal_prompt)
             expect(target).to_have_value(literal_target)
+            expect(comparisons).to_be_visible()
+            assert comparisons.input_value() == literal_comparisons
             if locale == "es":
                 localized.set_viewport_size({"width": 320, "height": 1000})
                 dimensions = localized.evaluate("({document:document.documentElement.scrollWidth,viewport:innerWidth})")

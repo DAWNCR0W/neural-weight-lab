@@ -388,7 +388,7 @@ window.NWLI18n.register('atlas', {
   "Token {n}": ["토큰 {n}","トークン {n}","词元 {n}","Token {n}"],
   "Try {target}, {layer}, or an exact address such as {address}.": ["{target}, {layer} 또는 {address} 같은 정확한 좌표를 검색해 보세요.","{target}、{layer}、または {address} のような座標で検索できます。","请尝试 {target}、{layer} 或 {address} 之类的精确坐标。","Prueba {target}, {layer} o una coordenada exacta como {address}."],
   "Try a search like {query}. The results show which behaviors the search used.": ["{query}처럼 검색해 보세요. 결과에서 검색에 사용된 행동을 확인할 수 있습니다.","{query} などで検索できます。検索に使われた挙動は結果に表示されます。","可以尝试搜索 {query}。结果会显示搜索使用的行为。","Prueba una consulta como {query}. Los resultados indican qué comportamientos se usaron."],
-  "Try in studio": ["스튜디오에서 실험","スタジオで試す","在工作室中试用","Probar en el estudio"],
+  "Try in studio": ["스튜디오에서 실험","スタジオで試す","在工作台中试验","Probar en el estudio"],
   "Two weights selected": ["가중치 2개 선택됨","重みを 2 つ選択中","已选择两个权重","Dos pesos seleccionados"],
   "Unknown group": ["알 수 없는 그룹","不明なグループ","未知分组","Grupo desconocido"],
   "unsupported parameter layout": ["지원하지 않는 파라미터 배치","未対応のパラメーター配置","不支持的参数布局","Disposición de parámetros no compatible"],

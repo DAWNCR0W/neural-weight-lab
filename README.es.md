@@ -32,7 +32,7 @@ En Windows PowerShell, activa el entorno con `.venv\Scripts\Activate.ps1`. La in
 
 1. Abre [127.0.0.1:8765](http://127.0.0.1:8765/) y pulsa **Probar la demo**. La primera vez se entrena un modelo pequeño en tu equipo y se abre el primer ensayo con mediciones.
 2. Mueve el control deslizante o escribe `0.50` en **Valor de prueba**. Observa qué token queda primero y con qué probabilidad. **Comparar texto** genera las continuaciones de ambas versiones.
-3. Revisa **¿En qué otros casos influye?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer esta edición** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
+3. Revisa **¿A qué otras entradas afecta?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer este cambio** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
 
 ¿Ya conoces el tensor? En **Pesos**, selecciona una celda y elige **Probar en el estudio**. Para buscar en todo el modelo, el **Atlas de pesos** de **Experimentos** puede indexar cada coordenada almacenada, distinguir las estimaciones de las intervenciones finitas y reanudar un análisis parcial. [Guía del estudio de pesos](docs/why-edit-this-weight.md) · [Atlas y línea de comandos](docs/workbench-reference.md#map-every-weight)
 
@@ -62,7 +62,7 @@ Usa **Buscar y descargar** en la **Biblioteca de modelos** para buscar en Huggin
 
 </details>
 
-Puedes inspeccionar archivos SafeTensors, tanto individuales como divididos en fragmentos. Para ejecutar el modelo también necesitas un modelo de texto autónomo compatible, su tokenizador y memoria suficiente. **Comprobar requisitos** muestra los metadatos. **Comprobar la ejecución** realiza una pasada real por el modelo. El motor usa código del modelo instalado localmente y mantiene deshabilitado el código remoto del punto de control.
+Puedes inspeccionar archivos SafeTensors, tanto individuales como divididos en fragmentos. Para ejecutar el modelo también necesitas un modelo de texto autónomo compatible, su tokenizador y memoria suficiente. **Comprobar requisitos** muestra los metadatos. **Verificar ejecución** realiza una pasada real por el modelo. El motor usa código del modelo instalado localmente y mantiene deshabilitado el código remoto del punto de control.
 
 El límite predeterminado de ejecución es de **100 millones de valores almacenados**. Los archivos de mayor tamaño se pueden explorar. Si tu equipo tiene memoria suficiente, reinicia el servidor con un límite explícito. Este comando permite ejecutar el ejemplo anterior con Qwen 1.5B.
 
@@ -88,7 +88,7 @@ La disposición exacta de los datos empaquetados y los metadatos de escala deter
 
 ## Trabajar con un asistente de IA
 
-En el **estudio de pesos**, usa **Planificar con IA** para convertir un objetivo en prompts editables. Después de comprobar un cambio en el modelo, **Explicar con IA** te ayuda a interpretar cómo varió una probabilidad. Elige OpenAI, Anthropic, Gemini o un servicio local compatible con la API de OpenAI. Puedes revisar el JSON y el destino antes de enviarlo. Las explicaciones comparten datos numéricos de forma predeterminada. Los servicios en la nube pueden generar cargos. Las mediciones del modelo se hacen en el motor local. [Proveedores y gestión de claves](docs/ai-assistant.md)
+En el **estudio de pesos**, usa **Planificar con IA** para convertir un objetivo en prompts editables. Después de comprobar un cambio en el modelo, **Explicar con IA** te ayuda a interpretar cómo varió una probabilidad. Elige OpenAI, Anthropic, Gemini o un servicio local compatible con la API de OpenAI. Puedes revisar el JSON y el destino antes de enviarlo. De forma predeterminada, la solicitud de explicación incluye el método, el nombre del tensor, las coordenadas, los valores y las mediciones. Puedes optar por incluir los prompts y el texto generado. Los servicios en la nube pueden generar cargos. Las mediciones del modelo se hacen en el motor local. [Proveedores y gestión de claves](docs/ai-assistant.md)
 
 Para usar **otra aplicación de IA**, deja abierta la herramienta y configura el [servidor MCP por stdio](docs/mcp.md). Si lo necesitas, usa la ruta absoluta a `.venv/bin/nwl-mcp`. Las herramientas predeterminadas permiten inspeccionar, predecir y probar cambios temporales. La opción explícita `--allow-edits` permite aplicar una edición que ya comprobaste y deshacer un cambio realizado por ese cliente. Conecta solo aplicaciones a las que confiarías los prompts, los datos del modelo y los resultados.
 

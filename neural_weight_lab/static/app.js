@@ -495,9 +495,16 @@ function languagePicker() {
 document.addEventListener('change', event => {
   if (event.target.id !== 'nwl-language') return;
   const details = [...document.querySelectorAll('#main details:not([data-disclosure])')].map(node=>node.open);
+  // The HTML parser discards one leading newline immediately after <textarea>.
+  // Keep literal draft whitespace across this same-view rebuild.
+  const multiline = [...document.querySelectorAll('#main textarea')].map(field=>field.value);
   intl.select(event.target.value);
   localizeTensorChoiceNote();
   render();
+  const fields = document.querySelectorAll('#main textarea');
+  if (fields.length === multiline.length) fields.forEach((field,i) => {
+    if (multiline[i] === '\n' + field.value) field.value = multiline[i];
+  });
   const restored = document.querySelectorAll('#main details:not([data-disclosure])');
   if (restored.length===details.length) restored.forEach((node,i)=>{node.open=details[i];});
   $('#nwl-language')?.focus({preventScroll:true});
