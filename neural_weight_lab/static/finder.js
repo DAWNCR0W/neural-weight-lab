@@ -7,10 +7,16 @@ window.NWLFind = function ({state, icon, esc, entries, visit}) {
   function match(value) {
     const query = fold(value.trim());
     const terms = query.split(/\s+/);
-    const results = entries().filter(item => {
-      const text = fold([item.id, item.key, item.label, item.hint].join(' '));
+    const results = entries(Boolean(query)).filter(item => {
+      const text = fold([item.id,item.kind,item.key,item.label,item.hint,item.keywords].join(' '));
       return terms.every(term=>text.includes(term));
     });
+    const order = item => {
+      const labels = [item.key,item.label,item.kind || item.id].map(fold);
+      if(labels.includes(query)) return 0;
+      return labels.some(label=>label.startsWith(query)) ? 1 : 2;
+    };
+    if(query) results.sort((a,b)=>order(a)-order(b));
     if(!query || !state.server?.model) return results;
     const address = /^(.*?)\s*\[([^\]]*)\]$/.exec(value.trim());
     if(address) {
@@ -32,7 +38,7 @@ window.NWLFind = function ({state, icon, esc, entries, visit}) {
       const name = fold(item.name);
       if(terms.every(term=>name.includes(term))) results.push(tensorEntry(item));
     }
-    return results;
+    return results.slice(0,24);
   }
   function highlight(index) {
     const previous=list.children[active];

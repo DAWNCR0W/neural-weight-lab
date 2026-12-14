@@ -99,6 +99,12 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
     const normalized=text.normalize('NFKC').toLocaleLowerCase();
     return tokens.every(token=>normalized.includes(token));
   };
+  function searchableTools(){
+    return toolGroups.flatMap(([group,items]) => items.map(([kind,description]) => ({
+      kind, key:labels[kind], label:t(labels[kind]), hint:t(description),
+      keywords:[group,t(group),description].join(' ')
+    })));
+  }
   function toolPicker(){
     const query=normalizedSearch(toolSearch);
     let count=0;
@@ -710,7 +716,7 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
   }
   async function change(event){input(event);if(['dataset','suite','choiceDataset','targets','preserve','holdout','promptMode'].includes(event.target.dataset.researchField)||event.target.dataset.suiteFormat==='mode'||event.target.dataset.suiteField||event.target.dataset.suiteExample==='split'||event.target.dataset.suiteExample==='id'||event.target.dataset.suiteCase||event.target.dataset.suiteSampling){render();return;}const key={'research-suite-file':'suite','research-dataset-file':'dataset','research-choice-file':'choiceDataset','research-campaign-file':'campaignPlan','research-replication-file':'replicationPlan'}[event.target.id];if(!key)return;const file=event.target.files?.[0];if(!file)return;try{const limit=key==='campaignPlan'?262144:2*1024*1024;if(file.size>limit)throw new Error(key==='campaignPlan'?t("Plan files must be at most 256 KiB."):t("Input files must be at most 2 MiB."));s.fields[key]=await file.text();s.validation=null;render();}catch(error){toast(error.message,true);}}
   function reset(){clearTimeout(s.timer);toolSearch='';s.error='';s.kind='benchmark';s.compareKind='benchmark';s.refreshPending=false;s.artifactsPending=false;s.submittedSignatures={};s.submittedDrafts={};s.reviewedJobs={};s.savedInputs={};configureModel();s.pollFailures=0;s.showAllJobs=false;s.openedResults={};s.results={};s.jobs=[];s.modules=[];s.artifacts=[];s.resource=null;s.fields.artifact='';s.seen.clear();s.cancelling.clear();}
-  function select(kind){s.kind=kind;if(['benchmark','evaluation_suite','multiple_choice'].includes(kind))s.compareKind=kind;s.error='';s.validation=null;}
+  function select(kind){toolSearch='';s.kind=kind;if(['benchmark','evaluation_suite','multiple_choice'].includes(kind))s.compareKind=kind;s.error='';s.validation=null;}
   function selectCompare(){select(s.compareKind);}
   window.addEventListener('pagehide',()=>clearTimeout(s.timer));
   async function traceInfluence(kind,report,index) {
@@ -734,5 +740,5 @@ window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, numbe
       s.fields.saeHoldout=encode(examples.filter((_,i)=>splits?.[i].split==='holdout'));
     }
   }
-  return {traceInfluence,traceExamples,view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
+  return {searchableTools,traceInfluence,traceExamples,view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
 };

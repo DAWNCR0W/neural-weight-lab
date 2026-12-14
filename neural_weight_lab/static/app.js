@@ -546,8 +546,25 @@ function destinations() {
   return screens.filter(([id])=>state.server.model || ['start','library','convert','experiments'].includes(id))
     .map(([id,icon,key,hint])=>({id,icon,key,label:ui(key),hint:ui(hint)}));
 }
+const analysisKinds=[['sensitivity','Sensitivity'],['evaluate','Evaluation'],['rank','Find candidates'],['ablate','Ablation'],['decompose','SVD'],['optimize','Constrained editing'],['predict','Generation'],['activations','Activations']];
+function searchableDestinations(typed) {
+  const items=destinations();
+  if(!typed || !state.server.model) return items;
+  const ta=intl.translator('atlas');
+  items.push({id:'atlas', hash:'#atlas-exact', icon:'layers', key:'Exact analysis', label:ta('Exact analysis'),
+    hint:ta('Choose specific weights to measure directly and search the measured effects.')});
+  for(const [kind,key] of analysisKinds) {
+    items.push({id:'analysis',kind,key,label:tw(key),icon:'graph',hint:ui('Weight experiments')});
+  }
+  for(const tool of research.searchableTools()) {
+    const compare=['benchmark','evaluation_suite','multiple_choice'].includes(tool.kind);
+    const id=compare?'compare':tool.kind==='guarded_optimize'?'edit':'research';
+    items.push({...tool,id,icon:compare?'graph':'flask'});
+  }
+  return items;
+}
 const routes=window.NWLRoutes({state,setTab,action:fn=>action(th('Processing…'),fn)});
-const finder=window.NWLFind({state,icon,esc,entries:destinations,visit:item=>{
+const finder=window.NWLFind({state,icon,esc,entries:searchableDestinations,visit:item=>{
   state.menu=false;
   action(th('Processing…'),async()=>{
     if(item.weight)return openWeight(item.weight);
@@ -558,7 +575,14 @@ const finder=window.NWLFind({state,icon,esc,entries:destinations,visit:item=>{
       focusWeightCell();
       return;
     }
-    await setTab(item.id);
+    if(item.kind && item.id==='analysis') state.analysis=item.kind;
+    else if(item.kind) {
+      research.select(item.kind);
+      const picker=$('.tool-picker');
+      if(picker) picker.open=false;
+      state.disclosures['tool-picker']=false;
+    }
+    await setTab(item.id,item.hash);
   });
 }});
 function navigation(nav,tensorVisible) {
@@ -1119,7 +1143,7 @@ function editable(){return state.tensors.find(t=>t.name===state.tensor)?.editabl
 function editorPanel(){const s=state.selection;if(!s)return'';const draft=editorDraft('edit');return `<section class="panel"><div class="panel-head"><h3>${icon('target')}${esc(tw("Selected weight"))}</h3><span class="badge ${s.value!==s.original?'accent':''}">${esc(tw(s.value!==s.original?"MODIFIED":"ORIGINAL"))}</span></div><div class="panel-body"><div class="selection-index"><span class="muted">${esc(tw("PARAMETER INDEX"))}</span>W[${s.indices.join(', ')}]</div><div class="value-pair"><div><div class="label">${esc(tw("Original"))}</div><div class="value muted" title="${esc(s.original)}">${number(s.original,6)}</div></div><div><div class="label">${esc(tw("Current"))}</div><div class="value" title="${esc(s.value)}">${number(s.value,6)}</div></div></div><form class="form-stack" data-form="edit"><label>${esc(tw("New weight value"))}<input name="value" data-editor-field="value" type="number" step="any" value="${esc(draft.value)}" required ${editable()?'':'disabled'} aria-label="${esc(tw("New weight value"))}"></label><button class="primary form-action" type="submit" ${editable()?'':'disabled'}>${icon('check')}${esc(tw("Apply edit"))}</button></form><button class="ghost form-action" data-action="analyze-selection">${icon('flask')}${esc(tw("Analyze this weight"))}</button><p class="hint">${esc(tw(editable()?"The applied value is rounded to the storage dtype.":"This dtype is read-only."))} ${esc(tw("Source files are unchanged."))}</p></div></section>`;}
 function analysisView(){
   const runtime=state.server.runtime||{},available=runtime.available!==false;
-  const kinds=[['sensitivity','Sensitivity'],['evaluate','Evaluation'],['rank','Find candidates'],['ablate','Ablation'],['decompose','SVD'],['optimize','Constrained editing'],['predict','Generation'],['activations','Activations']];
+  const kinds=analysisKinds;
   return `<div class="weight-analysis"><div class="weight-analysis-toolbar">
   <button type="button" class="small" data-action="tab" data-tab="explorer">${esc(tw("Back to weights"))}</button>
   <div class="run-context"><span class="badge ${available?'accent':'warn'}">${esc(tw(available?"RUNTIME READY":"RUNTIME UNAVAILABLE"))}</span><span>${esc(runtime.backend||tw("Unknown"))}</span><span class="dot-separator">·</span><span>r${state.server.model.revision??0}</span><span class="dot-separator">·</span><span>${esc(runtime.model_type||'')}</span></div></div>${!available?`<div class="callout warning mb">${icon('info')}<p>${esc(runtime.reason||tw("The execution backend is unavailable for this checkpoint. Check its dependencies and model configuration, or use the offline demo."))}</p></div>`:''}

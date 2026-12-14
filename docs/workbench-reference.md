@@ -22,7 +22,8 @@ Advanced research tools are grouped by purpose. The workspace stores edits separ
 
 Open **Quick search** in the sidebar or press `Ctrl+K` (Mac `Command+K`).
 Use the arrow keys and Enter to open a result. Escape closes the search.
-With a model open, a tensor name opens the grid. A full zero-based address
+With a model open, search for `SVD`, `SAE` or `Exact analysis` to open a
+specific tool without running a job. A tensor name opens the grid. A full zero-based address
 such as `head.weight[13, 1]` in the demo selects the corresponding cell.
 The search reads local tensor names and shapes. Use **Weight atlas** to
 search by measured behavior. Browser Back and Forward navigate between

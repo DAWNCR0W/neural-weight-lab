@@ -135,6 +135,18 @@ def check_weight_navigation(browser, origin, report, errors):
         expect(cell).to_be_visible()
         assert cell.get_attribute("title").startswith("W[13, 1]")
 
+        for query, selector in (
+            ("SVD", '[data-action=analysis-tab][data-kind=decompose]'),
+            ("sae_import", '[data-research-tool][data-kind=sae_import]'),
+            ("multiple_choice", '.research-compare-types [data-kind=multiple_choice]'),
+            ("Exact analysis", '#exact-mode'),
+        ):
+            page.keyboard.press("Control+k")
+            search.fill(query)
+            search.press("Enter")
+            expect(page.locator(selector)).to_have_attribute("aria-pressed", "true")
+            page.locator("#busy-overlay").wait_for(state="hidden")
+
         page.set_viewport_size({"width": 320, "height": 820})
         page.locator(".menu-toggle").click()
         trigger = page.locator(".sidebar [data-action=quick-find]")
