@@ -37,7 +37,7 @@ Windows PowerShellでは `.venv\Scripts\Activate.ps1` で仮想環境を有効�
 
 広い範囲を調べる場合は、**実験 → 重みアトラス** を使います。保存されている全座標を索引化し、推定値と有限変化に対する介入結果を区別して表示できます。途中まで進んだ分析も再開できます。[Studioの操作ガイド](docs/why-edit-this-weight.md) · [AtlasとCLI](docs/workbench-reference.md#map-every-weight)
 
-## Qwen2.5-1.5B で見る重みの編集
+## 使用例
 
 **Qwen2.5-1.5B** に `1週間は何日？ 答えは ` と入力すると、次の数字の第1候補は `7` でした。`model.embed_tokens.weight[23, 113]` を `-0.0181884765625` から `0.330078125` に変えると、`8` の確率が **0.96% から 25.49%** に上がり、第1候補になりました。
 
