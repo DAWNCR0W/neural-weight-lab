@@ -43,3 +43,39 @@
   #ws-root .ws-title { row-gap:4px }
   #ws-root .ws-title h1 { font-size:var(--heading) }
 }
+
+/* A native language menu with the active language visible in its own script. */
+.topbar-right .language-picker {
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:var(--gap-10);
+  min-width:var(--gap-10);
+  gap:var(--gap-1-5);
+  padding:0 var(--gap-2);
+  font-size:var(--caption);
+  color:var(--text);
+  white-space:nowrap;
+  border-radius:8px;
+}
+.language-picker select {
+  position:absolute;
+  inset:0;
+  opacity:0;
+  height:100%;
+  width:100%;
+  cursor:pointer;
+}
+.language-picker:focus-within { outline:2px solid currentColor; outline-offset:2px }
+.language-picker:hover { background:var(--line) }
+@media (max-width:1150px) {
+  .topbar .change-model span,.topbar .save-state { display:none }
+}
+@media (max-width:800px) {
+  .topbar-right .language-picker span { display:none }
+}
+@media (max-width:420px) {
+  .topbar-right .export-link { font-size:0; gap:0; min-width:var(--gap-10) }
+  .topbar-right .export-link .icon { width:18px; height:18px }
+}

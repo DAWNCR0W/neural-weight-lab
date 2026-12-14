@@ -1,8 +1,8 @@
 """Check tracked text for accidental East Asian language regressions.
 
-Repository prose is maintained in English. This conservative script guard does
-not identify every human language; English prose still requires human review.
-Mathematical notation and accented/fullwidth Latin normalization fixtures pass.
+Repository prose is maintained in English outside the translation files and
+localization fixtures listed below. This script does not identify every human
+language. Mathematical notation and accented/fullwidth Latin fixtures pass.
 """
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ import subprocess
 import sys
 
 DISALLOWED_SCRIPT = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af\u3040-\u30ff\u4e00-\u9fff]")
+LOCALIZED_READMES = {"README.md", "README.ko.md", "README.ja.md", "README.zh-CN.md", "README.es.md"}
+LOCALIZED_CODE = re.compile(r"(?:neural_weight_lab/static/i18n[^/]*\.js|tests/ui/i18n[^/]*\.mjs)")
 
 
 def main() -> int:
@@ -25,6 +27,8 @@ def main() -> int:
         name = encoded.decode("utf-8")
         if DISALLOWED_SCRIPT.search(name):
             violations.append(f"{name}: non-English path")
+        if name in LOCALIZED_READMES or LOCALIZED_CODE.fullmatch(name):
+            continue
         path = root / name
         if not path.is_file():
             continue
@@ -37,7 +41,7 @@ def main() -> int:
             if DISALLOWED_SCRIPT.search(line):
                 violations.append(f"{name}:{line_number}: non-English script")
     if violations:
-        print("Repository text must be maintained in English.", file=sys.stderr)
+        print("Repository text outside localization files must be maintained in English.", file=sys.stderr)
         print("\n".join(violations), file=sys.stderr)
         return 1
     print(f"Repository language guard passed for {checked} tracked UTF-8 files.")

@@ -1,60 +1,8 @@
 /* Review the exact assistant request before sending it to a provider. */
 window.NWLAssistant = function ({api, esc, icon, onPlan}) {
-  const ko = {
-    "Provider": "\uc81c\uacf5\uc5c5\uccb4",
-    "Choose a provider": "\uc81c\uacf5\uc5c5\uccb4 \uc120\ud0dd",
-    "unavailable": "\uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc74c",
-    "Assistant model": "AI \ubaa8\ub378",
-    "Provider default": "\uc81c\uacf5\uc5c5\uccb4 \uae30\ubcf8 \ubaa8\ub378",
-    "API key override (optional)": "\uc0ac\uc6a9\ud560 API \ud0a4 (\uc120\ud0dd)",
-    "Provider API key": "\uc81c\uacf5\uc5c5\uccb4 API \ud0a4",
-    "A server key is already configured. ": "\uc11c\ubc84\uc5d0 \ud0a4\uac00 \uc124\uc815\ub418\uc5b4 \uc788\uc2b5\ub2c8\ub2e4. ",
-    "The key you enter is held in memory until you close this window or change providers.": "\uc785\ub825\ud55c \ud0a4\ub294 \ucc3d\uc744 \ub2eb\uac70\ub098 \uc81c\uacf5\uc5c5\uccb4\ub97c \ubcc0\uacbd\ud560 \ub54c\uae4c\uc9c0 \uba54\ubaa8\ub9ac\uc5d0\ub9cc \ubcf4\uad00\ub429\ub2c8\ub2e4.",
-    "This provider runs at the local endpoint configured on the server.": "\uc11c\ubc84\uc5d0\uc11c \uc124\uc815\ud55c \ub85c\uceec \uc8fc\uc18c\uc5d0\uc11c \ubaa8\ub378\uc744 \uc2e4\ud589\ud569\ub2c8\ub2e4.",
-    "Run a model check in Weight Studio, then open AI explanation from that result.": "\uac00\uc911\uce58 \uc2e4\ud5d8\uc2e4\uc5d0\uc11c \ubaa8\ub378\uc744 \uc2e4\uce21\ud55c \ub2e4\uc74c, \uacb0\uacfc\uc5d0\uc11c AI \uc124\uba85\uc744 \uc5ec\uc138\uc694.",
-    "Measured result": "\uc2e4\uce21 \uacb0\uacfc",
-    "Include prompt, token and continuation text": "\uc785\ub825, \ud1a0\ud070, \uc0dd\uc131 \ubb38\uc7a5 \ud14d\uc2a4\ud2b8 \ud3ec\ud568",
-    "By default, the assistant receives the coordinate and numeric results. Preview the request to see what will be shared.": "\uae30\ubcf8\uc73c\ub85c \uac00\uc911\uce58 \uc88c\ud45c\uc640 \uc218\uce58\ub9cc \ud3ec\ud568\ud569\ub2c8\ub2e4. \uc694\uccad \ubbf8\ub9ac\ubcf4\uae30\uc5d0\uc11c \uc804\ub2ec\ud560 \ub0b4\uc6a9\uc744 \ud655\uc778\ud558\uc138\uc694.",
-    "What behavior do you want to test?": "\uc5b4\ub5a4 \ub3d9\uc791\uc744 \uc2e4\ud5d8\ud560\uae4c\uc694?",
-    "Example: Can a single weight make London outrank Paris on a France capital prompt while preserving an unrelated answer?": "\uc608\uc2dc. \ud504\ub791\uc2a4 \uc218\ub3c4 \uc9c8\ubb38\uc5d0\uc11c \uac00\uc911\uce58 \ud558\ub098\ub97c \ubc14\uafd4 \ud30c\ub9ac\ubcf4\ub2e4 \ub7f0\ub358\uc774 \uba3c\uc800 \ub098\uc624\uac8c \ud558\uba74\uc11c, \ubb34\uad00\ud55c \uc9c8\ubb38\uc758 \ub2f5\uc740 \uc720\uc9c0\ud560 \uc218 \uc788\uc744\uae4c\uc694?",
-    "Review the request": "\uc804\uc1a1\ud560 \uc694\uccad \ud655\uc778",
-    "External provider": "\uc678\ubd80 \uc81c\uacf5\uc5c5\uccb4",
-    "Local provider": "\ub85c\uceec \ubaa8\ub378",
-    "Sending shares this payload with the provider and may use your API quota.": "\ubcf4\ub0b4\uae30\ub97c \ub204\ub974\uba74 \uc544\ub798 \ub0b4\uc6a9\uc774 \uc81c\uacf5\uc5c5\uccb4\uc5d0 \uc804\ub2ec\ub418\uba70 API \uc0ac\uc6a9\ub7c9\uc774 \ubc1c\uc0dd\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
-    "Sending delivers this payload to the configured local endpoint.": "\uc2e4\ud589\uc744 \ub204\ub974\uba74 \uc124\uc815\ud55c \ub85c\uceec \uc8fc\uc18c\ub85c \uc544\ub798 \ub0b4\uc6a9\uc744 \ubcf4\ub0c5\ub2c8\ub2e4.",
-    "Exact request body": "\uc804\uc1a1\ud560 \uc694\uccad \ubcf8\ubb38",
-    "Sensitive-looking items masked by the server": "\uc11c\ubc84\uc5d0\uc11c \uac00\ub9b0 \ubbfc\uac10\uc815\ubcf4 \uc758\uc2ec \ud56d\ubaa9",
-    "Send to provider": "\uc81c\uacf5\uc5c5\uccb4\uc5d0 \ubcf4\ub0b4\uae30",
-    "Run on local provider": "\ub85c\uceec \ubaa8\ub378 \uc2e4\ud589",
-    "Enter an API key above to send this request.": "\uc704\uc758 API \ud0a4 \uc785\ub825\ub780\uc744 \ucc44\uc6b0\uba74 \uc694\uccad\uc744 \ubcf4\ub0bc \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
-    "Experiment draft": "\uc2e4\ud5d8 \ucd08\uc548",
-    "AI explanation": "AI \uc124\uba85",
-    "Prompt": "\uc785\ub825 \ubb38\uc7a5",
-    "Target continuation": "\ubaa9\ud45c \uc774\uc5b4\uc4f0\uae30",
-    "Comparison prompts": "\ube44\uad50 \ubb38\uc7a5",
-    "Design notes": "\uc2e4\ud5d8 \uc124\uacc4 \uba54\ubaa8",
-    "Review draft in Weight Studio": "\uac00\uc911\uce58 \uc2e4\ud5d8\uc2e4\uc5d0\uc11c \ucd08\uc548 \uac80\ud1a0",
-    "Findings": "\uad00\ucc30 \ub0b4\uc6a9",
-    "Limits of the evidence": "\uc2e4\uce21 \uadfc\uac70\uc758 \ubc94\uc704",
-    "Explain this result": "\uc774 \uacb0\uacfc \uc124\uba85",
-    "Draft an experiment": "\uc2e4\ud5d8 \ucd08\uc548 \ub9cc\ub4e4\uae30",
-    "Close AI assistant": "AI \ub3c4\uc6b0\ubbf8 \ub2eb\uae30",
-    "Loading provider options\u2026": "\uc81c\uacf5\uc5c5\uccb4 \uc815\ubcf4\ub97c \ubd88\ub7ec\uc624\ub294 \uc911\u2026",
-    "Retry provider options": "\uc81c\uacf5\uc5c5\uccb4 \ub2e4\uc2dc \ubd88\ub7ec\uc624\uae30",
-    "Review another request": "\uc0c8 \uc694\uccad \ubbf8\ub9ac\ubcf4\uae30",
-    "Preview request": "\uc694\uccad \ubbf8\ub9ac\ubcf4\uae30",
-    "The assistant request failed.": "AI \uc694\uccad\uc744 \ucc98\ub9ac\ud558\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4.",
-    "Preparing a preview on this server\u2026": "\uc774 \uc11c\ubc84\uc5d0\uc11c \ubbf8\ub9ac\ubcf4\uae30\ub97c \uc900\ube44\ud558\ub294 \uc911\u2026",
-    "Waiting for the assistant provider\u2026": "\uc81c\uacf5\uc5c5\uccb4\uc758 \uc751\ub2f5\uc744 \uae30\ub2e4\ub9ac\ub294 \uc911\u2026",
-    "The API key also appears in the request. Remove it from the goal, model name, or shared examples and preview again.": "\uc785\ub825\ud55c API \ud0a4\uac00 \uc694\uccad \ub0b4\uc6a9\uc5d0\ub3c4 \ub4e4\uc5b4 \uc788\uc2b5\ub2c8\ub2e4. \uc2e4\ud5d8 \ubaa9\ud45c, \ubaa8\ub378 \uc774\ub984 \ub610\ub294 \uacf5\uc720\ud560 \uc608\uc2dc\uc5d0\uc11c \ud0a4\ub97c \uc9c0\uc6b4 \ub4a4 \ub2e4\uc2dc \ubbf8\ub9ac\ubcf4\uae30\ub97c \uc5ec\uc138\uc694."
-  };
-  function korean() {
-    const language = session.draft?.language;
-    if (language) return language === 'ko';
-    return location.hash.startsWith('#studio-ko')
-      || (location.hash !== '#studio' && navigator.language?.startsWith('ko'));
-  }
-  const t = text => korean() ? ko[text] || text : text;
+  const t = window.NWLI18n?.translator('assistant')
+    ?? ((key, values = {}) => key.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder));
+  const locale = () => window.NWLI18n?.locale || 'en';
   const dialogId = 'nwl-assistant';
   const dialog = () => document.getElementById(dialogId);
   const field = id => document.getElementById('na-' + id);
@@ -126,7 +74,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
           <option value="">${t('Choose a provider')}</option>
           ${(s.providers || []).map(item => `<option value="${esc(item.id)}"
             ${item.id === s.provider ? 'selected' : ''} ${item.available ? '' : 'disabled'}>
-            ${esc(item.label)}${item.available ? '' : ' (' + t('unavailable') + ')'}
+            ${esc(item.available ? t(item.label) : t('{provider} (unavailable)', {provider:t(item.label)}))}
           </option>`).join('')}
         </select>
       </label>
@@ -141,7 +89,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
         <input id="na-key" type="password" autocomplete="off" spellcheck="false"
           maxlength="1024" aria-describedby="na-key-help" ${s.busy ? 'disabled' : ''}>
       </label>
-      <p id="na-key-help">${selected.key_configured ? t('A server key is already configured. ') : ''}${t('The key you enter is held in memory until you close this window or change providers.')}</p>
+      <p id="na-key-help">${selected.key_configured ? t('A server key is already configured.') + ' ' : ''}${t('The key you enter is held in memory until you close this window or change providers.')}</p>
     </div>` : ''}
     ${selected && !selected.external ? `<p class="na-local">${t('This provider runs at the local endpoint configured on the server.')}</p>` : ''}`;
   }
@@ -182,7 +130,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
         <summary>${t('Exact request body')}</summary>
         <pre tabindex="0" aria-label="${esc(t('Exact request body'))}">${esc(JSON.stringify(review.request, null, 2))}</pre>
       </details>
-      ${review.redactions ? `<p>${t('Sensitive-looking items masked by the server')}${': ' + esc(review.redactions)}</p>` : ''}
+      ${review.redactions ? `<p>${esc(t('Sensitive-looking items masked by the server: {count}', {count:review.redactions}))}</p>` : ''}
       <div class="na-actions">
         ${button('send', t(review.external ? 'Send to provider' : 'Run on local provider'),
           `class="primary" ${sendReady(s) ? '' : 'disabled'}`)}
@@ -223,7 +171,12 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     const wasOpen = node.open;
     const scroll = node.querySelector('.na-body')?.scrollTop || 0;
     const heading = s.mode === 'explain' ? 'Explain this result' : 'Draft an experiment';
-    node.lang = korean() ? 'ko' : 'en';
+    const language = locale();
+    if (s.sentBody && s.sentBody.language !== language) {
+      s.preview = s.sentBody = null;
+      s.error = 'The language changed. Preview the request again.';
+    }
+    node.lang = language;
     const replacedKeyInput = node.querySelector('#na-key');
     if (replacedKeyInput) replacedKeyInput.value = '';
     node.innerHTML = `<header class="na-header">
@@ -233,13 +186,13 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     <div class="na-body">
       ${s.loading ? `<p role="status">${t('Loading provider options\u2026')}</p>` : `
         ${s.providers ? `${taskFields(s)}${providerFields(s)}` : ''}
-        ${s.error ? `<p class="na-error" id="na-error" tabindex="-1" role="alert">${esc(s.error)}</p>` : ''}
+        ${s.error ? `<p class="na-error" id="na-error" tabindex="-1" role="alert">${esc(displayError(s.error))}</p>` : ''}
         ${!s.providers ? button('reload', t('Retry provider options')) : `
           <div class="na-actions">
             ${button('preview', t(s.preview || s.reply ? 'Review another request' : 'Preview request'),
               `class="${s.preview || s.reply ? '' : 'primary'}" ${previewReady(s) ? '' : 'disabled'}`)}
           </div>
-          <p id="na-status" role="status">${esc(s.status || '')}</p>
+          <p id="na-status" role="status">${s.status ? esc(t(s.status)) : ''}</p>
           ${requestView(s)}
           ${resultView(s)}`}`}
     </div>`;
@@ -257,14 +210,30 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
 
   function sendReady(s) {
     const p = provider(s);
-    return Boolean(s.preview && s.sentBody && !s.busy && p?.available &&
+    return Boolean(s.preview && s.sentBody?.language === locale() && !s.busy && p?.available &&
       (!p.external || p.key_configured || session.key.trim()));
   }
 
   function errorText(error) {
-    const raw = String(error?.message || t('The assistant request failed.'));
+    const raw = String(error?.message || 'The assistant request failed.');
     const key = session.key.trim();
     return key ? raw.split(key).join('[redacted]') : raw;
+  }
+
+  function displayError(message) {
+    const providerKey = /^Enter the (OpenAI|Anthropic|Gemini) API key or configure its workbench environment variable\.$/.exec(message);
+    if (providerKey) {
+      return t('Enter the {provider} API key or configure its workbench environment variable.', {provider:providerKey[1]});
+    }
+    const providerStatus = /^The assistant provider returned HTTP (\d+)\. Check the model and try again\.$/.exec(message);
+    if (providerStatus) {
+      return t('The assistant provider returned HTTP {status}. Check the model and try again.', {status:providerStatus[1]});
+    }
+    const unreadable = /^The server returned an unreadable response \((\d+)\)\.$/.exec(message);
+    if (unreadable) {
+      return t('The server returned an unreadable response ({status}).', {status:unreadable[1]});
+    }
+    return t(message);
   }
 
   function clearCredential(node = dialog()) {
@@ -285,7 +254,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
       return true;
     }
     s.preview = s.sentBody = s.reply = null;
-    s.error = t('The API key also appears in the request. Remove it from the goal, model name, or shared examples and preview again.');
+    s.error = 'The API key also appears in the request. Remove it from the goal, model name, or shared examples and preview again.';
     paint('error');
     return false;
   }
@@ -326,7 +295,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
 
   function requestBody(s) {
     const body = {provider:s.provider, task:s.mode === 'plan' ? 'design' : 'explain',
-      language:korean() ? 'ko' : 'en'};
+      language:locale()};
     if (s.model.trim()) body.model = s.model.trim();
     if (s.mode === 'plan') body.goal = s.goal;
     else {
@@ -342,7 +311,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     if (!guardRequestText(s, body)) return;
     s.preview = s.sentBody = s.reply = null;
     s.error = '';
-    s.status = t('Preparing a preview on this server\u2026');
+    s.status = 'Preparing a preview on this server\u2026';
     s.busy = true;
     paint('heading');
     try {
@@ -369,7 +338,7 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     const headers = key && provider(s)?.external ? {'X-NWL-Assistant-Key':key} : undefined;
     s.preview = s.sentBody = null;
     s.error = '';
-    s.status = t('Waiting for the assistant provider\u2026');
+    s.status = 'Waiting for the assistant provider\u2026';
     s.busy = true;
     paint('heading');
     try {
@@ -481,11 +450,10 @@ window.NWLAssistant = function ({api, esc, icon, onPlan}) {
     if (session.draft) paint();
   }
 
-  async function open(mode = 'plan', report = null, language = null) {
+  async function open(mode = 'plan', report = null) {
     close({restoreFocus:false});
     session.opener = document.activeElement;
     const s = {mode:mode === 'explain' ? 'explain' : 'plan', evidence:makeEvidence(report),
-      language:language === 'ko' || language === 'en' ? language : null,
       goal:'', model:'', provider:'', providers:null, includeText:false, error:'', status:'',
       preview:null, sentBody:null, reply:null, busy:false, loading:true};
     session.draft = s;

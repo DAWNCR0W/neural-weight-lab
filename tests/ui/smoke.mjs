@@ -1,3 +1,4 @@
+import {loadLocales} from './i18n-loader.mjs';
 /**
  * DOM integration test against the actual FastAPI + PyTorch implementation.
  * Starts a temporary local server and trains its deterministic offline demo.
@@ -186,6 +187,7 @@ try {
   const html = (await fs.readFile(path.join(staticRoot, 'index.html'), 'utf8'))
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
   window.document.write(html);
+  await loadLocales(window, staticRoot);
   window.eval(await fs.readFile(path.join(staticRoot, 'workflows.js'), 'utf8'));
   const eligibility=window.NWLWorkflow;
   const metadata=[{name:'token_embedding',count:136000000,editable:true},{name:'output_norm',count:896,editable:true},{name:'mask',count:1,editable:false}];
@@ -207,7 +209,6 @@ try {
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas-analysis.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'exact.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
-  window.eval(await fs.readFile(path.join(staticRoot, 'studio-ko.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'studio.js'), 'utf8'));
   for (const script of ['library.js','convert.js','assistant.js','app.js']) window.eval(await fs.readFile(path.join(staticRoot, script), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');

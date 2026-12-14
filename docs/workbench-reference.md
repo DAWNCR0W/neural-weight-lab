@@ -16,7 +16,26 @@ Detailed installation, settings, command-line examples, and validation records f
 | **[AI assistant](ai-assistant.md)** | Draft editable prompts or explain measured Studio results after reviewing the outbound request |
 | **[MCP](mcp.md)** | Inspect models and run permitted experiments from a local MCP client |
 
-Advanced research tools are grouped by purpose. The workspace stores edits separately from the source checkpoint. Export and conversion create a distinct checkpoint. Weight Studio and the Model library offer English and Korean controls. See [methods and research](methods-and-papers.md) for what each result measures.
+Advanced research tools are grouped by purpose. The workspace stores edits separately from the source checkpoint. Export and conversion create a distinct checkpoint. See [methods and research](methods-and-papers.md) for what each result measures.
+
+## Choose a language
+
+Use the globe in the top bar to switch between English, Korean, Japanese,
+Simplified Chinese and Spanish. **Automatic** uses the first supported browser
+language and falls back to English. A manual choice stays in this browser
+for the same server origin when storage is available. The language menu is
+available before a model is open. Translation catalogs ship with the server.
+
+To share a language-specific starting point, use `/?lang=ko#studio`,
+`/?lang=ja#library`, `/?lang=zh-CN#convert` or `/?lang=es#atlas`.
+A link overrides the preference for that visit. Selecting a language
+removes the override. Existing `/#studio-ko-example` links still work.
+
+Switching language leaves prompts, token continuations, tensor identifiers,
+numeric values, generated text and saved evidence intact. Raw server
+diagnostics may be in English. The optional AI assistant requests new
+explanations in the selected language. See [the review step](ai-assistant.md)
+before sending any data.
 
 ## Try editing one prediction
 
@@ -588,4 +607,4 @@ Public research repository. All rights reserved; dependency licenses remain sepa
 
 ## Repository language and history
 
-Repository prose, source comments, pull-request text and release notes are maintained in English. Weight studio includes localized labels and multilingual model inputs. See [repository instructions](../AGENTS.md) and the [history and verification record](history-and-language.md) for the rewritten historical commits, actual reference reruns and contributor guidance.
+The workbench and the main README are available in five languages. Source comments, pull requests and release notes are maintained in English. See [repository instructions](../AGENTS.md) and the [history and verification record](history-and-language.md) for the rewritten historical commits, actual reference reruns and contributor guidance.

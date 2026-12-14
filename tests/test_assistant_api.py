@@ -47,6 +47,44 @@ def _design(provider="openai"):
     return {"provider": provider, "task": "design", "language": "ko", "goal": "\uac19\uc740 \uc870\uac74\uc5d0\uc11c sky\uac00 blue\uc778\uc9c0 \ud655\uc778\ud574 \uc8fc\uc138\uc694."}
 
 
+@pytest.mark.parametrize(("locale", "language"), [
+    ("en", "English"),
+    ("ko", "Korean"),
+    ("ja", "Japanese"),
+    ("zh-CN", "Simplified Chinese"),
+    ("es", "Spanish"),
+])
+def test_workbench_language_changes_instructions_and_keeps_experiment_literals(client, monkeypatch, locale, language):
+    monkeypatch.setattr(assistant_api, "_post_json", lambda *_: pytest.fail("unexpected network request"))
+    prompt = "  \u7a7a\u306f\nnot plain English "
+    target = " \u9752\u3044"
+    goal = f"Test whether {prompt!s} leads to {target!s} "
+    evidence = {
+        "method": "full_model_replay", "tensor": "head.weight", "indices": [2, 4], "target": target,
+        "contexts": [{"prompt": prompt, "before_token": target, "after_token": " azul", "target_before": 0.8}],
+        "continuation": {"before": " \u9752\u3044\n", "after": " azul\n"},
+    }
+    cases = [
+        ({**_design(), "language": locale, "goal": goal}, {"goal": goal}),
+        ({"provider": "openai", "task": "explain", "language": locale,
+          "include_text": True, "evidence": evidence}, evidence),
+    ]
+    for data, expected in cases:
+        preview = client.post("/api/assistant/preview", json=data)
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["redactions"] == 0
+        request = preview.json()["request"]
+        assert f"draft notes in {language}." in request["instructions"]
+        assert "including whitespace" in request["instructions"]
+        assert json.loads(request["input"][0]["content"]) == expected
+        changed = "es" if locale != "es" else "ja"
+        headers = {"X-NWL-Assistant-Key": "sk-fake-openai-key-for-language-tests"}
+        mismatch = client.post("/api/assistant/run", headers=headers, json={
+            **data, "language": changed, "preview_id": preview.json()["preview_id"],
+        })
+        assert mismatch.status_code == 409
+
+
 @pytest.mark.parametrize(("provider", "endpoint", "key", "expected_headers"), [
     ("openai", "https://api.openai.com/v1/responses", "sk-fake-openai-abcdef", {"Authorization": "Bearer sk-fake-openai-abcdef"}),
     ("anthropic", "https://api.anthropic.com/v1/messages", "sk-ant-fake-key-abcdef",

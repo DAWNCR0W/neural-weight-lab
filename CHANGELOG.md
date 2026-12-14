@@ -2,6 +2,11 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Use the offline workbench and README in English, Korean, Japanese,
+  Simplified Chinese or Spanish. Switch language in place, keep the choice
+  on this browser, and request AI explanations in the selected language.
+  Experiment text, stored measurements and checkpoint data stay unchanged.
+
 - Open a measured trial from the first screen. Put the scalar, probability
   change and Apply control together. Group advanced experiments separately.
 - Search Hugging Face, review pinned files, download and restore managed

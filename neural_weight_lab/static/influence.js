@@ -1,5 +1,12 @@
 /* Local influence studies use the serialized job queue. All drafts stay in this tab. */
 window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,icon,openWeight,openStudio,openTool,followRoute}) {
+  const t = window.NWLI18n?.translator('influence') ??
+    ((key, values={}) => String(key ?? '').replace(/\{(\w+)\}/g,(part,name)=>values[name]??part));
+  const tx = (key,values) => esc(t(key,values));
+  const rich = (key,parts) => t(key).split(/(\{\w+\})/).map((part,i) => {
+    const name = part.slice(1,-1);
+    return i%2&&Object.hasOwn(parts,name)?parts[name]:esc(part);
+  }).join('');
   const row = (prompt='',target='',group='target',split='discover') => ({prompt,target,group,split});
   const copyExamples=rows=>rows.map(x=>({...x}));
   const presets = {
@@ -17,10 +24,14 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
   const splits = {discover:'Discovery',holdout:'Holdout',control:'Control'};
   const running = job => ['queued','running'].includes(job?.status);
   const coord = w => w.tensor+'['+w.indices.join(', ')+']';
-  const token = value => esc(value === '' ? '(empty)' : String(value ?? '').replaceAll(' ','␣').replaceAll('\n','↵').replaceAll('\t','⇥'));
+  const token = value => esc(value === '' ? t('(empty)') : String(value ?? '').replaceAll(' ','␣').replaceAll('\n','↵').replaceAll('\t','⇥'));
   const fmt = value => value===0?'0':Math.abs(value)<0.0001?value.toExponential(2):Number(value.toPrecision(4)).toString();
   const signed = n => (n>0?'+':'')+fmt(n);
-  const pct = p => (p*100).toLocaleString('en-US',{maximumSignificantDigits:4})+'%';
+  const pct = p => {
+    const locale=window.NWLI18n?.locale||'en';
+    return locale==='en'?(p*100).toLocaleString('en-US',{maximumSignificantDigits:4})+'%'
+      :Number(p).toLocaleString(locale,{style:'percent',maximumSignificantDigits:4});
+  };
   const sign = d => d>0?'positive':d<0?'negative':'muted';
   const option = (id,label,selected) => `<option value="${esc(id)}" ${selected===id?'selected':''}>${esc(label)}</option>`;
   const action = (key,label,extra='',style='small') => `<button type="button" class="${style}" data-impact="${key}" ${extra}>${label}</button>`;
@@ -44,7 +55,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
   }
   function pick() {
     ensure();
-    if (running(s.job)) throw new Error('Wait for the active map to finish before changing the selection.');
+    if (running(s.job)) throw new Error(t('Wait for the active map to finish before changing the selection.'));
     s.coords=[];addSelection();s.mode='inspect';s.section='plan';s.error='';
   }
   function settings() {
@@ -59,93 +70,115 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     const n = s.mode==='inspect'?s.coords.length:Number(s.top_k);
     const interventions = 3*n+Math.min(Number(s.pairs),n*(n-1)/2);
     const passes = (interventions+1)*s.examples.length*Math.max(1,Number(s.generation_tokens));
-    const screening = s.mode==='inspect'?'':` + ${s.examples.filter(x=>x.split==='discover').length} discovery passes with gradients`;
-    return `<span class="${passes>8192?'negative':''}">Up to ${count(passes)} forward passes${screening}${passes>8192?' · Reduce to 8,192 forwards':''}</span>`;
+    const values={passes:count(passes),discovery:count(s.examples.filter(example=>example.split==='discover').length)};
+    const message=s.mode==='inspect'?'Up to {passes} forward passes':'Up to {passes} forward passes + {discovery} discovery passes with gradients';
+    return `<span class="${passes>8192?'negative':''}">${tx(message,values)}${passes>8192?' · '+tx('Reduce to 8,192 forwards'):''}</span>`;
   }
   function exampleFields() {
-    return s.examples.map((x,i)=>{
-      const name = (key,label) => `data-row="${i}" data-part="${key}" aria-label="${label} ${i+1}"`;
+    return s.examples.map((example,i)=>{
+      const values={n:i+1};
+      const name = (key,label) => `data-row="${i}" data-part="${key}" aria-label="${tx(label,values)}"`;
       return `<div class="impact-example">
-        <label>Prompt<textarea rows="1" maxlength="8192" ${name('prompt','Prompt')}>${esc(x.prompt)}</textarea></label>
-        <label>Target continuation<textarea required rows="1" maxlength="2048" ${name('target','Target')}>${esc(x.target)}</textarea></label>
-        <label>Behavior<input required maxlength="80" value="${esc(x.group)}" ${name('group','Behavior')}></label>
-        <label>Use for<select ${name('split','Use for')}>${Object.entries(splits).map(([key,label])=>option(key,label,x.split)).join('')}</select></label>
-        ${action('remove',icon('cross'),`data-i="${i}" aria-label="Remove example ${i+1}" ${s.examples.length===1?'disabled':''}`,'impact-remove ghost')}
+        <label>${tx('Prompt')}<textarea rows="1" maxlength="8192" ${name('prompt','Prompt {n}')}>${esc(example.prompt)}</textarea></label>
+        <label>${tx('Target continuation')}<textarea required rows="1" maxlength="2048" ${name('target','Target {n}')}>${esc(example.target)}</textarea></label>
+        <label>${tx('Behavior')}<input required maxlength="80" value="${esc(example.group)}" ${name('group','Behavior {n}')}></label>
+        <label>${tx('Use for')}<select ${name('split','Use for {n}')}>${Object.entries(splits).map(([key,label])=>option(key,t(label),example.split)).join('')}</select></label>
+        ${action('remove',icon('cross'),`data-i="${i}" aria-label="${tx('Remove example {n}',values)}" ${s.examples.length===1?'disabled':''}`,'impact-remove ghost')}
       </div>`;
     }).join('');
   }
   function plan() {
     const manual = s.mode==='inspect', demo = state.server.runtime?.demo;
     const choices = demo?{demo:'Demo addition',blank:'Blank'}:{facts:'Capitals',math:'Addition',code:'Python',blank:'Blank'};
-    const numberField = (key,label,min,max,step=1)=>`<label>${label}<input required type="number" min="${min}" max="${max}" step="${step}" data-plan="${key}" value="${esc(s[key])}"></label>`;
+    const numberField = (key,label,min,max,step=1)=>`<label>${tx(label)}<input required type="number" min="${min}" max="${max}" step="${step}" data-plan="${key}" value="${esc(s[key])}"></label>`;
     const costInfo=state.server.runtime?.compatibility?.resources;
     return `<form id="impact-plan" class="panel">
       ${manual?`<div class="impact-section">
-        <div class="impact-line"><h2>Selected weights</h2>
-          ${action('choose','Choose in Weights')}${state.selection?action('add-coordinate','Add current cell',s.coords.length>=16?'disabled':''):''}</div>
-        ${s.coords.map((w,i)=>`<div class="impact-line"><code>${esc(coord(w))}</code>${action('remove-coordinate','Remove',`data-i="${i}" aria-label="Remove coordinate ${i+1}"`,'small ghost')}</div>`).join('')}
-        <p class="caption">Select up to 16 cells. Choose another in Weights, then return here and add the current cell.</p>
+        <div class="impact-line"><h2>${tx('Selected weights')}</h2>
+          ${action('choose',tx('Choose in Weights'))}${state.selection?action('add-coordinate',tx('Add current cell'),s.coords.length>=16?'disabled':''):''}</div>
+        ${s.coords.map((w,i)=>`<div class="impact-line"><code>${esc(coord(w))}</code>${action('remove-coordinate',tx('Remove'),`data-i="${i}" aria-label="${tx('Remove coordinate {n}',{n:i+1})}"`,'small ghost')}</div>`).join('')}
+        <p class="caption">${tx('Select up to 16 cells. Choose another in Weights, then return here and add the current cell.')}</p>
       </div>`:''}
       <div class="impact-section">
-        <div class="impact-line"><h2>${manual?'Where does each weight matter?':'Which weights influence these answers?'}</h2>
-          <select aria-label="Replace examples with a preset" id="impact-preset"><option value="">Load examples…</option>${Object.entries(choices).map(([id,title])=>option(id,title)).join('')}</select>
+        <div class="impact-line"><h2>${tx(manual?'Where does each weight matter?':'Which weights influence these answers?')}</h2>
+          <select aria-label="${tx('Replace examples with a preset')}" id="impact-preset"><option value="">${tx('Load examples…')}</option>${Object.entries(choices).map(([id,title])=>option(id,t(title))).join('')}</select>
         </div>
-        <p class="muted">Enter the answer you want to test, including any leading space. Only discovery rows choose candidates.</p>
+        <p class="muted">${tx('Enter the answer you want to test, including any leading space. Only discovery rows choose candidates.')}</p>
         ${exampleFields()}
-        <div class="impact-line">${action('add','+ Add example',s.examples.length>=64?'disabled':'')}
-          <span class="caption">Use holdout for new prompts about the same behavior and control for unrelated tasks.</span></div>
+        <div class="impact-line">${action('add',tx('+ Add example'),s.examples.length>=64?'disabled':'')}
+          <span class="caption">${tx('Use holdout for new prompts about the same behavior and control for unrelated tasks.')}</span></div>
       </div>
       <div class="impact-section">
         <div class="impact-options">
           ${manual?'':numberField('top_k','Weights to test',1,16)}
           ${numberField('generation_tokens','Generate tokens (0–16)',0,16)}
-          <label>Prompt format<select data-plan="format">${option('raw','Raw text',s.format)}${option('chat','Native chat template',s.format)}</select></label>
+          <label>${tx('Prompt format')}<select data-plan="format">${option('raw',t('Raw text'),s.format)}${option('chat',t('Native chat template'),s.format)}</select></label>
         </div>
-        ${s.format==='chat'?`<label>System message (optional)<textarea rows="2" data-plan="system" maxlength="2048">${esc(s.system)}</textarea></label>
-          <div class="impact-options"><label>Named template (optional)<input maxlength="128" data-plan="template" value="${esc(s.template)}"></label>
-          <label>Thinking (if supported)<select data-plan="thinking">${option('','Template default',s.thinking)}${option('on','On',s.thinking)}${option('off','Off',s.thinking)}</select></label></div>`:''}
-        <details data-disclosure="impact-options"><summary>${manual?'Step and pair settings':'Search scope, step and pair settings'}${!manual&&s.scope?' · Limited search':''}</summary>
-          ${manual?'':`<label>Tensor name or layer prefix<input data-plan="scope" maxlength="2048" placeholder="All supported projections" value="${esc(s.scope)}"></label>
-            ${action('use-tensor','Use current tensor')} ${action('clear-scope','Search all projections')}`}
+        ${s.format==='chat'?`<label>${tx('System message (optional)')}<textarea rows="2" data-plan="system" maxlength="2048">${esc(s.system)}</textarea></label>
+          <div class="impact-options"><label>${tx('Named template (optional)')}<input maxlength="128" data-plan="template" value="${esc(s.template)}"></label>
+          <label>${tx('Thinking (if supported)')}<select data-plan="thinking">${option('',t('Template default'),s.thinking)}${option('on',t('On'),s.thinking)}${option('off',t('Off'),s.thinking)}</select></label></div>`:''}
+        <details data-disclosure="impact-options"><summary>${tx(manual?'Step and pair settings':'Search scope, step and pair settings')}${!manual&&s.scope?' · '+tx('Limited search'):''}</summary>
+          ${manual?'':`<label>${tx('Tensor name or layer prefix')}<input data-plan="scope" maxlength="2048" placeholder="${tx('All supported projections')}" value="${esc(s.scope)}"></label>
+            ${action('use-tensor',tx('Use current tensor'))} ${action('clear-scope',tx('Search all projections'))}`}
           <div class="impact-options">${numberField('percent','Increase and decrease (%)',0.01,100,0.01)}
             ${numberField('pairs','Pairs to zero together',0,8)}</div>
-          <p class="caption">Steps use the absolute weight with a 0.001 floor. Pairs follow the candidate order. Set generation to 0 to measure scores and the next token only.</p>
+          <p class="caption">${tx('Steps use the absolute weight with a 0.001 floor. Pairs follow the candidate order. Set generation to 0 to measure scores and the next token only.')}</p>
         </details>
-        ${!manual&&s.scope?`<p>Scoped to <code>${esc(s.scope)}</code></p>`:''}
+        ${!manual&&s.scope?`<p>${rich('Scoped to {tensor}',{tensor:`<code>${esc(s.scope)}</code>`})}</p>`:''}
         <div class="impact-line"><div><strong id="impact-cost">${cost()}</strong>
-          <div class="caption">${costInfo?.estimated_parameter_bytes?`${bytes(costInfo.estimated_parameter_bytes)} of weights · ${esc(costInfo.compute_dtype)} · `:''}Requires additional working memory. Temporary changes are restored.</div>
-        </div><button class="primary" type="submit" ${s.pending?'disabled':''}>${icon('graph')}${manual?'Measure selected weights':'Find and test weights'}</button></div>
+          <div class="caption">${costInfo?.estimated_parameter_bytes?tx('{weightBytes} of weights · {dtype}',{weightBytes:bytes(costInfo.estimated_parameter_bytes),dtype:costInfo.compute_dtype})+' · ':''}${tx('Requires additional working memory. Temporary changes are restored.')}</div>
+        </div><button class="primary" type="submit" ${s.pending?'disabled':''}>${icon('graph')}${tx(manual?'Measure selected weights':'Find and test weights')}</button></div>
       </div></form>`;
   }
 
+  function summaryText(summary) {
+    const mixed = /^Mixed effects on (.*)\. Zeroing raised some target scores and lowered others\.$/s.exec(summary);
+    if (mixed) return tx('Mixed effects on {group}. Zeroing raised some target scores and lowered others.',{group:mixed[1]});
+    const directional = /^Zeroing (raised|lowered) target scores for (.*) on (\d+) of (\d+) discovery inputs\.$/s.exec(summary);
+    if (directional) {
+      const [,direction,group,changed,total]=directional;
+      return tx(direction==='raised'?'Zeroing raised target scores for {group} on {changed} of {total} discovery inputs.'
+        :'Zeroing lowered target scores for {group} on {changed} of {total} discovery inputs.',{group,changed,total});
+    }
+    return tx(summary);
+  }
+  function profileText(profile) {
+    const main=profile.groups.find(group=>group.split==='discover'&&group.group===profile.primary_group);
+    if (!main||!Number.isInteger(main.increases)||!Number.isInteger(main.decreases)) return summaryText(profile.summary);
+    if (!main.mean_abs_delta) return tx('Zeroing had no measured effect on the discovery target scores.');
+    if (main.increases&&main.decreases) return tx('Mixed effects on {group}. Zeroing raised some target scores and lowered others.',{group:main.group});
+    const key=main.decreases?'Zeroing lowered target scores for {group} on {changed} of {total} discovery inputs.'
+      :'Zeroing raised target scores for {group} on {changed} of {total} discovery inputs.';
+    return tx(key,{group:main.group,changed:main.increases+main.decreases,total:main.count});
+  }
   function history() {
     const data = s.pending ? null : s.search;
     return `<section class="panel impact-section">
-      <h2>Find previous measurements</h2>
-      <form id="impact-search" class="impact-line"><label>Behavior, prompt, token or coordinate
-        <input data-plan="query" type="search" maxlength="256" placeholder="Try addition or head.weight[5,1]" value="${esc(s.query)}"></label>
-        <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')}${s.pending?'Searching…':'Search saved'}</button></form>
-      ${data?`<p class="caption">${data.hits.length} of ${count(data.total_matches)} matches across ${data.scanned_records} recent maps. ${data.truncated?'Showing a limited search. Try a more specific query.':''}</p>
+      <h2>${tx('Find previous measurements')}</h2>
+      <form id="impact-search" class="impact-line"><label>${tx('Behavior, prompt, token or coordinate')}
+        <input data-plan="query" type="search" maxlength="256" placeholder="${tx('Try addition or head.weight[5,1]')}" value="${esc(s.query)}"></label>
+        <button type="submit" class="primary" ${s.pending?'disabled':''}>${icon('search')}${tx(s.pending?'Searching…':'Search saved')}</button></form>
+      ${data?`<p class="caption">${tx('{visible} of {matches} matches across {maps} recent maps.',{visible:data.hits.length,matches:count(data.total_matches),maps:data.scanned_records})} ${data.truncated?tx('Showing a limited search. Try a more specific query.'):''}</p>
         ${data.hits.map((hit,i)=>`<button type="button" class="impact-hit" data-impact="open" data-i="${i}"><strong>${esc(coord(hit))}</strong>
-          <span>${esc(hit.summary)}</span><small>${esc(hit.checkpoint)} · r${hit.model_revision} · ${time(hit.created_at)} · ${hit.session_id===state.server.session_id&&hit.model_revision===state.server.model.revision?'Current':'Historical'}</small></button>`).join('')}
-        ${data.hits.length?'':'<p>No saved weights match. Clear the search to see recent maps, or run a new study.</p>'}`:'<p>Search the local experiment history. Leave the field empty to show recent measurements.</p>'}
+          <span>${summaryText(hit.summary)}</span><small>${esc(hit.checkpoint)} · r${hit.model_revision} · ${time(hit.created_at)} · ${tx(hit.session_id===state.server.session_id&&hit.model_revision===state.server.model.revision?'Current':'Historical')}</small></button>`).join('')}
+        ${data.hits.length?'':`<p>${tx('No saved weights match. Clear the search to see recent maps, or run a new study.')}</p>`}`:`<p>${tx('Search the local experiment history. Leave the field empty to show recent measurements.')}</p>`}
     </section>`;
   }
 
   function pathway(r) {
     const {coverage:c,modules,layers} = r.discovery;
-    if (c.method==='manual') return '<p class="caption">Direct measurement of the selected coordinates. No screening was used.</p>';
+    if (c.method==='manual') return `<p class="caption">${tx('Direct measurement of the selected coordinates. No screening was used.')}</p>`;
     return `<details data-disclosure="impact-path">
-      <summary>Screened ${count(c.observed_coordinates)} coordinates in ${c.observed_tensors} projections · See layers and channels</summary>
-      <p>${esc(c.ranking)} ${esc(c.module_ranking)} ${c.unobserved_tensors} scoped projections had no trace.
-        ${count(c.checkpoint_tensors-c.checkpoint_eligible_tensors)} checkpoint tensors fall outside automatic discovery.
-        Shared, unsupported and inactive paths can have effects this search misses.</p>
-      ${layers.length?`<h3>Layers by observed mean sensitivity</h3>
-        <div class="impact-layers">${layers.map(x=>`<div title="${esc(x.strongest_tensor)}"><span>Layer ${x.layer}</span><meter aria-label="Layer ${x.layer} score" min="0" max="${layers[0].score||1}" value="${x.score}"></meter><span>${fmt(x.score)}</span></div>`).join('')}</div>`:''}
-      <h3>Strongest projections</h3>
+      <summary>${tx('Screened {coordinates} coordinates in {projections} projections · See layers and channels',{coordinates:count(c.observed_coordinates),projections:c.observed_tensors})}</summary>
+      <p>${tx(c.ranking)} ${tx(c.module_ranking)} ${tx('{n} scoped projections had no trace.',{n:c.unobserved_tensors})}
+        ${tx('{n} checkpoint tensors fall outside automatic discovery.',{n:count(c.checkpoint_tensors-c.checkpoint_eligible_tensors)})}
+        ${tx('Shared, unsupported and inactive paths can have effects this search misses.')}</p>
+      ${layers.length?`<h3>${tx('Layers by observed mean sensitivity')}</h3>
+        <div class="impact-layers">${layers.map(x=>`<div title="${esc(x.strongest_tensor)}"><span>${tx('Layer {n}',{n:x.layer})}</span><meter aria-label="${tx('Layer {n} score',{n:x.layer})}" min="0" max="${layers[0].score||1}" value="${x.score}"></meter><span>${fmt(x.score)}</span></div>`).join('')}</div>`:''}
+      <h3>${tx('Strongest projections')}</h3>
       <div class="impact-scroll">${modules.map((x,i)=>`<div class="impact-line"><div><code>${esc(x.tensor)}</code>
-        <div class="caption">${fmt(x.score)} · Output channel ${x.axis.index}${x.attention_head?' · Head '+x.attention_head.index:''}${x.mlp_neuron?' · MLP neuron '+x.mlp_neuron.index:''}</div></div>
-        ${isCurrent()?action('narrow','Search this tensor',`data-i="${i}"`):''}</div>`).join('')}</div>
+        <div class="caption">${fmt(x.score)} · ${tx('Output channel {n}',{n:x.axis.index})}${x.attention_head?' · '+tx('Head {n}',{n:x.attention_head.index}):''}${x.mlp_neuron?' · '+tx('MLP neuron {n}',{n:x.mlp_neuron.index}):''}</div></div>
+        ${isCurrent()?action('narrow',tx('Search this tensor'),`data-i="${i}"`):''}</div>`).join('')}</div>
       </details>`;
   }
   function ranking(r) {
@@ -153,16 +186,16 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     const maximum = Math.max(...rows.map(x=>x.score))||1;
     if (s.sort==='control') rows.sort((a,b)=>a.w.profile.control_peak_tv-b.w.profile.control_peak_tv||b.score-a.score);
     else if (s.sort==='delta') rows.sort((a,b)=>b.score-a.score);
-    return `<div class="impact-ranking"><h2>${rows.length} tested ${rows.length===1?'weight':'weights'}</h2>
-      <label>Sort by<select data-plan="sort">
-      ${option('discovery',r.settings.coordinates.length?'Selection order':'Screening score',s.sort)}
-      ${option('delta','Largest target shift',s.sort)}
-      ${r.weights[0].profile.control_count?option('control','Least control impact',s.sort):''}</select></label>
-      <p class="caption">Bar length shows the largest group mean absolute change in discovery target score when zeroed.</p>
+    return `<div class="impact-ranking"><h2>${tx(rows.length===1?'{n} tested weight':'{n} tested weights',{n:rows.length})}</h2>
+      <label>${tx('Sort by')}<select data-plan="sort">
+      ${option('discovery',t(r.settings.coordinates.length?'Selection order':'Screening score'),s.sort)}
+      ${option('delta',t('Largest target shift'),s.sort)}
+      ${r.weights[0].profile.control_count?option('control',t('Least control impact'),s.sort):''}</select></label>
+      <p class="caption">${tx('Bar length shows the largest group mean absolute change in discovery target score when zeroed.')}</p>
       <div class="impact-ranks">${rows.map(({w,i,score})=>`<button type="button" data-impact="select" data-i="${i}" aria-pressed="${s.selected===i}">
         <span>${esc(w.tensor)}</span><strong>[${esc(w.indices.join(', '))}]</strong>
-        <span class="impact-signal"><meter aria-label="Discovery effect" min="0" max="${maximum}" value="${score}"></meter>${fmt(score)}</span>
-        <small>${esc(w.profile.primary_group)}${w.profile.control_count?` · Control TV ${fmt(w.profile.control_peak_tv)}`:''}</small></button>`).join('')}</div>
+        <span class="impact-signal"><meter aria-label="${tx('Discovery effect')}" min="0" max="${maximum}" value="${score}"></meter>${fmt(score)}</span>
+        <small>${esc(w.profile.primary_group)}${w.profile.control_count?' · '+tx('Control TV {value}',{value:fmt(w.profile.control_peak_tv)}):''}</small></button>`).join('')}</div>
     </div>`;
   }
   function changeRow(x,i,r,after,max) {
@@ -172,19 +205,19 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     const diff = Math.min(50,Math.abs(d)*50/max);
     return `<details class="impact-case" data-disclosure="impact-row-${i}">
       <summary>
-        <span class="impact-prompt"><small>${splits[x.split]} · ${esc(x.group)}</small><code>${esc(x.prompt)}<b>${esc(x.target)}</b></code></span>
+        <span class="impact-prompt"><small>${tx(splits[x.split])} · ${esc(x.group)}</small><code>${esc(x.prompt)}<b>${esc(x.target)}</b></code></span>
         <span class="impact-bar ${sign(d)}"><svg viewBox="0 0 100 10" aria-hidden="true" preserveAspectRatio="none">
           <rect x="${d<0?50-diff:50}" y="2" width="${diff}" height="6" fill="currentColor"></rect>
           <path d="M50 0 V10" stroke="currentColor" vector-effect="non-scaling-stroke"/></svg>${signed(d)}</span>
       </summary>
       <div class="impact-observation"><div class="impact-comparison">${[before,after].map((o,j)=>`<div>
-        <h3>${j?'After':'Before'}</h3>${o.completion!=null?`<pre>${esc(o.completion||'(empty)')}</pre>`:''}
-        <p>Top token ${top(o)}</p><p>Target first token ${pct(o.target_probability)}</p>
-        <p>Mean log probability ${fmt(o.score)}</p></div>`).join('')}</div>
-      <p>Next-token distribution change (TV) <strong>${fmt(after.tv)}</strong></p>
-      ${after.token_changes.length?`<h3>Largest probability shifts</h3>${after.token_changes.map(t=>`<div class="impact-line"><code>${token(t.text)} <small>#${esc(t.id)}</small></code><span>${pct(t.before)} → ${pct(t.after)}</span>
-        <span class="${sign(t.delta)}">${signed(100*t.delta)} pp</span></div>`).join('')}`:'<p>No next-token probability shifts measured.</p>'}
-      ${p.rendered_prompt!==x.prompt?`<details><summary>Formatted input</summary><pre>${esc(p.rendered_prompt)}</pre></details>`:''}
+        <h3>${tx(j?'After':'Before')}</h3>${o.completion!=null?`<pre>${o.completion?esc(o.completion):tx('(empty)')}</pre>`:''}
+        <p>${rich('Top token {token}',{token:top(o)})}</p><p>${tx('Target first token {probability}',{probability:pct(o.target_probability)})}</p>
+        <p>${tx('Mean log probability {value}',{value:fmt(o.score)})}</p></div>`).join('')}</div>
+      <p>${rich('Next-token distribution change (TV) {value}',{value:`<strong>${fmt(after.tv)}</strong>`})}</p>
+      ${after.token_changes.length?`<h3>${tx('Largest probability shifts')}</h3>${after.token_changes.map(t=>`<div class="impact-line"><code>${token(t.text)} <small>#${esc(t.id)}</small></code><span>${pct(t.before)} → ${pct(t.after)}</span>
+        <span class="${sign(t.delta)}">${tx('{value} pp',{value:signed(100*t.delta)})}</span></div>`).join('')}`:`<p>${tx('No next-token probability shifts measured.')}</p>`}
+      ${p.rendered_prompt!==x.prompt?`<details><summary>${tx('Formatted input')}</summary><pre>${esc(p.rendered_prompt)}</pre></details>`:''}
       </div>
     </details>`;
   }
@@ -197,74 +230,76 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     const module=candidate.module;
     return `<section class="impact-detail">
       <div class="impact-line"><h2 tabindex="-1" id="impact-coordinate">${esc(coord(w))}</h2>
-        ${isCurrent()?action('studio','Try in studio'):''}
-        ${isCurrent()?action('matrix','Open in Weights '+icon('arrow')):''}</div>
-      ${connection?`<p>Direct ${esc(connection.role)} connection to token <code>${connection.token===null?'#'+connection.token_id:token(connection.token)}</code> (#${connection.token_id}).</p>`:''}
-      <div class="impact-conclusion"><strong>${esc(p.summary)}</strong>
-        <p>${p.top_changes} of ${r.examples.length} top tokens changed when zeroed. ${p.holdout_count&&p.holdout_same_direction!==null?
-          `${p.holdout_same_direction} of ${p.holdout_count} same-behavior holdouts matched the mean discovery direction.`:'No directional holdout check for this group.'}
-          ${p.control_count?`Peak control TV ${fmt(p.control_peak_tv)} across ${p.control_count} ${p.control_count===1?'input':'inputs'}.`:'No control inputs.'}</p>
+        ${isCurrent()?action('studio',tx('Try in studio')):''}
+        ${isCurrent()?action('matrix',tx('Open in Weights')+' '+icon('arrow')):''}</div>
+      ${connection?`<p>${rich('Direct {role} connection to token {token} (#{id}).',{
+        role:tx(connection.role),token:`<code>${connection.token===null?'#'+esc(connection.token_id):token(connection.token)}</code>`,id:esc(connection.token_id)
+      })}</p>`:''}
+      <div class="impact-conclusion"><strong>${profileText(p)}</strong>
+        <p>${tx('{changed} of {total} top tokens changed when zeroed.',{changed:p.top_changes,total:r.examples.length})} ${p.holdout_count&&p.holdout_same_direction!==null?
+          tx('{matched} of {total} same-behavior holdouts matched the mean discovery direction.',{matched:p.holdout_same_direction,total:p.holdout_count}):tx('No directional holdout check for this group.')}
+          ${p.control_count?tx(p.control_count===1?'Peak control TV {value} across {n} input.':'Peak control TV {value} across {n} inputs.',{value:fmt(p.control_peak_tv),n:p.control_count}):tx('No control inputs.')}</p>
       </div>
-      <div class="impact-line"><div class="toggle-group" role="group" aria-label="Intervention">
-        ${Object.entries(tests).map(([id,label])=>action('test',label,`data-test="${id}" aria-pressed="${id===s.test}"`,id===s.test?'active':'')).join('')}</div>
+      <div class="impact-line"><div class="toggle-group" role="group" aria-label="${tx('Intervention')}">
+        ${Object.entries(tests).map(([id,label])=>action('test',tx(label),`data-test="${id}" aria-pressed="${id===s.test}"`,id===s.test?'active':'')).join('')}</div>
         <code>${fmt(w.value)} → ${fmt(measured.values[0])}</code></div>
-      ${!measured.changed?'<p class="info-note">This value stayed the same after rounding. Try a larger step.</p>':''}
-      <p class="caption">Open a prompt for token probabilities and outputs. Bars show the change in target log probability. Left is lower, right is higher.</p>
+      ${!measured.changed?`<p class="info-note">${tx('This value stayed the same after rounding. Try a larger step.')}</p>`:''}
+      <p class="caption">${tx('Open a prompt for token probabilities and outputs. Bars show the change in target log probability. Left is lower, right is higher.')}</p>
       ${r.examples.map((x,i)=>changeRow(x,i,r,measured.observations[i],max)).join('')}
-      <details data-disclosure="impact-groups"><summary>Effects by behavior</summary>
-        ${p.groups.map(g=>`<div class="impact-group"><strong>${esc(g.group)} · ${splits[g.split]} (${g.count})</strong>
-        <p>Mean score change · Zero ${signed(g.mean_delta)} · Increase ${signed(g.mean_plus)} · Decrease ${signed(g.mean_minus)}</p>
-        <p>Zeroing raised ${g.increases}, lowered ${g.decreases} and left ${g.unchanged} unchanged.</p></div>`).join('')}</details>
-      ${pairs.length?`<details data-disclosure="impact-pairs"><summary>Pair interactions (${pairs.length})</summary>
-        <p>Joint zeroing score change minus both individual changes. A nonzero residual indicates a departure from additivity on this score.</p>
+      <details data-disclosure="impact-groups"><summary>${tx('Effects by behavior')}</summary>
+        ${p.groups.map(g=>`<div class="impact-group"><strong>${esc(g.group)} · ${tx(splits[g.split])} (${g.count})</strong>
+        <p>${tx('Mean score change · Zero {zero} · Increase {plus} · Decrease {minus}',{zero:signed(g.mean_delta),plus:signed(g.mean_plus),minus:signed(g.mean_minus)})}</p>
+        <p>${tx('Zeroing raised {raised}, lowered {lowered} and left {unchanged} unchanged.',{raised:g.increases,lowered:g.decreases,unchanged:g.unchanged})}</p></div>`).join('')}</details>
+      ${pairs.length?`<details data-disclosure="impact-pairs"><summary>${tx('Pair interactions ({n})',{n:pairs.length})}</summary>
+        <p>${tx('Joint zeroing score change minus both individual changes. A nonzero residual indicates a departure from additivity on this score.')}</p>
         ${pairs.map(pair=>{
           const other=pair.members.find(n=>n!==s.selected);
-          return `<div class="impact-group">With ${action('select',esc(coord(r.weights[other])),`data-i="${other}"`)}
-            ${pair.interaction.map((d,i)=>`<div class="impact-line"><code>${esc(r.examples[i].prompt)}</code><span>Joint ${signed(pair.zero.observations[i].delta)} · Residual ${signed(d)}</span></div>`).join('')}</div>`;
+          return `<div class="impact-group">${rich('With {weight}',{weight:action('select',esc(coord(r.weights[other])),`data-i="${other}"`)})}
+            ${pair.interaction.map((d,i)=>`<div class="impact-line"><code>${esc(r.examples[i].prompt)}</code><span>${tx('Joint {joint} · Residual {residual}',{joint:signed(pair.zero.observations[i].delta),residual:signed(d)})}</span></div>`).join('')}</div>`;
         }).join('')}</details>`:''}
-      ${isCurrent()&&module?`<details data-disclosure="impact-tools"><summary>Trace this projection</summary>
-        <p>Open <code>${esc(module)}</code> in Advanced tools. Review the prompts and feature settings before running. SAE training needs two discovery and two holdout examples.</p>
-        <div class="impact-line">${action('patch','Activation patching')}${action('sae','Sparse autoencoder')}</div>
+      ${isCurrent()&&module?`<details data-disclosure="impact-tools"><summary>${tx('Trace this projection')}</summary>
+        <p>${rich('Open {module} in Advanced tools. Review the prompts and feature settings before running. SAE training needs two discovery and two holdout examples.',{module:`<code>${esc(module)}</code>`})}</p>
+        <div class="impact-line">${action('patch',tx('Activation patching'))}${action('sae',tx('Sparse autoencoder'))}</div>
       </details>`:''}
     </section>`;
   }
   function results() {
     const r=s.result;
     return `<section class="panel impact-section" id="impact-results">
-      <div class="impact-line"><div><h2>${esc(s.origin.checkpoint)} · Revision ${r.revision}</h2><p class="caption">${esc(r.runtime_provenance.compute_dtype)} · ${esc(r.runtime_provenance.device)} · ${r.restoration.verified_coordinates} coordinates restored</p></div>
-        ${action('download',icon('down')+'Download JSON')}</div>
-      ${!isCurrent()?'<p class="callout warning">Historical measurement. The active session or revision differs. Editing and tracing are unavailable.</p>':''}
-      ${r.journal_warning?`<p role="alert" class="callout warning">${esc(r.journal_warning)}</p>`:''}
+      <div class="impact-line"><div><h2>${esc(s.origin.checkpoint)||tx('Current checkpoint')} · ${tx('Revision {n}',{n:r.revision})}</h2><p class="caption">${esc(r.runtime_provenance.compute_dtype)} · ${esc(r.runtime_provenance.device)} · ${tx('{n} coordinates restored',{n:r.restoration.verified_coordinates})}</p></div>
+        ${action('download',icon('down')+tx('Download JSON'))}</div>
+      ${!isCurrent()?`<p class="callout warning">${tx('Historical measurement. The active session or revision differs. Editing and tracing are unavailable.')}</p>`:''}
+      ${r.journal_warning?`<p role="alert" class="callout warning">${tx(r.journal_warning)}</p>`:''}
       ${pathway(r)}
       <div class="impact-map">${ranking(r)}${detail(r)}</div>
-      <p class="caption">${esc(r.interpretation)} TV ranges from 0 (identical) to 1 (disjoint). Scores use mean target token log probability.</p>
+      <p class="caption">${tx(r.interpretation)} ${tx('TV ranges from 0 (identical) to 1 (disjoint). Scores use mean target token log probability.')}</p>
     </section>`;
   }
 
   function progress() {
     const job=s.job, p=job.progress;
     const name=job.cancel_requested?'Restoring weights…':({screening:'Screening projections',preflight:'Preparing model and inputs',probing:'Testing weight changes',completed:'Saving evidence'})[p?.phase]||'Waiting for the worker';
-    return `<div class="impact-line"><div role="status"><strong>${name}</strong> ${p?`${count(p.completed_tasks)} / ${count(p.total_tasks)}`:''}</div>
-      ${action('cancel','Cancel',job.cancel_requested?'disabled':'')}</div>
-      <progress aria-label="Current phase" ${p?`value="${p.completed_tasks}" max="${p.total_tasks}"`:''}></progress>
-      ${s.lost?action('retry','Retry status'):''}
-      <p class="caption">You can leave this page while the local job runs. Cancellation waits for active computations and restoration.</p>`;
+    return `<div class="impact-line"><div role="status"><strong>${tx(name)}</strong> ${p?`${count(p.completed_tasks)} / ${count(p.total_tasks)}`:''}</div>
+      ${action('cancel',tx('Cancel'),job.cancel_requested?'disabled':'')}</div>
+      <progress aria-label="${tx('Current phase')}" ${p?`value="${p.completed_tasks}" max="${p.total_tasks}"`:''}></progress>
+      ${s.lost?action('retry',tx('Retry status')):''}
+      <p class="caption">${tx('You can leave this page while the local job runs. Cancellation waits for active computations and restoration.')}</p>`;
   }
   function view() {
     ensure();
     const ready=state.server.runtime?.available;
     return `<div class="impact">
-      <div class="impact-tabs" role="group" aria-label="Influence tools">
-        ${Object.entries({...modes,...(s.result?{result:'Results'}:{})}).map(([key,label])=>action('mode',label,
+      <div class="impact-tabs" role="group" aria-label="${tx('Influence tools')}">
+        ${Object.entries({...modes,...(s.result?{result:'Results'}:{})}).map(([key,label])=>action('mode',tx(label),
           `data-mode="${key}" aria-pressed="${(s.section==='result'?'result':s.mode)===key}" ${running(s.job)||s.pending?'disabled':''}`,
           (s.section==='result'?'result':s.mode)===key?'active':'')).join('')}
       </div>
-      ${s.error?`<div role="alert" class="callout warning"><p>${esc(s.error)}</p></div>`:''}
+      ${s.error?`<div role="alert" class="callout warning"><p>${tx(s.error)}${s.errorRefresh?' '+tx('Refresh the workspace before trying again.'):''}</p></div>`:''}
       ${running(s.job)?`<section id="impact-running" class="panel impact-section">${progress()}</section>`:
         s.section==='result'?results():s.mode==='search'?history():!ready?`<div class="panel impact-section">
-          <h2>Execution is unavailable</h2><p>${esc(state.server.runtime?.reason)}</p>
-          <p>For a large unquantized checkpoint, review your memory budget and parameter limit before starting the server. Uniform half-precision weights can use <code>--execution-dtype native</code>.</p>
-          <button data-action="tab" data-tab="start">Check requirements</button></div>`:plan()}
+          <h2>${tx('Execution is unavailable')}</h2><p>${tx(state.server.runtime?.reason||'')}</p>
+          <p>${rich('For a large unquantized checkpoint, review your memory budget and parameter limit before starting the server. Uniform half-precision weights can use {command}.',{command:'<code>--execution-dtype native</code>'})}</p>
+          <button data-action="tab" data-tab="start">${tx('Check requirements')}</button></div>`:plan()}
     </div>`;
   }
   function show() {
@@ -272,7 +307,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
   }
   function fail(error) {
     s.error=error.message||String(error);
-    if (error.status===409) s.error+=' Refresh the workspace before trying again.';
+    s.errorRefresh=error.status===409;
     show();
   }
   function reveal(result,origin,index=0) {
@@ -299,11 +334,11 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
         if(focused)panel.querySelector('button:enabled')?.focus({preventScroll:true});
       } else show();
     } else if (job.status==='succeeded') {
-      reveal(job.result,{...job,checkpoint:state.server.model.name||'Current checkpoint'});
+      reveal(job.result,{...job,checkpoint:state.server.model.name||''});
       if(state.tab==='influence')followRoute();
-      else toast('Influence map ready. Open Influence map to review it.');
+      else toast(t('Influence map ready. Open Influence map to review it.'));
     } else {
-      s.section='plan';s.error=job.error||'The measurement was interrupted.';show();
+      s.section='plan';s.error=job.error||'The measurement was interrupted.';s.errorRefresh=false;show();
     }
   }
   async function poll(id) {
@@ -430,7 +465,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
   document.addEventListener('input',event=>{if(event.target.closest('.impact'))input(event.target);});
   document.addEventListener('change',event=>{if(event.target.closest('.impact'))input(event.target,true);});
   function prepare(coords,examples) {
-    if (running(s.job)||s.pending) throw new Error('Wait for the current measurement to finish.');
+    if (running(s.job)||s.pending) throw new Error(t('Wait for the current measurement to finish.'));
     reset();
     s.mode='inspect';
     s.coords=coords.map(({tensor,indices})=>({tensor,indices:[...indices]}));
@@ -439,9 +474,9 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     s.generation_tokens=0;
   }
   async function evidence(hit) {
-    if (running(s.job)||s.pending) throw new Error('Wait for the current measurement to finish.');
+    if (running(s.job)||s.pending) throw new Error(t('Wait for the current measurement to finish.'));
     const current=s,record=await api('/experiments/'+encodeURIComponent(hit.id));
-    if(s!==current) throw new Error('The workspace changed. Open the saved result again.');
+    if(s!==current) throw new Error(t('The workspace changed. Open the saved result again.'));
     reset();
     reveal(record.result,record,hit.coordinate_index);
   }

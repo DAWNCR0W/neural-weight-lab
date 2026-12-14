@@ -131,7 +131,9 @@ nwl serve --open-model Qwen2.5-1.5B --device cpu --execution-dtype reference \
 
 For a managed download, start the server with the same limits and omit `--open-model Qwen2.5-1.5B`. Open `Qwen/Qwen2.5-1.5B` from Model library, then select Weight studio.
 
-Open the server with `/#studio`, or `/#studio-ko` for Korean. Choose **Inside
+Open `/#studio` and choose a display language from the globe menu.
+Language-specific links such as `/?lang=ja#studio` and `/#studio-ko` work
+with the same preset. Choose **Inside
 a Korean greeting** to test `model.layers.27.mlp.down_proj.weight[752, 6305]`
 with three greetings and a math comparison. This preset appears only for
 the named model folder with a compatible coordinate. It recomputes all

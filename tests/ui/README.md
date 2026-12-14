@@ -102,3 +102,13 @@ be inspected before asserting a visual-quality result. The initial local v0.8
 attempt could not launch the installed wrapper because its Chromium binary was
 missing; the official Playwright CDN download returned HTTP 403. A hosted pass,
 when available, is separate evidence and belongs in the release validation log.
+
+## Languages
+
+`npm run test:i18n --prefix tests/ui` exercises the locale selector, link
+overrides, storage fallback, catalog registration and named placeholders.
+The live Studio smoke test switches languages on a measured draft and
+checks that it is still applicable without another model call. Browser
+coverage includes a Japanese browser preference, a literal prompt with
+special characters, reload persistence, a narrow Spanish layout, and the
+legacy Korean example link.

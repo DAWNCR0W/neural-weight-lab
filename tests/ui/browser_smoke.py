@@ -16,7 +16,7 @@ import time
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +24,73 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def file_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def check_multilingual(browser, origin, report, errors):
+    headings = {
+        "ja": "\u91cd\u307f\u30b9\u30bf\u30b8\u30aa",
+        "ko": "\uac00\uc911\uce58 \uc2a4\ud29c\ub514\uc624",
+        "es": "Estudio de pesos",
+        "zh-CN": "\u6743\u91cd\u5de5\u4f5c\u53f0",
+    }
+    localized = browser.new_page(locale="ja-JP", viewport={"width": 1440, "height": 1000},
+                                 reduced_motion="reduce")
+    localized.on("pageerror", lambda error: errors.append(str(error)))
+    language = localized.locator("#nwl-language")
+    prompt = localized.locator("#ws-prompt")
+    target = localized.locator("#ws-target")
+
+    def expect_locale(locale, preference):
+        expect(localized.locator("html")).to_have_attribute("lang", locale)
+        expect(language).to_have_value(preference)
+        expect(localized.get_by_role("heading", name=headings[locale], exact=True)).to_be_visible()
+
+    try:
+        localized.goto(origin + "/#studio", wait_until="networkidle")
+        expect_locale("ja", "auto")
+        literal_prompt = '  \u65e5\u672c\u8a9e <tag> & "quotes" \'apostrophe\' \u00a0 '
+        literal_target = " \uac00 & < > \u00a0"
+        prompt.fill(literal_prompt)
+        target.fill(literal_target)
+        localized.locator("#ws-settings summary").click()
+        comparisons = localized.locator("#ws-comparisons")
+        literal_comparisons = "\n  first line  \n<tag> & {label}\n"
+        comparisons.fill(literal_comparisons)
+
+        for selection, locale in (("ko", "ko"), ("es", "es"), ("zh-CN", "zh-CN"), ("auto", "ja")):
+            language.select_option(selection)
+            expect_locale(locale, selection)
+            expect(prompt).to_have_value(literal_prompt)
+            expect(target).to_have_value(literal_target)
+            expect(comparisons).to_be_visible()
+            assert comparisons.input_value() == literal_comparisons
+            if locale == "es":
+                localized.set_viewport_size({"width": 320, "height": 1000})
+                dimensions = localized.evaluate("({document:document.documentElement.scrollWidth,viewport:innerWidth})")
+                assert dimensions["document"] <= dimensions["viewport"] + 1, (
+                    f"Spanish Studio overflow at 320px: {dimensions}"
+                )
+                report["viewports"].append(
+                    {"width": 320, "tab": "studio", "locale": locale, "page_overflow": False}
+                )
+                localized.set_viewport_size({"width": 1440, "height": 1000})
+
+        language.select_option("es")
+        expect_locale("es", "es")
+        localized.reload(wait_until="networkidle")
+        expect_locale("es", "es")
+        report["checks"].append(
+            "Japanese browser default, Korean, Spanish and Simplified Chinese selections, and Auto preserve "
+            "the literal Studio draft during switching. The selected language survives reload."
+        )
+
+        # Force a new document while keeping the saved Spanish preference.
+        localized.goto(origin + "/?smoke=deep-link#studio-ko-example", wait_until="networkidle")
+        expect_locale("ko", "ko")
+        localized.locator("#ws-apply:enabled").wait_for()
+        report["checks"].append("The legacy Korean Studio example opens and runs in Korean")
+    finally:
+        localized.close()
 
 
 def main():
@@ -86,7 +153,8 @@ def main():
                 browser = playwright.chromium.launch(executable_path=executable, headless=True)
                 report["browser"] = browser.version
                 report["browser_executable"] = executable
-                page = browser.new_page(viewport={"width": 1440, "height": 1000}, reduced_motion="reduce")
+                page = browser.new_page(locale="en-US", viewport={"width": 1440, "height": 1000},
+                                        reduced_motion="reduce")
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("requestfailed", lambda request: errors.append(f"Request failed: {request.url}"))
@@ -138,6 +206,7 @@ def main():
                 page.locator(".task-grid").wait_for()
                 page.get_by_role("button", name="Use dark theme").click()
                 checks.append("The selected theme survives reload and can be changed back")
+                check_multilingual(browser, origin, report, errors)
                 # Release the actual inventory response between press and release. A
                 # background pane refresh must leave the sidebar and landmark mounted.
                 page.evaluate("""() => {

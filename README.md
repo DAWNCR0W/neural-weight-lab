@@ -1,11 +1,15 @@
 ![Neural Weight Lab — Edit one weight. See the answer change.](docs/images/banner.svg)
 
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+
 [![Verification](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)
 [Quick start](#quick-start) · [Models](#bring-a-model) · [Quantization](#convert-quantized-weights) · [AI and MCP](#work-with-an-ai-assistant) · [Research](#how-it-works) · [Full reference](docs/workbench-reference.md)
 
 # Neural Weight Lab
 
 **Which weight changes the next word?** Pick a sentence, click a predicted token and try a new value. Weight Studio runs the model again, shows the new answer and checks what happened to other prompts. Apply one measured edit, undo it or export a separate checkpoint. The source weights stay intact.
+
+The workbench follows your browser language and defaults to English when there is no match. Use **Language** in the top bar to save a choice on this device or return to **Automatic**. English, Korean, Japanese, Simplified Chinese and Spanish are available offline. Share a localized link with `?lang=ja` or `?lang=zh-CN`. Changing language preserves prompts, model output and weight values. The optional AI assistant uses the selected language for new replies.
 
 ![Chrome recording of finding a weight, entering 0.50, comparing text, applying and undoing one edit](docs/images/weight-studio.gif)
 
@@ -58,7 +62,7 @@ Applying the edit produced `5` on the first prompt. Undo restored `4`. The contr
 
 </details>
 
-Single and sharded SafeTensors support inspection. Execution also needs a compatible standalone text model, its tokenizer and sufficient memory. **Check requirements** previews metadata. **Run execution check** performs a real forward pass. The runtime uses installed model code and disables remote checkpoint code.
+Single and sharded SafeTensors support inspection. Execution also needs a compatible standalone text model, its tokenizer and sufficient memory. **Check requirements** previews metadata. **Verify execution** performs a real forward pass. The runtime uses installed model code and disables remote checkpoint code.
 
 The default execution limit is **100 million stored values**. Browsing larger files remains available. If your machine has room, restart with an explicit limit. This example allows the Qwen 1.5B run above.
 
@@ -84,7 +88,7 @@ Exact packing and scale metadata matter. The preview reports unsupported variant
 
 ## Work with an AI assistant
 
-**Inside Studio** use **Plan with AI** to turn a goal into editable prompts. After a model check, **Explain with AI** can help interpret a probability change. Choose OpenAI, Anthropic, Gemini or a local OpenAI-compatible endpoint. Preview the outgoing JSON and destination before sending. Explanations share numeric evidence by default. Cloud calls can incur charges. Model measurements come from the local runtime. [Providers and key handling](docs/ai-assistant.md)
+**Inside Studio** use **Plan with AI** to turn a goal into editable prompts. After a model check, **Explain with AI** can help interpret a probability change. Choose OpenAI, Anthropic, Gemini or a local OpenAI-compatible endpoint. Preview the outgoing JSON and destination before sending. By default, explanation requests include the method, tensor name, coordinates, values and measurements. Including prompt and generated text is optional. Cloud calls can incur charges. Model measurements come from the local runtime. [Providers and key handling](docs/ai-assistant.md)
 
 **From another AI host** keep the workbench running and configure the [stdio MCP server](docs/mcp.md). Use the absolute path to `.venv/bin/nwl-mcp` if needed. The default tools support inspection, prediction and temporary trials. An explicit `--allow-edits` enables committing a checked preview and undoing an owned change. Only connect hosts trusted with the prompts, model data and results.
 

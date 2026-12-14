@@ -1,3 +1,5 @@
+include README.*.md
+recursive-include tests/ui i18n*.mjs
 include AGENTS.md
 include CHANGELOG.md
 include .github/workflows/reference-recovery.yml
