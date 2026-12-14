@@ -214,3 +214,87 @@ def test_atlas_all_coordinates_and_measured_evidence(app_factory):
         assert not hits[0]["current"]
         assert hits[0]["comparisons"] == [{"example_index": 0, "delta": expected}]
         assert not get(client, route + "/evidence", **{**params, "indices": "5,2"})["hits"]
+
+
+def _analysis_job(client, kind, scan, **payload):
+    response = client.post("/api/jobs", json={
+        **authorized(client), "kind": kind, "payload": {"scan_id": scan["id"], **payload}
+    })
+    assert response.status_code == 202, response.text
+    return wait_for_job(client, response.json()["id"])["result"]
+
+
+def test_precision_jobs_evidence_filters_and_recovery(app_factory, monkeypatch):
+    factory, model = app_factory
+    monkeypatch.setenv("NWL_EXECUTION_DTYPE", "native")
+    original = hashlib.sha256(model.read_bytes()).digest()
+    with TestClient(factory()) as client:
+        before = authorized(client)
+        plan = {"examples": EXAMPLES, "method": "hybrid", "precision": "reference", "storage_dtype": "fp32"}
+        scan = wait_for_job(client, submit(client, plan))["result"]
+        assert scan["measurements"][0]["head"]["eligible_coordinates"] > 0
+        assert scan["execution"]["execution_precision"] == "reference"
+        assert get(client, "/api/atlas")["execution_precision"] == "native"
+        base = "/api/atlas/" + scan["id"]
+        item = get(client, base + "/profile", tensor="head.weight", indices="5,1")
+        assert all(r["source"] == "analytic" for r in item["effects"])
+        result = _analysis_job(client, "atlas_roles", scan, targets=["addition"], preserve={"greetings": 0.01})
+        assert result["scanned"] == scan["coordinates"] and result["hits"]
+        assert not _analysis_job(client, "atlas_roles", scan, query="nothing_matches_xyz")["hits"]
+        direct = _analysis_job(client, "atlas_dose", scan,
+                               coordinates=[{"tensor": "head.weight", "indices": [5, i]} for i in range(5)],
+                               pairs=True, fractions=[0.5, 1])
+        assert len(direct["pairs"]) == 10
+        assert direct["method"]["score_reduction"] == "cpu_float64"
+        assert direct["summary"]["sources"][0]["source"] == "analytic"
+        assert direct["summary"]["same_execution"]
+        assert direct["summary"]["observations"] == 10
+        assert get(client, base + "/validations", group="addition", tensor="head.weight", indices="5,1")["total"] == 1
+        sample = _analysis_job(client, "atlas_dose", scan, sample_size=4, seed=101, fractions=[1], epsilon=100)
+        assert sample["summary"]["neutral"] == 8 and sample["summary"]["agreement"] is None
+        assert sum(row["observations"] for row in sample["summary"]["bands"]) == 8
+        assert authorized(client) == before
+
+    with TestClient(factory()) as client:
+        authorized(client)
+        index = get(client, base + "/validations")
+        assert index["total"] == 18 and index["run_count"] == 2
+        report_path = base + "/validations/" + direct["id"]
+        report = get(client, report_path)
+        assert report["weights"] == direct["weights"]
+        folder = model.parents[2] / "work" / "atlases" / scan["id"] / "validations" / direct["id"]
+        (folder / "report.json").write_text("{}", encoding="utf-8")
+        assert client.get(report_path).status_code in (400, 422)
+        (folder / "index.json").write_text("{}", encoding="utf-8")
+        assert get(client, base + "/validations")["invalid_indexes"] == 1
+        assert get(client, base + "/validations")["total"] == 8
+    assert hashlib.sha256(model.read_bytes()).digest() == original
+
+
+def test_precision_job_input_and_curvature(app_factory):
+    factory, _ = app_factory
+    with TestClient(factory()) as client:
+        ctx = authorized(client)
+        plan = {"examples": EXAMPLES[:1], "method": "curvature", "storage_dtype": "fp32", "probes": 2}
+        scan = wait_for_job(client, submit(client, plan))["result"]
+        assert scan["measurements"][0]["curvature"]["probes"] == 2
+        report = _analysis_job(client, "atlas_dose", scan, sample_size=2, fractions=[1])
+        assert report["execution"]["sdpa"] == "math" and report["summary"]["same_execution"]
+        for kind, bad in [
+            ("atlas", {"method": "linear", "probes": 3, "examples": EXAMPLES}),
+            ("atlas", {"scan_id": scan["id"], "precision": "native"}),
+            ("atlas_roles", {"scan_id": scan["id"], "targets": ["x"], "preserve": {"x": 0.1}}),
+            ("atlas_dose", {"scan_id": scan["id"], "sample_size": 2, "fractions": [0.25]}),
+            ("atlas_dose", {"scan_id": scan["id"], "sample_size": 2, "pairs": 1}),
+            ("atlas_dose", {"scan_id": scan["id"], "sample_size": 4,
+                            "coordinates": [{"tensor": "head.weight", "indices": [5, 0]}]})
+        ]:
+            assert client.post("/api/jobs", json={**ctx, "kind": kind, "payload": bad}).status_code == 422
+
+
+def test_jump_filter_searches_each_eligible_segment():
+    from neural_weight_lab.atlas_analysis import _strength
+
+    row = {"segments": [[0, .1, -.6], [.1, .5, .08], [.5, 1, .3]], "steps": 3}
+    assert _strength(row, "jump", .5) == .3
+    assert row["jump_start"] == .5 and row["jump_fraction"] == 1

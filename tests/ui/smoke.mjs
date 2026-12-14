@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
-import { checkAtlas } from './atlas-smoke.mjs';
+import { checkAtlas, checkPreciseAtlas } from './atlas-smoke.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const staticRoot = path.join(repoRoot, 'neural_weight_lab/static');
@@ -149,6 +149,7 @@ try {
   window.fetch = async (url, options = {}) => {
     const endpoint = new URL(url, origin);
     uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname,
+      ...(endpoint.pathname.endsWith('/validations') ? { query: Object.fromEntries(endpoint.searchParams) } : {}),
       ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
     if (response.ok && (!options.method || options.method === 'GET')) atlasReadConflicts.delete(endpoint.pathname + endpoint.search);
@@ -196,6 +197,7 @@ try {
     try{return await options.refreshState();}finally{pollingStateRefreshes--;}
   }});
   window.eval(await fs.readFile(path.join(staticRoot, 'influence.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'atlas-analysis.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
@@ -1243,6 +1245,8 @@ try {
   checks.push('influence discovery and pairs, exact matrix navigation, manual controls, saved search, and historical result boundaries');
 
   await checkAtlas({ $, api, click, input, submit, idle, waitUntil, latest });
+  await checkPreciseAtlas({ $, api, click, input, submit, idle, waitUntil, uiRequests });
+  checks.push('FP32 Atlas with controlled behavior search, multi-step measurements, and saved validation');
   checks.push('Atlas full demo coverage, behavior search, coordinate lookup, direct intervention, and persistence');
   assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);
 

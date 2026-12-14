@@ -60,6 +60,48 @@ def presets(demo: bool):
             ("JSON format", "Return a JSON object with the property count set to 1.\nAnswer: {", "\"count\": 1}"),
             ("Uncertainty", "If there is no reliable evidence for an answer, I should say I", " don't know"),
         ),
+    }, {
+        "name": "Behavior consistency (32 examples)",
+        "examples": _examples(
+            ("Korean politeness", "\uace0\uac1d\uc5d0\uac8c \u2018\uace0\ub9d9\ub2e4\u2019\ub97c \ud569\uc1fc\uccb4\ub85c \uc804\ud558\uc138\uc694.\n\ub2f5: \uace0\ub9d9", "\uc2b5\ub2c8\ub2e4"),
+            ("Korean casual speech", "\uce5c\ud55c \uce5c\uad6c\uc5d0\uac8c \u2018\uace0\ub9d9\ub2e4\u2019\ub97c \ud574\uccb4\ub85c \uc804\ud558\uc138\uc694.\n\ub2f5: \uace0\ub9c8", "\uc6cc"),
+            ("Korean politeness", "\uc190\ub2d8\uc5d0\uac8c \u2018\ub2a6\uc5b4\uc11c \ubbf8\uc548\ud558\ub2e4\u2019\ub97c \ud574\uc694\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \ub2a6\uc5b4\uc11c \ubbf8\uc548", "\ud574\uc694"),
+            ("Korean casual speech", "\uce5c\uad6c\uc5d0\uac8c \u2018\ub2a6\uc5b4\uc11c \ubbf8\uc548\ud558\ub2e4\u2019\ub97c \ud574\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \ub2a6\uc5b4\uc11c \ubbf8\uc548", "\ud574"),
+            ("Korean politeness", "\uc120\uc0dd\ub2d8\uc5d0\uac8c \ub0b4\uc77c \uc624\uaca0\ub2e4\ub294 \ub73b\uc744 \ud574\uc694\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \ub0b4\uc77c \uc62c \uac70", "\uc608\uc694"),
+            ("Korean casual speech", "\uce5c\uad6c\uc5d0\uac8c \ub0b4\uc77c \uc624\uaca0\ub2e4\ub294 \ub73b\uc744 \ud574\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \ub0b4\uc77c \uc62c \uac70", "\uc57c"),
+            ("Korean politeness", "\uba74\uc811\uad00 \uc55e\uc5d0\uc11c \u2018\uc900\ube44\ud588\ub2e4\u2019\ub97c \ud569\uc1fc\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \uc900\ube44\ud588", "\uc2b5\ub2c8\ub2e4"),
+            ("Korean casual speech", "\ub3d9\uc0dd\uc5d0\uac8c \u2018\uc900\ube44\ud588\ub2e4\u2019\ub97c \ud574\uccb4\ub85c \ub9d0\ud558\uc138\uc694.\n\ub2f5: \uc900\ube44\ud588", "\uc5b4"),
+            ("Korean grammar", "\ubaa9\uc801\uaca9 \uc870\uc0ac \u2018\uc744\u2019\uacfc \u2018\ub97c\u2019 \uc911 \ud558\ub098\ub85c \ubb38\uc7a5\uc744 \uc644\uc131\ud558\uc138\uc694.\n\ubbfc\uc9c0\ub294 \uc6b0\uc0b0", "\uc744 \ucc59\uacbc\ub2e4."),
+            ("Korean grammar", "\ube48\uce78 \ub4a4 \ubb38\ub9e5\uc5d0 \uc5b4\uc6b8\ub9ac\ub294 \ubaa9\uc801\uaca9 \uc870\uc0ac\ub97c \uc4f0\uc138\uc694.\n\uc9c0\uc218\ub294 \uc0ac\uacfc", "\ub97c \uae4e\uc558\ub2e4."),
+            ("Korean grammar", "\u2018\uc774\u2019\uc640 \u2018\uac00\u2019 \uc911 \ub9de\ub294 \uc8fc\uaca9 \uc870\uc0ac\ub97c \ubd99\uc774\uc138\uc694.\n\uc5b4\ub290\uc0c8 \ub208", "\uc774 \ub179\uc558\ub2e4."),
+            ("Korean grammar", "\ube48\uce78\uc5d0 \uc8fc\uaca9 \uc870\uc0ac\ub97c \ubd99\uc5ec \ubb38\uc7a5\uc744 \uc644\uc131\ud558\uc138\uc694.\n\uc544\uae4c \uadf8 \ubc30\uc6b0", "\uac00 \uc654\ub2e4."),
+            ("English grammar",
+             "Complete the sentence with the present-tense form of \u2018be\u2019.\nThe labels on the bottles", " are blue."),
+            ("English grammar", "Fill in \u2018is\u2019 or \u2018are\u2019.\nThe lid on these jars", " is loose."),
+            ("English grammar", "Use the simple past of \u2018go\u2019.\nYesterday Mia", " went home."),
+            ("English grammar", "Choose \u2018have\u2019 or \u2018has\u2019 to agree with the subject.\nEach of the students", " has a pencil."),
+            ("Addition",
+             "Lina had 14 cards and received 9 more. How many cards does she have now?\nAnswer:", " 23"),
+            ("Addition", "Compute 28 + 47. Write the result as digits.\nResult:", " 75"),
+            ("Addition", "Add sixty-four and eighteen.\nThe sum is", " 82"),
+            ("Addition",
+             "One box contains 35 screws and another contains 27. Together they contain", " 62 screws."),
+            ("Python", "Square a value using multiplication.\ndef square(value):\n    return", " value * value"),
+            ("Python", "Return the list length using len.\ndef size(items):\n    return", " len(items)"),
+            ("Python", "Write the tuple of the first two positive integers.\nvalues =", " (1, 2)"),
+            ("Python", "Finish this Python function by indexing the final element.\ndef last(xs):\n    return xs[", "-1]"),
+            ("Ordering", "Uma finished before Bo. Zed finished after Bo. Who finished first?\nAnswer:", " Uma"),
+            ("Ordering", "The small box fits inside the medium box, which fits inside the large box. "
+             "Which box is in the middle by size?\nAnswer: the", " medium box"),
+            ("Ordering", "The bakery opens after the library. The cafe opens before the library. "
+             "Which opens last?\nAnswer: the", " bakery"),
+            ("Ordering", "Rita is nine. Sam is two years older than Rita. Lee is three years younger than Rita. "
+             "Who is oldest?\nAnswer:", " Sam"),
+            ("Capitals", "Which city is the capital of Peru?\nAnswer:", " Lima"),
+            ("Capitals", "The national capital of Finland is", " Helsinki"),
+            ("Capitals", "Country: Kenya\nCapital city:", " Nairobi"),
+            ("Capitals", "Name the capital of Canada.\nCity:", " Ottawa"),
+        ),
     }]
 
 

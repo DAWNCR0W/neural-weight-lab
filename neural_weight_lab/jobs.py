@@ -110,7 +110,10 @@ class ResearchJobs:
             limit = 8
             if job["kind"] == "atlas":
                 phases = {"preflight", "scanning", "completed"}
-                limit = 32
+                limit = 128
+            if job["kind"] in {"atlas_roles", "atlas_dose"}:
+                phases = {"preflight", "screening", "probing", "sampling", "completed"}
+                limit = 2**53 - 1
             if job["kind"] == "influence":
                 phases = {"preflight", "screening", "probing", "completed"}
                 limit = 10_000_000

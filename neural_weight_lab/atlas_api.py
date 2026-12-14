@@ -9,7 +9,8 @@ from typing import Literal
 from fastapi import HTTPException, Query
 
 from .influence_history import search_history
-from .atlas import _digest, _source, list_atlases, open_atlas
+from .atlas import MAX_ATLAS_EXAMPLES, _digest, _source, list_atlases, open_atlas
+from .atlas_analysis import DoseFilter, list_validations, read_validation
 from .atlas_query import browse, matrix, profile, search
 from .atlas_semantics import presets
 
@@ -68,11 +69,13 @@ def register_atlas_routes(app, lab):
     def catalog():
         with lab.readable():
             runtime = lab.require_runtime()
+            info = runtime.info()
             existing = (lab.work_dir / "atlases").is_dir()
             return {
                 "free_bytes": shutil.disk_usage(lab.work_dir).free,
                 "coordinates": runtime.workspace.summary()["parameters"],
-                "presets": presets(bool(runtime.info()["demo"])),
+                "presets": presets(bool(info["demo"])),
+                "demo": bool(info["demo"]), "execution_precision": info["execution_precision"],
                 "scans": list_atlases(runtime.workspace, lab.work_dir, source=active_source()) if existing else [],
             }
 
@@ -108,6 +111,21 @@ def register_atlas_routes(app, lab):
         if len(parts) > 32 or any(not re.fullmatch(r"[0-9]{1,16}", p.strip()) for p in parts):
             raise ValueError("Enter zero-based indices separated by commas.")
         return [int(x) for x in parts]
+
+    @app.get("/api/atlas/{identifier}/validations")
+    def validations(identifier: str, filter: DoseFilter = "all",
+                    min_fraction: float = Query(0, ge=0, le=1), min_delta: float = Query(0, ge=0),
+                    group: str = Query("", max_length=80), tensor: str = Query("", max_length=2048),
+                    indices: str | None = Query(None, max_length=768), limit: int = Query(50, ge=1, le=256)):
+        with lab.readable():
+            return list_validations(current(identifier), filter=filter, min_fraction=min_fraction,
+                                    min_delta=min_delta, group=group, tensor=tensor,
+                                    indices=None if indices is None else address(indices), limit=limit)
+
+    @app.get("/api/atlas/{identifier}/validations/{run_id}")
+    def validation(identifier: str, run_id: str):
+        with lab.readable():
+            return read_validation(current(identifier), run_id)
 
     @app.get("/api/atlas/{identifier}/evidence")
     def evidence(identifier: str, tensor: str = Query(min_length=1, max_length=2048),
@@ -155,7 +173,7 @@ def register_atlas_routes(app, lab):
 
     @app.get("/api/atlas/{identifier}/profile")
     def coordinate(identifier: str, tensor: str = Query(min_length=1, max_length=2048),
-                   indices: str = Query(max_length=768), example_index: int | None = Query(None, ge=0, lt=32)):
+                   indices: str = Query(max_length=768), example_index: int | None = Query(None, ge=0, lt=MAX_ATLAS_EXAMPLES)):
         with lab.readable():
             return profile(current(identifier), lab.require_workspace(), tensor,
                            address(indices), example_index=example_index)

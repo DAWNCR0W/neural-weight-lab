@@ -251,7 +251,10 @@ def profile(scan, workspace, tensor, indices, example_index=None):
         with scan.reader(index) as reader:
             score = float(reader.value(tensor, indices))
         summary = next(row for row in scan.summary(index) if row["tensor"] == tensor)
-        effects.append({"example_index": index, "score": score, "unused": summary["unused"]})
+        effect = {"example_index": index, "score": score, "unused": summary["unused"]}
+        if hasattr(scan, "score_source"):
+            effect["source"] = scan.score_source(index, tensor, indices)
+        effects.append(effect)
     if example_index is None:
         # An evaluated zero is still stronger evidence than a tensor that
         # did not participate in the example's forward path.

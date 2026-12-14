@@ -2,6 +2,12 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Add hybrid analytical output scoring, opt-in blockwise curvature estimates
+  and per-scan execution and storage precision. Search all stored coordinates
+  across target and control behaviors, then measure selected weights, pairs
+  or a stratified sample. Reopen saved change curves and find disagreements
+  from the workbench and Atlas CLI.
+
 - Add Weight atlas with full-coordinate scans, local behavior and embedding
   search, layer maps, structural profiles and matched direct measurements.
   Resume interrupted scans, split examples across workers or export score

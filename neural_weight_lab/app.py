@@ -390,6 +390,19 @@ class Lab:
         payload = json.dumps(patch, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
         snapshot_id = hashlib.sha256(payload).hexdigest()
         snapshot_path = self.snapshots_dir / f"{snapshot_id}.json"
+        provenance = self.require_runtime().provenance()
+        if kind in {"atlas", "atlas_roles", "atlas_dose"} and isinstance(result, dict) and result.get("execution"):
+            # A job can select a different policy without changing the session.
+            # Catalog searches use only saved scores and never load the model.
+            execution = result["execution"]
+            provenance.update({key: execution[key] for key in (
+                "backend", "compute_dtype", "execution_precision", "device")})
+            provenance["precision_policy"] = (
+                f"Atlas {execution['execution_precision']} ({execution['compute_dtype']}). "
+                "Dose points use the execution dtype. Stored-score precision is recorded separately."
+            )
+            if kind == "atlas_roles":
+                provenance["forward_policy"] = "Read stored Atlas scores. No new model forward."
         record = {
             "id": uuid.uuid4().hex,
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -402,7 +415,7 @@ class Lab:
             "inputs": inputs,
             "result": result,
             "app_version": __version__,
-            "runtime_provenance": self.require_runtime().provenance(),
+            "runtime_provenance": provenance,
             "evidence_scope": "Supplied examples on this checkpoint revision; no universal guarantees.",
         }
         # Token manifests contain many small integers. Indented serialization

@@ -162,7 +162,7 @@ class ResearchRuntime:
     restore the exact tensor in a finally block. Workspace edits remain the
     single source of truth and are synchronized on revision change.
     """
-    def __init__(self, workspace):
+    def __init__(self, workspace, *, execution_precision=None):
         self.workspace = workspace
         self.model = None
         self.tokenizer = None
@@ -186,7 +186,7 @@ class ResearchRuntime:
         self._initial_chat_template_assets_error = self._chat_template_assets_error
         self._initial_tokenizer_assets_error = self._tokenizer_assets_error
         self._metadata_hashes = None
-        self._execution_precision = os.getenv("NWL_EXECUTION_DTYPE", "reference")
+        self._execution_precision = execution_precision or os.getenv("NWL_EXECUTION_DTYPE", "reference")
         self._execution_dtype_error = None
         try:
             self._execution_dtype_name = execution_dtype(
@@ -195,6 +195,27 @@ class ResearchRuntime:
         except ValueError as exc:
             self._execution_dtype_name = None
             self._execution_dtype_error = str(exc)
+
+    def for_precision(self, policy):
+        """Select a job-local precision without retaining two model copies.
+
+        The caller owns the model lock. Drop only the reloadable inference
+        cache. Workspace revisions, edits and the session policy stay intact.
+        """
+        self._check_provenance()
+        if policy in ("current", self._execution_precision):
+            return self
+        if policy not in ("reference", "native"):
+            raise ValueError("Choose reference or native execution.")
+        alternate = ResearchRuntime(self.workspace, execution_precision=policy)
+        if alternate._execution_dtype_error:
+            raise ValueError(alternate._execution_dtype_error)
+        if self.model is not None:
+            self.model, self.tokenizer, self._params = None, None, {}
+            self._loaded_revision, self._backend = None, None
+            self._checkpoint_name_map, self._derived_buffers = {}, set()
+            self._execution_check = None
+        return alternate
 
     def _metadata_signature(self):
         names = {"nwl_model.json", "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",

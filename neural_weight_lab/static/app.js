@@ -457,6 +457,7 @@ function pageContent(page) {
 function setTheme(theme) {
   document.documentElement.dataset.theme=theme;
   document.documentElement.style.colorScheme=theme;
+  window.dispatchEvent(new Event('nwl-theme-change'));
   const button=$('[data-action="theme"]');
   if(button) {
     const label=`Use ${theme==='light'?'dark':'light'} theme`;
