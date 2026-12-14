@@ -8,6 +8,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 |---|---|
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
+| **[Weight atlas](docs/atlas.md)** | Scan every eligible scalar, search by behavior, explore layers and compare estimates with measured changes |
 | **[Influence map](docs/influence.md)** | Find weights from examples, trace a selected coordinate, and search saved measurements |
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
@@ -29,6 +30,19 @@ navigation. Qwen3-Next has storage/catalog coverage, not a new execution claim.
 Dense models use the same editor with a tensor selector. Unsupported layouts are
 explained without guessing expert boundaries. See the
 [complete expert workflow and scope](docs/expert-workbench.md).
+
+## Map every weight
+
+Start the [local demo](#try-the-development-workspace), then open **Weight atlas** and
+select **New scan**. Choose prompts, check the disk estimate, and run the scan.
+Each completed example keeps a signed zeroing estimate at every supported
+coordinate. Search by behavior, explore the interactive layer map, or jump
+to any weight. Select one or two coordinates for a direct measurement.
+
+The [12-prompt plan](examples/atlas.json) needs about 37 GB for a 1.54B-parameter
+model. Start with fewer prompts on limited storage. The [atlas guide](docs/atlas.md)
+explains the estimates, structural connections and verification workflow.
+See [CLI and export](docs/atlas-cli.md) for parallel workers and NumPy output.
 
 ## Try the development workspace
 

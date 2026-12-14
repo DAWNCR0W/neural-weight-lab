@@ -77,10 +77,15 @@ def main() -> None:
     evaluate.add_argument("--enable-thinking", action=argparse.BooleanOptionalAction, default=None,
                           help="Explicit native template option, only when the selected template supports it")
     _runtime_options(evaluate)
+    from .cli_atlas import add_atlas_command, run_atlas_command
     from .cli_research import add_research_commands, run_research_command
+    add_atlas_command(commands, _runtime_options)
     add_research_commands(commands, _runtime_options)
     args = parser.parse_args()
     _apply_runtime_options(args)
+    if args.command == "atlas":
+        run_atlas_command(args, parser)
+        return
     if args.command == "check-model":
         from .cli_models import check_model
         check_model(args, parser)

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
+import { checkAtlas } from './atlas-smoke.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const staticRoot = path.join(repoRoot, 'neural_weight_lab/static');
@@ -44,6 +45,7 @@ const uiRequests = [];
 const jobSnapshots=[];
 const pollingMetadataConflicts=[];
 const directMetadataConflicts=[];
+const atlasReadConflicts=new Set();
 let pollingStateRefreshes=0;
 let deferModelCheck=false,releaseModelCheckResponse;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -62,7 +64,7 @@ async function waitUntil(predicate, label, timeout = 90000) {
 async function api(route) {
   // Direct test observations can race the product's real metadata refresh.
   // Retry only this documented read lock, never an arbitrary 409 or a write.
-  const retryableRead=route==='/state'||route==='/sae',deadline=Date.now()+5000;
+  const retryableRead=route==='/state'||route==='/sae'||route==='/atlas'||route.startsWith('/atlas/'),deadline=Date.now()+5000;
   let conflict=null;
   for(let attempt=1;attempt<=101;attempt++) {
     const response=await fetch(origin+'/api'+route);
@@ -149,6 +151,7 @@ try {
     uiRequests.push({ method: options.method || 'GET', path: endpoint.pathname,
       ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
+    if (response.ok && (!options.method || options.method === 'GET')) atlasReadConflicts.delete(endpoint.pathname + endpoint.search);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
     if(response.ok&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0)for(const conflict of pollingMetadataConflicts)if(conflict.resolvedAtRequest===null)conflict.resolvedAtRequest=uiRequests.length;
     if (!response.ok){
@@ -156,6 +159,11 @@ try {
       const body=await response.clone().text();
       if(index>=0){expectedHttpFailures.splice(index,1);observedExpectedFailures.push(key);}
       else if(response.status===409&&endpoint.pathname==='/api/state'&&pollingStateRefreshes>0&&body.includes('An experiment is using the model.'))pollingMetadataConflicts.push({request:uiRequests.length,path:endpoint.pathname,status:409,resolvedAtRequest:null});
+      else if (response.status === 409 && (!options.method || options.method === 'GET')
+          && (endpoint.pathname === '/api/atlas' || endpoint.pathname.startsWith('/api/atlas/'))
+          && body.includes('An experiment is using the model. Job status and cancellation remain available.')) {
+        atlasReadConflicts.add(endpoint.pathname + endpoint.search);
+      }
       else uiHttpErrors.push(`${options.method || 'GET'} ${url}: ${response.status} ${body}`);
     }
     if(deferModelCheck&&endpoint.pathname==='/api/models/check'){deferModelCheck=false;await new Promise(resolve=>{releaseModelCheckResponse=resolve;});}
@@ -188,6 +196,7 @@ try {
     try{return await options.refreshState();}finally{pollingStateRefreshes--;}
   }});
   window.eval(await fs.readFile(path.join(staticRoot, 'influence.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
   assert.ok($('.readiness-card'));
@@ -1232,6 +1241,10 @@ try {
   assert.equal($('[data-impact=matrix]'),null);
   assert.equal($('[data-impact=patch]'),null);
   checks.push('influence discovery and pairs, exact matrix navigation, manual controls, saved search, and historical result boundaries');
+
+  await checkAtlas({ $, api, click, input, submit, idle, waitUntil, latest });
+  checks.push('Atlas full demo coverage, behavior search, coordinate lookup, direct intervention, and persistence');
+  assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);
 
   await waitUntil(()=>pollingMetadataConflicts.every(conflict=>conflict.resolvedAtRequest!==null),'documented polling lock conflicts resolve through a successful refresh');
   const finalSources = await sourceHashes(modelsRoot);

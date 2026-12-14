@@ -108,6 +108,9 @@ class ResearchJobs:
             # inputs, measurements and partial results remain in evidence.
             phases = {"preflight", "baseline", "current", "completed"}
             limit = 8
+            if job["kind"] == "atlas":
+                phases = {"preflight", "scanning", "completed"}
+                limit = 32
             if job["kind"] == "influence":
                 phases = {"preflight", "screening", "probing", "completed"}
                 limit = 10_000_000

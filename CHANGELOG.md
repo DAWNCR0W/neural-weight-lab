@@ -2,6 +2,10 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Add Weight atlas with full-coordinate scans, local behavior and embedding
+  search, layer maps, structural profiles and matched direct measurements.
+  Resume interrupted scans, split examples across workers or export score
+  ranges as NumPy arrays with the atlas CLI.
 - Find and inspect influential weights with projection screening, group-specific
   effects, exact sparse probes, paired interventions and searchable saved reports.
 - Start directly on a local checkpoint with `serve --open-model`. Opt into

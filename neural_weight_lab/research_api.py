@@ -13,6 +13,8 @@ from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError
 
+from .atlas import AtlasPlan, run_atlas
+from .atlas_api import register_atlas_routes
 from .influence import InfluenceRequest
 
 
@@ -184,7 +186,7 @@ class CertificateInput(Input):
     epsilon: FiniteFloat = Field(default=0.01, ge=0, le=1)
 
 
-MODELS = {"influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
+MODELS = {"atlas": AtlasPlan, "influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
@@ -193,12 +195,12 @@ MODELS = {"influence": InfluenceRequest, "benchmark": BenchmarkInput, "direction
           "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput,
           "evaluation_suite": EvaluationSuiteInput}
 
-COMPLETE_EVIDENCE_KINDS = {"influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
+COMPLETE_EVIDENCE_KINDS = {"atlas", "influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
                            "benchmark", "evaluation_suite"}
 
 
 class JobInput(Input):
-    kind: Literal["influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
+    kind: Literal["atlas", "influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -374,6 +376,8 @@ def _saved_semantic_reuse(result, records):
 
 
 def register_research_routes(app, lab):
+    register_atlas_routes(app, lab)
+
     def artifact_path(identifier):
         if not re.fullmatch(r"[a-f0-9]{32}", identifier):
             raise ValueError("Invalid SAE artifact identifier.")
@@ -385,6 +389,8 @@ def register_research_routes(app, lab):
     def run(kind, payload, check_cancel):
         runtime = lab.require_runtime()
         values = payload.model_dump()
+        if kind == "atlas":
+            return run_atlas(runtime, lab.work_dir, payload, cancel_check=check_cancel)
         if kind == "influence":
             from .influence import run_influence
             return run_influence(runtime, payload, cancel_check=check_cancel)
