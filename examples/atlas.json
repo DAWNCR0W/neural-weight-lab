@@ -1,0 +1,65 @@
+{
+  "name": "Qwen \u00b7 12 prompts across nine abilities",
+  "examples": [
+    {
+      "prompt": "The sum of 17 and 8 is",
+      "target": " 25",
+      "group": "Addition"
+    },
+    {
+      "prompt": "The capital of Japan is",
+      "target": " Tokyo",
+      "group": "Capitals"
+    },
+    {
+      "prompt": "def square(x):\n    return",
+      "target": " x * x",
+      "group": "Python"
+    },
+    {
+      "prompt": "\uc0c1\uc0ac\uc5d0\uac8c \uc815\uc911\ud558\uac8c \uc778\uc0ac\ud558\ub294 \ub9d0: \u201c\uc548\ub155",
+      "target": "\ud558\uc138\uc694",
+      "group": "Korean politeness"
+    },
+    {
+      "prompt": "\uc870\uc0ac\uac00 \ub9de\ub294 \ubb38\uc7a5\uc744 \uc644\uc131\ud558\uc138\uc694. \uc0ac\uacfc",
+      "target": "\ub97c \uba39\uc5b4\uc694.",
+      "group": "Korean grammar"
+    },
+    {
+      "prompt": "The sum of twenty-one and twelve is",
+      "target": " 33",
+      "group": "Addition"
+    },
+    {
+      "prompt": "At sea level, water freezes at",
+      "target": " zero degrees Celsius",
+      "group": "Science facts"
+    },
+    {
+      "prompt": "If you face north and turn right, you face",
+      "target": " east",
+      "group": "Spatial reasoning"
+    },
+    {
+      "prompt": "Jae put an envelope in the green drawer. What color is the drawer?\nAnswer:",
+      "target": " green",
+      "group": "Context recall"
+    },
+    {
+      "prompt": "Classify \u201cI loved this wonderful film.\u201d as positive or negative.\nAnswer:",
+      "target": " positive",
+      "group": "Sentiment"
+    },
+    {
+      "prompt": "\uc190\ub2d8\uc5d0\uac8c \uacf5\uc190\ud558\uac8c \uace0\ub9c8\uc6c0\uc744 \uc804\ud558\ub294 \ud45c\ud604: \u201c\uac10\uc0ac",
+      "target": "\ud569\ub2c8\ub2e4",
+      "group": "Korean politeness"
+    },
+    {
+      "prompt": "Return a JSON object with the property count set to 1.\nAnswer: {",
+      "target": "\"count\": 1}",
+      "group": "JSON format"
+    }
+  ]
+}

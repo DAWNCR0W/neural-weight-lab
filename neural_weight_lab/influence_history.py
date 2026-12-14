@@ -139,7 +139,7 @@ def _relevance(hit, search_key, terms, common, weight):
     return score
 
 
-def search_history(lab, query="", *, limit=30, current_only=False):
+def search_history(lab, query="", *, limit=30, current_only=False, matches_record=None, coordinate=None):
     """Rank matching coordinates by text relevance, then measured effect.
 
     The limits apply to the journal records read for this search. The returned
@@ -200,6 +200,8 @@ def search_history(lab, query="", *, limit=30, current_only=False):
                 or any(record.get(key) != summary.get(key) for key in ("session_id", "model_revision"))):
             skipped += 1
             continue
+        if matches_record is not None and not matches_record(record):
+            continue
         report = record.get("result")
         if not isinstance(report, dict) or report.get("schema") != "nwl-influence-map-v1":
             skipped += 1
@@ -215,7 +217,7 @@ def search_history(lab, query="", *, limit=30, current_only=False):
         common = _common_fields(report, _text(summary.get("checkpoint"), 4096), terms)
         for index, weight in enumerate(weights[:MAX_REPORT_WEIGHTS]):
             hit = _hit(summary, weight, index, is_current)
-            if hit is None:
+            if hit is None or (coordinate is not None and (hit["tensor"], hit["indices"]) != coordinate):
                 continue
             relevance = _relevance(hit, search_key, terms, common, weight)
             if relevance is None:

@@ -427,5 +427,21 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
   });
   document.addEventListener('input',event=>{if(event.target.closest('.impact'))input(event.target);});
   document.addEventListener('change',event=>{if(event.target.closest('.impact'))input(event.target,true);});
-  return {view,reset,pick,accept,resume};
+  function prepare(coords,examples) {
+    if (running(s.job)||s.pending) throw new Error('Wait for the current measurement to finish.');
+    reset();
+    s.mode='inspect';
+    s.coords=coords.map(({tensor,indices})=>({tensor,indices:[...indices]}));
+    s.examples=examples.map(x=>({...x,split:'discover'}));
+    s.pairs=coords.length===2?1:0;
+    s.generation_tokens=0;
+  }
+  async function evidence(hit) {
+    if (running(s.job)||s.pending) throw new Error('Wait for the current measurement to finish.');
+    const current=s,record=await api('/experiments/'+encodeURIComponent(hit.id));
+    if(s!==current) throw new Error('The workspace changed. Open the saved result again.');
+    reset();
+    reveal(record.result,record,hit.coordinate_index);
+  }
+  return {view,reset,pick,accept,resume,prepare,evidence};
 };

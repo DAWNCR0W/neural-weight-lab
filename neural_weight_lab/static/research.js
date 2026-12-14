@@ -1,5 +1,5 @@
 /* Research protocols use real asynchronous jobs; the original editor stays usable. */
-window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, render, refreshAfterEdit, refreshState, prepareTensor, runAction, tensorChoices, tensorSearchControl, tensorChoiceSummary}) {
+window.NWLResearch = function ({api, openInfluence, openAtlas, state, esc, number, toast, render, refreshAfterEdit, refreshState, prepareTensor, runAction, tensorChoices, tensorSearchControl, tensorChoiceSummary}) {
   const encode = value => JSON.stringify(value, null, 2);
   const evaluationUI = window.NWLEvaluationUI({esc,number});
   const sample = (prompt, target, group = 'sample') => ({prompt, target, group});
@@ -68,7 +68,7 @@ window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, r
   }
   const activeJob = job => ['queued','running'].includes(job.status);
   const statusLabel = j => ({queued:'Queued',running:j.cancel_requested?'Cancelling':'Running',succeeded:'Completed',cancelled:'Cancelled',failed:'Failed'})[j.status];
-  const jobName = job => job.kind==='influence'?'Influence map':labels[job.kind]||job.kind;
+  const jobName = job => job.kind==='atlas'?'Weight atlas':job.kind==='influence'?'Influence map':labels[job.kind]||job.kind;
   function cancelButton(job, style='small ghost') {
     const requesting=s.cancelling.has(job.id);
     return `<button type="button" class="${style}" data-action="research-cancel" data-id="${esc(job.id)}" aria-label="Cancel ${esc(jobName(job))}" ${job.cancel_requested||requesting?'disabled':''}>${requesting?'Requesting…':job.cancel_requested?'Cancelling…':'Cancel'}</button>`;
@@ -327,7 +327,7 @@ window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, r
       for(const job of s.jobs){
         if(activeJob(job))continue;
         const kind=job.kind;
-        if(kind==='influence'){s.seen.add(job.id);continue;}
+        if(kind==='atlas'||kind==='influence'){s.seen.add(job.id);continue;}
         if(found.has(kind)&&kind!=='sae_evaluate')continue;
         found.add(kind);
         if(s.seen.has(job.id))continue;
@@ -503,6 +503,7 @@ window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, r
         const session=state.server.session_id;
         const job=await api('/jobs/'+button.dataset.id);
         if(job.session_id!==session||state.server.session_id!==session)return;
+        if(job.kind==='atlas'){await openAtlas(job);return;}
         if(job.kind==='influence'){openInfluence(job);return;}
         s.kind=resultKey(job);
         s.results[s.kind]=job;
@@ -565,19 +566,22 @@ window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, r
     const candidate=report.discovery.candidates[index];
     const examples=report.examples.map((row,i)=>sample(report.prompt_manifest.examples[i].rendered_prompt,row.target,row.group));
     const target=report.discovery_example_indices[candidate.example_index];
+    return traceExamples(kind,candidate.module,examples,target,report.examples);
+  }
+  async function traceExamples(kind,module,examples,target,splits=null) {
     select(kind==='patch'?'activation_patch':'sae_train');
     await load();
-    if(!s.modules.some(m=>m.name===candidate.module)) throw new Error('This projection is unavailable for activation analysis.');
-    s.fields.module=candidate.module;
+    if(!s.modules.some(m=>m.name===module)) throw new Error('This module is unavailable for activation analysis.');
+    s.fields.module=module;
     if(kind==='patch') {
       s.fields.clean=examples[target].prompt;
       s.fields.corrupt=examples.find((_,i)=>i!==target)?.prompt||'';
       s.fields.target=examples[target].target;
       s.fields.features='';
     }else{
-      s.fields.saeTrain=encode(examples.filter((_,i)=>report.examples[i].split==='discover'));
-      s.fields.saeHoldout=encode(examples.filter((_,i)=>report.examples[i].split==='holdout'));
+      s.fields.saeTrain=encode(examples.filter((_,i)=>!splits||splits[i].split==='discover'));
+      s.fields.saeHoldout=encode(examples.filter((_,i)=>splits?.[i].split==='holdout'));
     }
   }
-  return {traceInfluence,view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
+  return {traceInfluence,traceExamples,view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
 };

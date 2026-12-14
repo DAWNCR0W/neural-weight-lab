@@ -1,7 +1,7 @@
 # Task-oriented web workflows
 
 The development interface keeps weight editing and research in one local workspace. Its
-primary routes are **Start**, **Weights**, **Influence map**, **Compare effects**, and **Guided edit**.
+primary routes are **Start**, **Weights**, **[Weight atlas](atlas.md)**, **Influence map**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
 

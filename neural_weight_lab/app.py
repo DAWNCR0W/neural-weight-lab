@@ -324,6 +324,7 @@ class Lab:
             "session_id": self.session_id, "token": self.token,
             "capabilities": [
                 {"id": "weights", "status": "implemented", "label": "SafeTensors read / edit / export"},
+                {"id": "atlas", "status": "estimated", "label": "Search stored per-weight effects by example and layer"},
                 {"id": "influence", "status": "measured", "label": "Screen projections and test weight effects on supplied examples"},
                 {"id": "sensitivity", "status": "measured", "label": "Gradient vs actual intervention"},
                 {"id": "holdout", "status": "measured", "label": "Paired held-out task evaluation"},

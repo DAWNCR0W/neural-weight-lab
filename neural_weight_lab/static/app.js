@@ -57,24 +57,38 @@ const state = {
   fields:{relativePath:'',prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
 let tensorChoiceCache=null;
-const influence = window.NWLInfluence({api,state,esc,count,bytes,time,render,toast,icon,followRoute,
-  openWeight: async weight=>{
-    const meta=state.tensors.find(t=>t.name===weight.tensor);
-    if(!meta || meta.shape.length!==weight.indices.length ||
-       weight.indices.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=meta.shape[i]))throw new Error('This coordinate is unavailable in the current checkpoint.');
-    const row=weight.indices.slice(0,-1).reduce((flat,n,i)=>flat*meta.shape[i]+n,0);
-    const col=weight.indices.at(-1)??0;
-    await loadView(false,{tensor:weight.tensor,row,col});
-    selectCell(row-state.row,col-state.col,false);
-    state.query='';state.drafts={};state.manualDraft=null;clearManualPreview();
-    await setTab('explorer');focusWeightCell();
+async function openWeight(weight) {
+  const meta=state.tensors.find(t=>t.name===weight.tensor);
+  if(!meta || meta.shape.length!==weight.indices.length ||
+     weight.indices.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=meta.shape[i]))throw new Error('This coordinate is unavailable in the current checkpoint.');
+  const row=weight.indices.slice(0,-1).reduce((flat,n,i)=>flat*meta.shape[i]+n,0);
+  const col=weight.indices.at(-1)??0;
+  await loadView(false,{tensor:weight.tensor,row,col});
+  selectCell(row-state.row,col-state.col,false);
+  state.query='';state.drafts={};state.manualDraft=null;clearManualPreview();
+  await setTab('explorer');focusWeightCell();
+}
+const atlas = window.NWLAtlas({api,state,esc,count,bytes,time,render,toast,icon,openWeight,
+  verify:async (coords,examples)=>{
+    influence.prepare(coords,examples);
+    await setTab('influence');
   },
+  openEvidence:async hit=>{
+    await influence.evidence(hit);
+    await setTab('influence');
+  },
+  openTool:async (key,[coord],examples)=>{
+    await research.traceExamples(key,coord.tensor.replace(/\.(weight|bias)$/, ''),examples,coord.example_index);
+    state.tab='research';render();followRoute();
+  }
+});
+const influence = window.NWLInfluence({api,state,esc,count,bytes,time,render,toast,icon,followRoute,openWeight,
   openTool:async (key,result,index)=>{
     await research.traceInfluence(key,result,index);
     state.tab='research';render();followRoute();
   }
 });
-const research = window.NWLResearch({api,openInfluence:job=>{state.tab='influence';influence.accept(job);followRoute();},state,esc,number,toast,render,refreshAfterEdit,refreshState:refreshResearchMetadata,prepareTensor:prepareEditTensor,runAction:action,tensorChoices,tensorSearchControl,tensorChoiceSummary});
+const research = window.NWLResearch({api,openAtlas:()=>{atlas.reset();return setTab('atlas');},openInfluence:job=>{state.tab='influence';influence.accept(job);followRoute();},state,esc,number,toast,render,refreshAfterEdit,refreshState:refreshResearchMetadata,prepareTensor:prepareEditTensor,runAction:action,tensorChoices,tensorSearchControl,tensorChoiceSummary});
 function toast(message, error = false) {
   const node = document.createElement('div'); node.className = 'toast' + (error ? ' error' : '');
   node.textContent = message;
@@ -147,7 +161,7 @@ async function resetReplacedModel(){
   state.expertCatalog=null;state.expertByTensor=new Map();state.results={};state.resultMeta={};
   state.history=[];state.savedRevision=null;state.savedSession=null;state.pendingPatch=null;
   state.exportPath='';state.fields.exportName=suggestExportName();
-  research.reset();influence.reset();
+  research.reset();influence.reset();atlas.reset();
   if(!state.server.model){state.tab='start';return;}
   await loadTensors();await loadExperts();state.tensor=initialTensor();
 }
@@ -234,7 +248,7 @@ async function openModel(path,demo=false) {
   state.pendingPatch=null;state.fields.exportName=suggestExportName();state.disclosures={};
   state.compatibility=state.server.compatibility||state.server.runtime?.compatibility||null;
   state.query='';state.modelPath='';state.modelPreview=null;state.modelCheckError='';state.pathPreview=null;state.pathError='';state.lastError='';state.savedRevision=null;state.savedSession=null;
-  research.reset();influence.reset();
+  research.reset();influence.reset();atlas.reset();
   state.results={};state.resultMeta={};state.drafts={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;state.tensor=null;state.tensors=[];state.tab='start';
   state.expertCatalog=null;state.expertByTensor=new Map();state.expertError='';state.manualDraft=null;state.manualPreview=null;state.manualApplied=null;
   await loadTensors();await loadExperts();await loadModels();state.tensor=initialTensor();
@@ -361,8 +375,9 @@ function taskCards() {
     <div class="task-card primary-task">
       <div class="start-copy">
         <h2>${state.expertCatalog?.status==='supported'?'Explore experts and weights':'Explore weights'}</h2>
-        <p>Choose a value or region in the matrix. Preview the exact change before applying it.</p>
-        <button class="primary" data-action="tab" data-tab="explorer">${icon('grid')}${edited?'Continue editing':'Inspect weights'}</button>
+        <p>Inspect the matrix or map how each weight affects a set of answers.</p>
+        <div class="start-weight-actions"><button class="primary" data-action="tab" data-tab="explorer">${icon('grid')}${edited?'Continue editing':'Inspect weights'}</button>
+          <button data-action="tab" data-tab="atlas">${icon('layers')}Weight atlas</button></div>
       </div>${tensorPreview()}
     </div>
     ${tasks.map(([tab,i,label,description])=>`<button class="task-card next-task" data-action="tab" data-tab="${tab}">
@@ -434,7 +449,7 @@ function pageContent(page) {
     state.tab==='experiments'?`<button class="small" data-action="download-experiments">${icon('down')}Download history</button><button class="small" data-action="refresh-experiments">${icon('refresh')}Refresh</button>`:'';
   const views={
     explorer:()=>`<details class="checkpoint-details" data-disclosure="checkpoint-details"><summary>Checkpoint details</summary>${modelSummary()}</details>`+explorer(),
-    influence:influence.view,analysis:analysisView,experiments:experimentsView,history:historyView
+    atlas:atlas.view,influence:influence.view,analysis:analysisView,experiments:experimentsView,history:historyView
   };
   return `<div class="page-head"><div><h1>${page[0]}</h1><p>${page[1]}</p></div><div class="head-actions">${actions}</div></div>
     ${views[state.tab]?views[state.tab]():research.view(state.tab)}`;
@@ -458,9 +473,9 @@ function render() {
   state.disclosures ||= {};
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{state.disclosures[node.dataset.disclosure]=node.open;});
   const m=state.server.model;
-  const pages={influence:['Influence map','Find a weight from an answer, or see what changes when you adjust a weight.'],start:['Start','Choose a task for your current model.'],explorer:['Experts and weights','Choose a component, preview a change, then compare the model.'],compare:['Compare effects','Evaluate original and edited weights on the same examples.'],edit:['Guided edit','Define a goal, preserve examples, and review a measured proposal.'],analysis:['Weight experiments','Measure the effects of a selected weight or tensor.'],research:['Advanced tools','Choose a specific research question and keep its supporting evidence.'],experiments:['Saved results','Measurements remain linked to their model and revision.'],history:['Export and history','Review reversible edits and save a separate checkpoint.']};
+  const pages={atlas:['Weight atlas','Search a full scan by behavior, layer or exact coordinate.'],influence:['Influence map','Find a weight from an answer, or see what changes when you adjust a weight.'],start:['Start','Choose a task for your current model.'],explorer:['Experts and weights','Choose a component, preview a change, then compare the model.'],compare:['Compare effects','Evaluate original and edited weights on the same examples.'],edit:['Guided edit','Define a goal, preserve examples, and review a measured proposal.'],analysis:['Weight experiments','Measure the effects of a selected weight or tensor.'],research:['Advanced tools','Choose a specific research question and keep its supporting evidence.'],experiments:['Saved results','Measurements remain linked to their model and revision.'],history:['Export and history','Review reversible edits and save a separate checkpoint.']};
   const page=pages[state.tab]||pages.start;
-  const nav=[['start','folder','Start'],['explorer','grid','Weights'],['influence','search','Influence map'],['compare','graph','Compare effects'],['edit','target','Guided edit'],['research','flask','Advanced tools'],['experiments','layers','Saved results'],['history','clock','Export and history']];
+  const nav=[['start','folder','Start'],['explorer','grid','Weights'],['atlas','layers','Weight atlas'],['influence','search','Influence map'],['compare','graph','Compare effects'],['edit','target','Guided edit'],['research','flask','Advanced tools'],['experiments','layers','Saved results'],['history','clock','Export and history']];
   const tensorVisible=['explorer','analysis','edit'].includes(state.tab);
   $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}">
     ${navigation(nav,tensorVisible)}
@@ -482,6 +497,7 @@ function render() {
   const selectedExpert=expertContext();
   for(const [id,value] of [['expert-layer',selectedExpert?.layer.index],['expert-choice',selectedExpert?.expert.id],['expert-component',selectedExpert?.component.id]]){const select=document.getElementById(id);if(select)select.value=value===undefined?'':String(value);}
   document.querySelectorAll('[data-tensor-picker],[data-edit-tensor]').forEach(select=>{select.value=state.tensor||'';});
+  atlas.bind();
   restoreFocus(focused);
 }
 function modelOptions(){return `<option value="">Select a checkpoint</option>${state.models.map(m=>`<option value="${esc(m.path)}" ${m.path===state.modelPath?'selected':''}>${esc(m.path===m.name||!m.name?m.path:m.name+" · "+m.path)}</option>`).join('')}`;}
@@ -660,6 +676,7 @@ function selectedWeightSummary(selection, view){
   const col = selection.col - view.col;
   const original = view.original_values?.[row] ? view.original_values[row][col] : selection.value;
   return `<div class="selected-weight-summary">
+    <button class="small" data-action="atlas-coordinate">${icon('layers')}View in atlas</button>
     <button class="small" data-action="inspect-impact">${icon('search')}Measure influence</button>
     <span>Selected <code>W[${selection.indices.join(', ')}]</code></span>
     <span>Current <code>${esc(selection.value ?? 'Non-finite')}</code></span>
@@ -871,7 +888,7 @@ document.addEventListener('keydown',handleNavigationKeys);
 
 
 const experimentKindLabels = {
-  influence:'Influence map',
+  atlas:'Weight atlas',influence:'Influence map',
   sensitivity: 'Weight sensitivity', evaluate: 'Dataset evaluation', rank: 'Sensitivity candidate search',
   ablate: 'Ablation experiment', decompose: 'Singular value decomposition', predict: 'Text generation',
   optimize: 'Constrained edit proposal', activations: 'Module activation observation',
@@ -1108,6 +1125,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action]');if(!button){if(state.menu&&(event.target.classList?.contains('shell')||event.target.closest('.workspace'))){state.menu=false;render();}return;}event.preventDefault();const act=button.dataset.action;
   if(act.startsWith('research-')){research.handleAction(button);return;}
+  if(act==='atlas-coordinate'){action('Looking up weight…',async()=>{await atlas.pick();await setTab('atlas');});return;}
   if(act==='inspect-impact'){action('Opening influence map…',async()=>{influence.pick();await setTab('influence');});return;}
   if(act==='menu'){
     state.menu=!state.menu;render();
@@ -1269,6 +1287,7 @@ async function boot(){
   bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
+    if(state.server.model && window.location.hash==='#atlas')state.tab='atlas';
     if(state.server.model){state.fields.exportName=suggestExportName();research.configureModel();await loadTensors();await loadExperts();state.tensor=initialTensor();await loadView(true);}
     render();
   }catch(error){

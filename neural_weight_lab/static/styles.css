@@ -779,6 +779,7 @@ button,.status-link, .start-model-details, .model-switcher, .workspace-error { s
 .start-copy { flex:1 1 13rem; min-width:0 }
 .start-copy h2 { font-size:var(--heading); letter-spacing:-.02em; margin-bottom:var(--gap-2) }
 .start-copy p { color:var(--muted); margin-bottom:var(--gap-6); max-width:40ch }
+.start-weight-actions { display:flex; flex-wrap:wrap; gap:var(--gap-2) }
 .start-copy button { min-height:44px }
 .tensor-preview { margin:0; flex:1 1 10rem; max-width:14rem; min-width:0 }
 .tensor-preview svg { width:100%; height:clamp(9rem,12vw,13rem); display:block }
