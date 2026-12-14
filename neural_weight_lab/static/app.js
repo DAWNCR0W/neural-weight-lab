@@ -56,6 +56,9 @@ const state = {
   expertCatalog:null,expertError:'',expertByTensor:new Map(),manualDraft:null,manualPreview:null,manualApplied:null,
   fields:{relativePath:'',prompt:'hello',target:' world',delta:'0.01',examples:JSON.stringify(defaults,null,2),preserve:JSON.stringify([{prompt:'good',target:' morning',group:'preserve'}],null,2),step:'0.01',rank:'6',topk:'12',exportName:'edited-checkpoint',maxTokens:'32',ablateRows:'1',ablateCols:'1'}
 };
+state.uiKo = Boolean(location.hash.startsWith('#studio-ko') || location.hash==='#library-ko' ||
+  (!['#studio','#library-en'].includes(location.hash) && navigator.language?.startsWith('ko')));
+const localize = (en,ko) => state.uiKo ? ko : en;
 let tensorChoiceCache=null;
 async function openWeight(weight) {
   const meta=state.tensors.find(t=>t.name===weight.tensor);
@@ -68,7 +71,13 @@ async function openWeight(weight) {
   state.query='';state.drafts={};state.manualDraft=null;clearManualPreview();
   await setTab('explorer');focusWeightCell();
 }
-const studio = window.NWLStudio({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight});
+const studio = window.NWLStudio({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight,
+  openAssistant:(mode,report,language)=>assistant.open(mode,report,language)});
+const assistant = window.NWLAssistant({api,state,esc,icon,render,toast,
+  onPlan:async plan=>{studio.setPlan(plan);await setTab('studio');}});
+const converter = window.NWLConvert({api,state,esc,icon,render:()=>renderPane('convert'),toast,action,openModel,loadModels,setTab});
+const library = window.NWLLibrary({api,state,esc,icon,render:()=>renderPane('library'),renderShell:render,toast,action,openModel,loadModels,setTab,
+  convertModel:path=>{converter.choose(path);return setTab('convert');}});
 async function openStudio(weight, examples) {
   studio.choose(weight, examples);
   await setTab('studio');
@@ -102,8 +111,8 @@ function toast(message, error = false) {
   const close = document.createElement('button'); close.className='close-toast';close.setAttribute('aria-label','Dismiss notification');close.textContent='×';close.onclick=()=>node.remove();node.append(close);
   $('#toast-region').append(node);setTimeout(()=>node.remove(), error?15000:4200);
 }
-async function api(path, data) {
-  const options = {headers:{'Accept':'application/json'}};
+async function api(path, data, extraHeaders = {}) {
+  const options = {headers:{'Accept':'application/json', ...extraHeaders}};
   if (data !== undefined) {options.method='POST';options.headers['Content-Type']='application/json';options.headers['X-NWL-Token']=state.server?.token || '';options.body=JSON.stringify(data);}
   const response = await fetch('/api'+path, options);
   let result;try {result=await response.json();} catch {throw new Error(`The server returned an unreadable response (${response.status}).`);}
@@ -258,7 +267,7 @@ async function openModel(path,demo=false) {
   state.results={};state.resultMeta={};state.drafts={};state.exportPath='';state.history=[];state.experiments=[];state.selection=null;state.view=null;state.tensor=null;state.tensors=[];state.tab='start';
   state.expertCatalog=null;state.expertByTensor=new Map();state.expertError='';state.manualDraft=null;state.manualPreview=null;state.manualApplied=null;
   await loadTensors();await loadExperts();await loadModels();state.tensor=initialTensor();
-  await loadView(true);state.menu=false;render();followRoute();toast(demo?'Opened the executable demo checkpoint.':'Opened the checkpoint. Source files remain read-only.');
+  await loadView(true);state.menu=false;render();followRoute();if(!demo)toast('Opened the checkpoint. Source files remain read-only.');
 }
 async function refreshAfterEdit() {
   state.drafts={};state.manualDraft=null;state.manualPreview=null;state.manualApplied=null;
@@ -319,7 +328,7 @@ function tensorList(){
 function compatibilityReport(){return state.compatibility||state.server?.compatibility||state.server?.runtime?.compatibility;}
 function operationAvailable(name){const op=compatibilityReport()?.operations?.[name];return op===undefined?Boolean(state.server?.runtime?.available):typeof op==='object'?op.available:op;}
 function readinessCard(report=compatibilityReport(),preview=false){
-  if(!report)return `<div class="readiness-card"><div><h3>Check model readiness</h3><p>Inspect the local configuration, then verify execution before running experiments.</p></div>${preview?'':`<button class="small" data-action="refresh-compatibility">Check requirements</button>`}</div>`;
+  if(!report)return `<div class="readiness-card"><div><h3>Check model readiness</h3><p>Inspect the local configuration, then verify execution before running experiments.</p></div>${preview?'':`<button class="small" data-action="refresh-compatibility">${localize("Check requirements","\uc2e4\ud589 \uc870\uac74 \ud655\uc778")}</button>`}</div>`;
   const blocked=report.status==='inspection_only', loaded=report.status==='loaded', checked=report.execution_check?.status==='passed'&&report.execution_check.checked_revision===state.server?.model?.revision;
   const title=blocked?'Weight inspection available':checked?'Execution checked':loaded?'Model loaded':'Ready for an execution check';
   const blockers=report.blockers||[], warnings=report.warnings||[];
@@ -328,7 +337,7 @@ function readinessCard(report=compatibilityReport(),preview=false){
   const capabilities=[['inspect','Inspect'],['edit','Edit'],['export','Export'],['inference','Run model'],['research','Run experiments']];
   return `<section class="readiness-card ${blocked?'limited':''}" aria-label="Model readiness"><div class="readiness-heading"><div><span class="eyebrow">${preview?'Selected checkpoint':'Current checkpoint'}</span><h3>${title}</h3><p>${esc(report.model_type||'Local model')} · ${esc(report.compute_dtype||'reference precision')} · ${esc(typeof report.device==='string'?report.device:report.device?.requested||report.device?.type||'local device')}</p></div><span class="badge ${blocked?'warn':loaded?'accent':'neutral'}">${blocked?'Limited execution':checked?'Forward pass verified':loaded?'Loaded':'Not yet run'}</span></div><div class="capability-list">${capabilities.map(([key,label])=>`<span class="capability ${available(key)?'available':'unavailable'}">${available(key)?'✓':'—'} ${label}</span>`).join('')}</div>${blockers.length?`<ul class="readiness-issues">${blockers.map(item=>`<li><strong>${esc(item.message||item)}</strong>${item.action?`<span>${esc(item.action)}</span>`:''}</li>`).join('')}</ul>`:''}${warnings.length?`<details class="readiness-details"><summary>${warnings.length} execution note${warnings.length===1?'':'s'}</summary>${warnings.map(item=>`<p>${esc(item.message||item)}</p>`).join('')}</details>`:''}${report.context?.effective_limit?`<p class="caption">Current input limit: ${count(report.context.effective_limit)} tokens, including the target or generated continuation.</p>`:''}<p class="caption">${checked?'Exact checkpoint binding and a bounded forward pass passed. Answer quality and other operations need separate evaluation.':loaded?'Loaded weights are bound to this checkpoint. Run an execution check to test a forward pass.':'Configuration checks do not establish that inference works or that the model answers correctly.'}</p>${!preview&&report.available?`<button class="small" data-action="research-check-runtime">${icon('check')}Verify execution</button>`:''}<details class="json-details"><summary>Compatibility details</summary><pre>${esc(JSON.stringify(report,null,2))}</pre></details></section>`;
 }
-function modelPicker(){return `<section class="panel model-switcher"><div class="panel-head"><h2>${state.server.model?'Open another checkpoint':'Open a local checkpoint'}</h2><button class="small ghost" type="button" data-action="refresh-models" aria-label="Refresh checkpoint list">${icon('refresh')}Refresh</button></div><div class="panel-body"><form class="model-picker" data-form="open"><label>Checkpoint<select id="model-select" name="path" required>${modelOptions()}</select><span class="small-label">${esc(state.server.models_dir||'Configured model directory')}</span></label><button type="button" data-action="check-model" ${state.modelPath?'':'disabled'}>Check requirements</button><button class="primary" type="submit" ${state.modelPath?'':'disabled'}>Open checkpoint</button></form>${!state.models.length?'<p class="caption">No checkpoints found. Put a SafeTensors checkpoint folder in the configured models directory, then refresh. The demo works without downloading a model.</p>':''}${state.server.model?.edits?'<p class="info-note">Export your current edits before opening another checkpoint. A new model starts a new editing session.</p>':''}${state.modelCheckError?`<div class="callout warning" role="alert"><p>${esc(state.modelCheckError)}</p></div>`:''}${state.modelPreview?readinessCard(state.modelPreview,true):''}<details class="readiness-details" data-disclosure="open-by-path"><summary>Open by relative path</summary><p>Use a known checkpoint below the configured models directory when it is not in the discovery list.</p><form class="model-picker" data-form="open-path"><label>Path relative to the models directory<input name="relative_path" data-field="relativePath" value="${esc(state.fields.relativePath)}" placeholder="team/model-checkpoint" required></label><button type="button" data-action="check-model-path">Check requirements</button><button class="primary" type="submit">Open this path</button></form><div id="relative-path-preview">${state.pathError?`<div class="callout warning" role="alert"><p>${esc(state.pathError)}</p></div>`:''}${state.pathPreview?readinessCard(state.pathPreview,true):''}</div></details><details class="readiness-details"><summary>Which files can I open?</summary><p>Single or sharded SafeTensors checkpoints can be inspected. Model execution also needs a supported local causal language model configuration and tokenizer. Use Check requirements to see what is available for a checkpoint.</p><p>GGUF and packed quantized execution are not supported. The application does not download model files or execute custom remote code.</p></details></div></section>`;}
+function modelPicker(){return `<section class="panel model-switcher"><div class="panel-head"><h2>${state.server.model?localize('Open another checkpoint','\ub2e4\ub978 \ubaa8\ub378 \uc5f4\uae30'):localize('Open a local checkpoint','\uc774 \ucef4\ud4e8\ud130\uc758 \ubaa8\ub378 \uc5f4\uae30')}</h2><button class="small ghost" type="button" data-action="refresh-models" aria-label="Refresh checkpoint list">${icon('refresh')}Refresh</button></div><div class="panel-body"><form class="model-picker" data-form="open"><label>${localize("Checkpoint","\ubaa8\ub378 \ud30c\uc77c")}<select id="model-select" name="path" required>${modelOptions()}</select><span class="small-label">${esc(state.server.models_dir||'Configured model directory')}</span></label><button type="button" data-action="check-model" ${state.modelPath?'':'disabled'}>${localize("Check requirements","\uc2e4\ud589 \uc870\uac74 \ud655\uc778")}</button><button class="primary" type="submit" ${state.modelPath?'':'disabled'}>${localize("Open checkpoint","\ubaa8\ub378 \uc5f4\uae30")}</button></form>${!state.models.length?'<p class="caption">No checkpoints found. Put a SafeTensors checkpoint folder in the configured models directory, then refresh. The demo works without downloading a model.</p>':''}${state.server.model?.edits?'<p class="info-note">Export your current edits before opening another checkpoint. A new model starts a new editing session.</p>':''}${state.modelCheckError?`<div class="callout warning" role="alert"><p>${esc(state.modelCheckError)}</p></div>`:''}${state.modelPreview?readinessCard(state.modelPreview,true):''}<details class="readiness-details" data-disclosure="open-by-path"><summary>Open by relative path</summary><p>Use a known checkpoint below the configured models directory when it is not in the discovery list.</p><form class="model-picker" data-form="open-path"><label>Path relative to the models directory<input name="relative_path" data-field="relativePath" value="${esc(state.fields.relativePath)}" placeholder="team/model-checkpoint" required></label><button type="button" data-action="check-model-path">${localize("Check requirements","\uc2e4\ud589 \uc870\uac74 \ud655\uc778")}</button><button class="primary" type="submit">Open this path</button></form><div id="relative-path-preview">${state.pathError?`<div class="callout warning" role="alert"><p>${esc(state.pathError)}</p></div>`:''}${state.pathPreview?readinessCard(state.pathPreview,true):''}</div></details><details class="readiness-details"><summary>Which files can I open?</summary><p>Single or sharded SafeTensors checkpoints can be inspected. Model execution also needs a supported local causal language model configuration and tokenizer. Use Check requirements to see what is available for a checkpoint.</p><p>Use Model library to download from Hugging Face. Convert supported GGUF and packed formats to a separate floating-point copy first. Custom remote code is disabled.</p></details></div></section>`;}
 function workspaceContext() {
   return {session_id:state.server.session_id ?? null,revision:state.server.model?.revision ?? null};
 }
@@ -339,9 +348,9 @@ function hasUnexportedChanges() {
 }
 function saveStatus() {
   const model=state.server.model;
-  if(state.manualApplied?.refreshWarning)return 'Refresh needed';
-  if(!model?.edits)return 'Original values';
-  return hasUnexportedChanges()?`${count(model.edits)} unexported`:`Exported r${model.revision}`;
+  if(state.manualApplied?.refreshWarning)return localize('Refresh needed','\uc0c8\ub85c\uace0\uce68 \ud544\uc694');
+  if(!model?.edits)return localize('Original values','\uc6d0\ubcf8 \uc0c1\ud0dc');
+  return hasUnexportedChanges()?localize(`${count(model.edits)} unexported`,`\ubcc0\uacbd ${count(model.edits)}\uac1c`):localize(`Exported r${model.revision}`,`r${model.revision} \uc800\uc7a5\ub428`);
 }
 function historyButtons() {
   return ['undo','redo'].map(key=>{
@@ -380,16 +389,23 @@ function taskCards() {
   return `<section class="task-grid" aria-label="Model tasks">
     <div class="task-card primary-task">
       <div class="start-copy">
-        <h2>${state.expertCatalog?.status==='supported'?'Explore experts and weights':'Explore weights'}</h2>
-        <p>${available?'Pick a word, move one weight and watch the next prediction change.':'Inspect the matrix or map how each weight affects a set of answers.'}</p>
-        ${available?'<button class="primary ws-cta" data-action="tab" data-tab="studio">'+icon('sliders')+'Open weight studio</button>':''}
-        <div class="start-weight-actions"><button class="primary" data-action="tab" data-tab="explorer">${icon('grid')}${edited?'Continue editing':'Inspect weights'}</button>
-          <button data-action="tab" data-tab="atlas">${icon('layers')}Weight atlas</button></div>
+        <h2>${available?localize('Which weight changes the next word?','\ub2e4\uc74c \ub2e8\uc5b4\ub97c \ubc14\uafb8\ub294 \uac00\uc911\uce58\ub294 \ubb34\uc5c7\uc77c\uae4c\uc694?'):localize('Explore weights','\uac00\uc911\uce58 \uc0b4\ud3b4\ubcf4\uae30')}</h2>
+        <p>${available?localize('Choose a sentence, adjust one value, then compare the two answers.','\ubb38\uc7a5\uc744 \uace0\ub974\uace0 \uac12\uc744 \ud558\ub098 \ubc14\uafbc \ub4a4, \ub450 \uc751\ub2f5\uc744 \ube44\uad50\ud558\uc138\uc694.'):'Inspect the matrix or map how each weight affects a set of answers.'}</p>
+        ${available?'<button class="primary ws-cta" data-action="tab" data-tab="studio">'+icon('sliders')+localize('Open weight studio','\uac00\uc911\uce58 \uc2a4\ud29c\ub514\uc624 \uc5f4\uae30')+'</button>':''}
+        <div class="start-weight-actions"><button class="${available?'':'primary'}" data-action="tab" data-tab="explorer">${icon('grid')}${edited?localize('Continue editing','\ud3b8\uc9d1 \uacc4\uc18d\ud558\uae30'):localize('Inspect weights','\uac00\uc911\uce58 \ud45c \ubcf4\uae30')}</button>
+          <button data-action="tab" data-tab="atlas">${icon('layers')}${localize('Weight atlas','\uc804\uccb4 \uac00\uc911\uce58 \uac80\uc0c9')}</button></div>
       </div>${tensorPreview()}
     </div>
     ${tasks.map(([tab,i,label,description])=>`<button class="task-card next-task" data-action="tab" data-tab="${tab}">
       ${icon(i)}<span><strong>${label}</strong><span>${description}</span></span>${icon('chevron')}</button>`).join('')}
   </section>`;
+}
+function executionHelp(model) {
+  const blockers=compatibilityReport()?.blockers||[];
+  const first=blockers[0];
+  const sizeHint=blockers.some(issue=>issue.code==='parameter_limit') && Number.isSafeInteger(model.parameters);
+  return `<div class="info-note"><p>${esc(first?.message||localize('Open model readiness to see what is missing for inference.','\uc2e4\ud589 \uc870\uac74\uc744 \uc5f4\uc5b4 \ud544\uc694\ud55c \ud56d\ubaa9\uc744 \ud655\uc778\ud558\uc138\uc694.'))}</p>
+    ${sizeHint?`<p>${localize('If memory permits, restart with this additional option','\uba54\ubaa8\ub9ac\uac00 \ucda9\ubd84\ud558\uba74 \uc11c\ubc84 \uc2e4\ud589 \uba85\ub839\uc5d0 \uc774 \uc635\uc158\uc744 \ucd94\uac00\ud558\uc138\uc694')} <code>--max-runtime-parameters ${model.parameters}</code></p>`:''}</div>`;
 }
 function startView() {
   const model=state.server.model,execution=compatibilityReport()?.execution_check;
@@ -399,18 +415,26 @@ function startView() {
     <div><h1>${esc(model.name)}</h1><p>${count(model.parameters)} stored values in ${count(state.tensors.length)} tensors · ${bytes(model.bytes)} · Revision ${model.revision}</p></div>
     <button class="status-link" data-action="readiness">${icon(runnable?'cpu':'info')}${passed?'Execution verified':runnable?'Check execution':'Inspection only'}${icon('chevron')}</button>
   </div>
-  ${!runnable?'<p class="info-note">You can inspect the weights. Open model readiness to see what is missing for inference.</p>':''}
+  ${!runnable?executionHelp(model):''}
   ${taskCards()}
   <details class="start-model-details" data-disclosure="start-model-readiness">
     <summary>Model readiness and execution checks</summary>${readinessCard()}${research.checkView()}
   </details>${modelPicker()}`;
 }
 function emptyView() {
-  return `<section class="welcome-start"><h1>Open a model</h1>
-    <p>Explore the weights of a local model and measure how your changes affect its answers. The original files stay intact.</p>
-    <div class="demo-launch"><div><h2>First time here?</h2>
-      <p>Train a tiny character model on this computer. No model download or API key required.</p></div>
-      <button class="primary" data-action="demo">${icon('play')}Try the demo</button>
+  return `<section class="welcome-start">
+    <h1>${localize('Start with one weight','\uac00\uc911\uce58 \ud558\ub098\ub85c \uc2dc\uc791\ud558\uae30')}</h1>
+    <p>${localize('Change a number and see how the next prediction moves. Your original files stay intact.',
+      '\uc22b\uc790 \ud558\ub098\ub97c \ubc14\uafb8\uba70 \ub2e4\uc74c \uc608\uce21\uc744 \ud655\uc778\ud558\uc138\uc694. \uc6d0\ubcf8 \ud30c\uc77c\uc740 \uadf8\ub300\ub85c \uc720\uc9c0\ub429\ub2c8\ub2e4.')}</p>
+    <div class="demo-launch">
+      <div class="demo-sentence" aria-hidden="true">2 + 2 = <b>4</b> ${icon('arrow')} <strong>6</strong></div>
+      <div><h2>${localize('Try the built-in model','\ub0b4\uc7a5 \ubaa8\ub378\ub85c \uc5f0\uc2b5\ud558\uae30')}</h2>
+        <p>${localize('A tiny model trains locally. No download or key required.','\uc791\uc740 \ubaa8\ub378\uc744 \uc774 \ucef4\ud4e8\ud130\uc5d0\uc11c \ud559\uc2b5\ud569\ub2c8\ub2e4. \ub2e4\uc6b4\ub85c\ub4dc\ub098 \ud0a4 \uc5c6\uc774 \uc2dc\uc791\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.')}</p></div>
+      <button class="primary" data-action="demo">${icon('play')}${localize('Try the demo','\ub370\ubaa8 \uc2e4\ud589')}</button>
+    </div>
+    <div class="model-sources">
+      <button data-action="tab" data-tab="library" data-source="hub">${icon('search')}${localize('Find a model on Hugging Face','Hugging Face\uc5d0\uc11c \ubaa8\ub378 \ucc3e\uae30')}${icon('arrow')}</button>
+      <button data-action="tab" data-tab="convert">${icon('layers')}${localize('Convert a quantized model','\uc591\uc790\ud654 \ubaa8\ub378 \ubcc0\ud658')}</button>
     </div></section>${modelPicker()}`;
 }
 function navigation(nav,tensorVisible) {
@@ -418,13 +442,18 @@ function navigation(nav,tensorVisible) {
   const links=nav.map(([id,i,label])=>{
     const active=state.tab===id;
     return `<button class="nav-button ${active?'active':''}" data-action="tab" data-tab="${id}"
-      aria-current="${active?'page':'false'}" ${!model&&!['start','experiments'].includes(id)?'disabled title="Open a checkpoint first."':''}>
+      aria-current="${active?'page':'false'}" ${!model&&!['start','library','convert','experiments'].includes(id)?'disabled title="Open a checkpoint first."':''}>
       ${icon(i)}${label}</button>`;
   });
   return `<aside class="sidebar" id="navigation" aria-label="Workspace navigation">
     <a class="brand" href="#" data-action="home"><span class="brand-mark">${brand}</span><span class="brand-name">Neural Weight Lab</span></a>
     <button class="ghost icon-button sidebar-close" data-action="menu" aria-label="Close navigation menu">${icon('cross')}</button>
-    <nav class="side-nav" aria-label="Main menu">${links.join('')}</nav>
+    <nav class="side-nav" aria-label="Main menu">${links.slice(0,5).join('')}
+      ${model?`<details class="more-nav" data-disclosure="more-nav">
+        <summary>${icon('flask')}${localize('Experiments','\uc2e4\ud5d8 \ub3c4\uad6c')}${icon('chevron')}</summary>
+        ${links.slice(5,-2).join('')}
+      </details>`:''}
+      ${links.slice(-2).join('')}</nav>
     <div class="tensor-navigation ${tensorVisible?'':'collapsed'}">
       <details class="sidebar-tensors" data-disclosure="sidebar-tensors">
         <summary>All checkpoint tensors <span class="tensor-count">${count(state.tensors.length)}</span></summary>
@@ -432,24 +461,26 @@ function navigation(nav,tensorVisible) {
         <div class="tensor-list" id="tensor-list">${tensorVisible?tensorList():''}</div>
       </details>
     </div>
-    <div class="sidebar-footer"><span class="live-dot"></span>Local server<span class="version">v${esc(state.server.version)}</span></div>
+    <div class="sidebar-footer"><span class="live-dot"></span>${localize("Local server","\ub85c\uceec \uc11c\ubc84")}<span class="version">v${esc(state.server.version)}</span></div>
   </aside>`;
 }
 function header(model) {
   const light=document.documentElement.dataset.theme==='light';
   return `<header class="topbar">
     <button class="ghost icon-button menu-toggle" data-action="menu" aria-label="Open navigation menu" aria-controls="navigation" aria-expanded="${state.menu}">${icon('menu')}</button>
-    <div class="breadcrumb">${icon('folder')}<span class="current">${esc(model?.name||'No model open')}</span>
+    <div class="breadcrumb">${icon('folder')}<span class="current">${esc(model?.name||localize('No model open','\ubaa8\ub378 \ubbf8\uc120\ud0dd'))}</span>
       ${model?`<span class="badge neutral">r${model.revision}</span>`:''}</div>
     <div class="topbar-right">
-      ${model?`<button class="small ghost change-model" data-action="change-model" aria-label="Change model">${icon('refresh')}<span>Change model</span></button>
+      ${model?`<button class="small ghost change-model" data-action="change-model" aria-label="Change model">${icon('refresh')}<span>${localize('Change model','\ubaa8\ub378 \ubcc0\uacbd')}</span></button>
         <button class="small export-link ${hasUnexportedChanges()?'pending':''}" data-action="tab" data-tab="history">
-          <span class="save-state">${saveStatus()}</span>${icon('down')}Export</button>`:''}
+          <span class="save-state">${saveStatus()}</span>${icon('down')}${localize('Export','\ub0b4\ubcf4\ub0b4\uae30')}</button>`:''}
       <button class="ghost icon-button" data-action="theme" title="Use ${light?'dark':'light'} theme" aria-label="Use ${light?'dark':'light'} theme">${icon(light?'moon':'sun')}</button>
     </div>
   </header>`;
 }
 function pageContent(page) {
+  if(state.tab==='library')return library.view();
+  if(state.tab==='convert')return converter.view();
   if(!state.server.model&&state.tab!=='experiments')return emptyView();
   if(state.tab==='start')return startView();
   if(state.tab==='studio')return studio.view();
@@ -476,6 +507,21 @@ function setTheme(theme) {
 try{setTheme(localStorage.getItem('nwl-theme')==='light'?'light':'dark');}catch{setTheme('dark');}
 
 
+// Background refreshes must not detach a sidebar button between pointerdown
+// and click, or replace the main landmark while it holds keyboard focus.
+function renderPane(tab) {
+  if(state.tab!==tab)return;
+  const selector=tab==='library'?'#library-root':'.convert-page';
+  const root=$(selector);
+  if(!root)return;
+  const pane=tab==='library'?library:converter;
+  const focused=root.contains(document.activeElement)?focusSnapshot():null;
+  root.querySelectorAll('details[data-disclosure]').forEach(node=>{state.disclosures[node.dataset.disclosure]=node.open;});
+  root.outerHTML=pane.view();
+  $(selector).querySelectorAll('details[data-disclosure]').forEach(node=>{node.open=Boolean(state.disclosures[node.dataset.disclosure]);});
+  pane.bind();
+  restoreFocus(focused);
+}
 function render() {
   if(!state.server||!$('#app'))return;
   const focused=focusSnapshot();
@@ -484,7 +530,10 @@ function render() {
   const m=state.server.model;
   const pages={atlas:['Weight atlas','Search a full scan by behavior, layer or exact coordinate.'],influence:['Influence map','Find a weight from an answer, or see what changes when you adjust a weight.'],start:['Start','Choose a task for your current model.'],explorer:['Experts and weights','Choose a component, preview a change, then compare the model.'],compare:['Compare effects','Evaluate original and edited weights on the same examples.'],edit:['Guided edit','Define a goal, preserve examples, and review a measured proposal.'],analysis:['Weight experiments','Measure the effects of a selected weight or tensor.'],research:['Advanced tools','Choose a specific research question and keep its supporting evidence.'],experiments:['Saved results','Measurements remain linked to their model and revision.'],history:['Export and history','Review reversible edits and save a separate checkpoint.']};
   const page=pages[state.tab]||pages.start;
-  const nav=[['start','folder','Start'],['studio','sliders','Weight studio'],['explorer','grid','Weights'],['atlas','layers','Weight atlas'],['influence','search','Influence map'],['compare','graph','Compare effects'],['edit','target','Guided edit'],['research','flask','Advanced tools'],['experiments','layers','Saved results'],['history','clock','Export and history']];
+  document.documentElement.lang=state.uiKo?'ko':'en';
+  const nav=[['start','grid',localize('Start','\uc2dc\uc791')],['library','folder',localize('Model library','\ubaa8\ub378 \ub77c\uc774\ube0c\ub7ec\ub9ac')],
+    ['convert','layers',localize('Convert models','\ubaa8\ub378 \ubcc0\ud658')],['studio','sliders',localize('Weight studio','\uac00\uc911\uce58 \uc2a4\ud29c\ub514\uc624')],
+    ['explorer','grid',localize('Weights','\uac00\uc911\uce58 \ud45c')],['atlas','layers',localize('Weight atlas','\uc804\uccb4 \uac00\uc911\uce58 \uac80\uc0c9')],['influence','search',localize('Influence map','\uc601\ud5a5 \ubd84\uc11d')],['compare','graph',localize('Compare effects','\uc751\ub2f5 \ube44\uad50')],['edit','target',localize('Guided edit','\ubaa9\ud45c\uc5d0 \ub9de\uac8c \uc218\uc815')],['research','flask',localize('Advanced tools','\uace0\uae09 \ub3c4\uad6c')],['experiments','layers',localize('Saved results','\uc800\uc7a5\ud55c \uacb0\uacfc')],['history','clock',localize('Export and history','\ub0b4\ubcf4\ub0b4\uae30 \ubc0f \uae30\ub85d')]];
   const tensorVisible=['explorer','analysis','edit'].includes(state.tab);
   $('#app').innerHTML=`<div class="shell ${state.menu?'menu-open':''}">
     ${navigation(nav,tensorVisible)}
@@ -494,9 +543,9 @@ function render() {
           <p>${esc(state.lastError)}</p>${state.staleContext?'<button data-action="reload-workspace">Reload current workspace</button>':''}</div>
           <button class="small ghost" data-action="dismiss-error" aria-label="Dismiss error">${icon('cross')}</button></div>`:''}
         ${pageContent(page)}
-        <div class="evidence-footer">${icon('shield')}<span>Measurements cover the tested inputs and model revision only.</span></div>
+        ${m&& !['library','convert'].includes(state.tab)?`<div class="evidence-footer">${icon('shield')}<span>${localize('Measurements cover the tested inputs and model revision only.','\uc2e4\uce21 \uacb0\uacfc\ub294 \uc774 \uc785\ub825\uacfc \ubaa8\ub378 \ubc84\uc804\uc5d0\uc11c \ud655\uc778\ud55c \uac12\uc785\ub2c8\ub2e4.')}</span></div>`:''}
       </main>
-    </div></div>`;
+    </div></div>${assistant.view()}`;
   if(state.menu)$('.workspace').inert=true;
   document.querySelectorAll('details[data-disclosure]').forEach(node=>{node.open=Boolean(state.disclosures[node.dataset.disclosure]);});
   for(const select of document.querySelectorAll('.impact select,select[data-research-field="module"]')){
@@ -506,10 +555,15 @@ function render() {
   const selectedExpert=expertContext();
   for(const [id,value] of [['expert-layer',selectedExpert?.layer.index],['expert-choice',selectedExpert?.expert.id],['expert-component',selectedExpert?.component.id]]){const select=document.getElementById(id);if(select)select.value=value===undefined?'':String(value);}
   document.querySelectorAll('[data-tensor-picker],[data-edit-tensor]').forEach(select=>{select.value=state.tensor||'';});
+  library.bind();
+  converter.bind();
+  assistant.bind();
+  const more=$('.more-nav');
+  if(more?.querySelector('.active'))more.open=true;
   atlas.bind();
   restoreFocus(focused);
 }
-function modelOptions(){return `<option value="">Select a checkpoint</option>${state.models.map(m=>`<option value="${esc(m.path)}" ${m.path===state.modelPath?'selected':''}>${esc(m.path===m.name||!m.name?m.path:m.name+" · "+m.path)}</option>`).join('')}`;}
+function modelOptions(){return `<option value="">${localize("Select a checkpoint","\ubaa8\ub378 \uc120\ud0dd")}</option>${state.models.filter(m=>m.kind!=='gguf').map(m=>`<option value="${esc(m.path)}" ${m.path===state.modelPath?'selected':''}>${esc(m.path===m.name||!m.name?m.path:m.name+" · "+m.path)}</option>`).join('')}`;}
 
 function componentLabel(component){return ({down:'Output weights',up:'Input expansion',gate:'Input gate'})[component?.id]||component?.label||'Weight component';}
 function componentDescription(component){return ({down:'Combines the expert’s intermediate values into its output.',up:'Projects incoming values into the expert’s intermediate dimension.',gate:'The internal gate projection used in this expert’s feed-forward computation.'})[component?.id]||'';}
@@ -1099,7 +1153,7 @@ async function prepareEditTensor(){
   if(choice&&choice.name!==state.tensor){await loadView(true,{tensor:choice.name});state.tensorChoiceNote=`Selected ${choice.name} because it fits the ${count(limit)}-value gradient limit. This is a resource choice, not a claim about the tensor's meaning or usefulness.`;}
 }
 async function setTab(tab){
-  if(!state.server.model&&tab!=='experiments'){state.tab='start';state.menu=false;render();followRoute();return;}
+  if(!state.server.model&&!['start','library','convert','experiments'].includes(tab)){state.tab='start';state.menu=false;render();followRoute();return;}
   state.tab=tab;state.menu=false;
   if(tab!=='history')state.pendingPatch=null;
   if(tab==='history')state.history=(await api('/history')).history||[];
@@ -1172,8 +1226,18 @@ document.addEventListener('click',event=>{
   if(act==='analysis-tab'){state.analysis=button.dataset.kind;render();return;}
   if(act==='import-patch'){$('#patch-file')?.click();return;}
   action(act==='demo'?'Preparing the offline demo…':act==='tensor'?'Reading the weight window…':'Processing…',async()=>{
-    if(act==='demo')await openModel('',true);
-    else if(act==='tab')await setTab(button.dataset.tab);
+    if(act==='demo'){
+      const previous=state.server.session_id;
+      await openModel('',true);
+      if(state.server.session_id!==previous && state.server.runtime?.demo){
+        await setTab('studio');
+        await studio.startExample();
+      }
+    }
+    else if(act==='tab'){
+      if(button.dataset.source==='hub')library.chooseHub();
+      await setTab(button.dataset.tab);
+    }
     else if(act==='change-model'){
       if(state.tab!=='start')await setTab('start');
       goToModelPicker();
@@ -1300,6 +1364,7 @@ async function boot(){
   bootPending=true;clearTimeout(bootTimer);
   try{
     await loadState();await loadModels();
+    if(['#library','#library-ko','#library-en','#convert'].includes(window.location.hash))state.tab=window.location.hash.slice(1).split('-')[0];
     if(state.server.model && ['#studio','#studio-ko','#studio-ko-example'].includes(window.location.hash))state.tab='studio';
     if(state.server.model && ['#atlas','#atlas-exact'].includes(window.location.hash))state.tab='atlas';
     if(state.server.exact_running){

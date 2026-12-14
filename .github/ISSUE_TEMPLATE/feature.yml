@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a workflow improvement, model integration, or research method.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Describe the model or data you start with and what you want to see or change. A synthetic example is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What result would help?
+      description: Give an example of the desired interaction or output.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: References and constraints
+      description: Optionally include a paper, related tool, supported model, or memory limit that matters for this use case.

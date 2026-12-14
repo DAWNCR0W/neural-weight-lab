@@ -17,12 +17,38 @@ _MAX_INPUT_TOKENS = 256
 _SHORTLIST = 8
 _MAX_CANDIDATES = 5
 _CHUNK_ELEMENTS = 524_288
-# These names and layer output conventions are known for the native classes.
-# Sparse experts, fused and transposed weights need their own selection path.
-_MLP_WRITES = {
-    "gemma", "gemma2", "gemma3_text", "llama", "mistral", "qwen2", "qwen3",
+# Only named standalone projections are eligible. These paths leave expert,
+# fused and transposed implementations for individual coordinate replay.
+_DOWN_PROJECTION_FAMILIES = {
+    "apertus", "arcee", "bitnet", "cohere", "cohere2", "deepseek_v2", "deepseek_v3",
+    "diffllama", "ernie4_5", "exaone4", "gemma", "gemma2", "gemma3_text", "gemma3n_text",
+    "glm", "glm4", "glm4_moe", "granite", "llama", "ministral", "mistral", "nemotron",
+    "olmo", "olmo2", "olmo3", "open-llama", "qwen2", "qwen3", "qwen3_next", "smollm3",
+    "stablelm", "vaultgemma",
 }
-_LAYER_WRITE = re.compile(r"^(?:.*\.)?layers\.(\d+)\.mlp\.down_proj$")
+_MLP_WRITES = {family: ("model.layers", "mlp.down_proj") for family in _DOWN_PROJECTION_FAMILIES}
+_MLP_WRITES.update({
+    "bamba": ("model.layers", "feed_forward.down_proj"),
+    "bloom": ("transformer.h", "mlp.dense_4h_to_h"),
+    "codegen": ("transformer.h", "mlp.fc_out"),
+    "falcon_h1": ("model.layers", "feed_forward.down_proj"),
+    "gpt_bigcode": ("transformer.h", "mlp.c_proj"),
+    "gpt_neo": ("transformer.h", "mlp.c_proj"),
+    "gpt_neox": ("gpt_neox.layers", "mlp.dense_4h_to_h"),
+    "gpt_neox_japanese": ("gpt_neox_japanese.layers", "mlp.dense_4h_to_h"),
+    "gptj": ("transformer.h", "mlp.fc_out"),
+    "jamba": ("model.layers", "feed_forward.down_proj"),
+    "lfm2": ("model.layers", "feed_forward.w2"),
+    "llama4_text": ("model.layers", "feed_forward.down_proj"),
+    "modernbert-decoder": ("model.layers", "mlp.Wo"),
+    "mpt": ("transformer.blocks", "ffn.down_proj"),
+    "opt": ("model.decoder.layers", "fc2"),
+    "phi": ("model.layers", "mlp.fc2"),
+    "phi3": ("model.layers", "mlp.down_proj"),
+    "recurrent_gemma": ("model.layers", "mlp_block.down_proj"),
+    "starcoder2": ("model.layers", "mlp.c_proj"),
+    "xglm": ("model.layers", "fc2"),
+})
 
 
 def _layer_modules(runtime):
@@ -30,12 +56,15 @@ def _layer_modules(runtime):
     if runtime._backend == "torch-demo":
         return {0: runtime.model.mlp}
     family = getattr(getattr(runtime.model, "config", None), "model_type", None)
-    if family not in _MLP_WRITES:
+    path = _MLP_WRITES.get(family)
+    if path is None:
         return {}
+    prefix, suffix = map(re.escape, path)
+    pattern = re.compile(rf"{prefix}\.(\d+)\.{suffix}")
     return {
         int(match[1]): module
         for name, module in runtime.model.named_modules()
-        if (match := _LAYER_WRITE.fullmatch(name)) and type(module) is torch.nn.Linear
+        if (match := pattern.fullmatch(name)) and type(module) is torch.nn.Linear
     }
 
 

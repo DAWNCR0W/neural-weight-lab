@@ -7,10 +7,9 @@ its current weights have actually completed a bounded forward pass.
 Expert navigation is a separate metadata capability. The
 [expert workbench](expert-workbench.md) identifies exact split-projection layouts
 for Mixtral, Qwen2-MoE, Qwen3-MoE and Qwen3-Next without loading tensor values or
-allocating a model. Qwen3-Next has storage/catalog coverage only in this release;
-it is not added to the dedicated execution-fixture matrix below. An expert
-picker entry does not establish that the model can execute on the current
-hardware or that its experts have identified semantic roles.
+allocating a model. Qwen3-Next also has a separate local CPU execution and
+scalar-edit fixture in the [expanded model matrix](model-families.md).
+Use the execution check to verify a particular checkpoint and device.
 
 ## Check a model before opening it
 
@@ -84,9 +83,12 @@ do not establish GPU/MPS behavior.
 ## Supported scope and tested architectures
 
 Execution requires native, text-only causal models supported by the installed
-Transformers version, local tokenizer files, and complete unquantized SafeTensors
-weights. The research and evaluation extras require Transformers **4.57.6 or
-later within the 4.x series**; the current validation environment uses 4.57.6.
+Transformers version, local tokenizer files, and complete floating-point
+SafeTensors weights. **Convert models** reconstructs compatible packed weights
+in a separate checkpoint. [Conversion formats and requirements](conversions.md)
+
+The research and evaluation extras require Transformers **4.57.6 or later
+within the 4.x series**. The current validation environment uses 4.57.6.
 The optional independent TransformerLens comparison continues to pin its own
 specific dependency set. Transformers 5, custom remote model code, multimodal
 and encoder-decoder execution are outside this release's verified scope.
@@ -97,9 +99,14 @@ load validation. Families with no dedicated test have an explicit warning;
 a recognized name does not establish that arbitrary checkpoints, revisions or
 optional kernels are supported.
 
-The following tests create real, small instances of native upstream classes,
-serialize their SafeTensors and tokenizer, then reopen them through the same
-application path used for user checkpoints:
+The current offline matrix covers 70 native model types. Small native
+checkpoints verify model loading, scoring, generation, scalar edits and undo.
+Some families also exercise Studio output-weight formulas or internal MLP
+search. [Expanded architecture coverage](model-families.md)
+
+The original eleven-family matrix also checks gradients and the effect of
+editing routed and unrouted expert weights. Each fixture saves a small native
+model and tokenizer, then reopens the checkpoint through the workbench.
 
 | Family | Native causal class | Selected tensor in the integration check |
 |---|---|---|
@@ -115,24 +122,22 @@ application path used for user checkpoints:
 | Qwen2 MoE | `Qwen2MoeForCausalLM` | `model.norm.weight`, routed and unrouted expert `down_proj.weight` |
 | Qwen3 MoE | `Qwen3MoeForCausalLM` | `model.norm.weight`, routed and unrouted expert `down_proj.weight` |
 
-The 45 focused compatibility/runtime-readiness tests include the eleven-family
-matrix and rejection, state restoration and configuration boundaries. Separate
-streaming tests cover chunk bounds, scalar/empty tensors, exact dtype conversion,
-noncontiguous writes, tied storage, source/revision changes and interrupted loads. Every
-family test compares the reopened score with an independently executed
-upstream model, measures a real nonzero gradient, compares the gradient with an
-actual temporary change, applies a sparse edit, observes its score effect,
-undoes it, and checks exact score and source-byte restoration. Tests also run
-bounded greedy generation and verify that stale execution checks are hidden.
-A Qwen2 case exercises sharded SafeTensors and rejects opening one incomplete
-shard for execution.
+The original 45 compatibility and runtime-readiness tests cover this
+eleven-family matrix, rejection paths, state restoration and configuration
+boundaries. Separate streaming tests cover chunk bounds, scalar and empty
+tensors, exact dtype conversion, noncontiguous writes, tied storage, source
+and revision changes, and interrupted loads. The eleven-family checks compare
+the reopened score with an independent upstream model and a measured gradient
+with an actual temporary change. They verify sparse edits, undo, exact score
+and source-byte restoration, bounded greedy generation, and stale execution
+checks. A Qwen2 case exercises sharded SafeTensors and rejects opening one
+incomplete shard for execution.
 
-These CPU float32 fixtures validate software integration. They do not measure
-pretrained model ability, production-scale memory, GPU behavior, every parameter
-in the family, or every architecture variant. In particular, the Qwen3 test
-covers the dense `qwen3` type; dedicated `qwen2_moe` and `qwen3_moe` fixtures
-add bounded conditional expert checks, not all Qwen hybrid variants. For each
-MoE fixture, an independently loaded native model identifies the active expert
+The CPU float32 fixtures validate software integration at small scale. Each
+pretrained checkpoint and hardware combination requires its own tests. The
+original Qwen fixtures cover dense `qwen3` and bounded conditional expert
+checks for `qwen2_moe` and `qwen3_moe`. For each original MoE fixture, an
+independently loaded native model identifies the active expert
 for one fixed input. Its edited output projection has a measured nonzero effect;
 an expert not routed for that same input has zero gradient and zero measured
 effect. Both changes synchronize, undo and restore exact model values, scores,

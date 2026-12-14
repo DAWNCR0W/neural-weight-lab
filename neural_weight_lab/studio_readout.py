@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .atlas_gradient import _bindings, _storage_key
-from .atlas_head import _LINEAR_HEAD_CLASSES
+from .atlas_head import _lookup_embedding, _native_linear_head
 from .influence_probe import _display_token, _forward
 from .prompting import _preserve_rng
 from .runtime import _torch
@@ -29,14 +29,12 @@ def _readout(runtime, torch):
     if runtime._backend == "torch-demo":
         head, embedding = model.head, model.embed
     else:
-        family = getattr(getattr(model, "config", None), "model_type", None)
-        cls = type(model)
-        if (family not in _LINEAR_HEAD_CLASSES or cls.__name__ != _LINEAR_HEAD_CLASSES[family]
-                or cls.__module__ != f"transformers.models.{family}.modeling_{family}"):
+        modules = _native_linear_head(model, torch)
+        if modules is None:
             return None, None, False
-        head, embedding = model.get_output_embeddings(), model.get_input_embeddings()
+        head, embedding = modules
 
-    if (type(head) is not torch.nn.Linear or type(embedding) is not torch.nn.Embedding
+    if (type(head) is not torch.nn.Linear or not _lookup_embedding(embedding, torch)
             or "forward" in vars(head) or "forward" in vars(model)):
         return None, None, False
     weight = head.weight

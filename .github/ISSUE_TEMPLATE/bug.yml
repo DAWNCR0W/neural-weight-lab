@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a reproducible problem with the workbench, CLI, or analysis.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the built-in demo or a public checkpoint if possible. Remove credentials,
+        session tokens, private file paths, prompts, and model data from anything you share.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Include the command or page, exact steps, and a synthetic example if useful.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      description: If an edit was involved, include the tensor, indices, and values when safe to share.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the NWL version or commit, OS, Python version, and browser if relevant. For model execution, include the architecture, device, and dtype.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted logs or screenshots
+      description: Paste relevant error text or attach a screenshot with private information removed.

@@ -34,6 +34,13 @@ MAX_ANALYSIS_PARAMETERS = 4_194_304
 MAX_DIRECTION_COORDINATES = 4096
 MAX_SYNC_CHUNK_ELEMENTS = 1_048_576
 
+# Legacy text-only Gemma 3n saves a language-model prefix also used in the
+# multimodal checkpoint. Bind this exact prefix on the installed text class.
+_CHECKPOINT_PREFIX_ALIASES = {
+    ("transformers.models.gemma3n.modeling_gemma3n", "Gemma3nForCausalLM"):
+        ("model.language_model", "model"),
+}
+
 
 class _NonFiniteScoreError(ValueError):
     """Unusable score evidence must never pass a measured acceptance gate."""
@@ -220,7 +227,7 @@ class ResearchRuntime:
     def _metadata_signature(self):
         names = {"nwl_model.json", "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
                  "special_tokens_map.json", "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "chat_template.jinja",
-                 "model.safetensors.index.json"}
+                 "model.safetensors.index.json", "adapter_config.json"}
         result = {}
         for path in sorted(self.directory.iterdir()):
             if path.name not in names and path.suffix not in {".model", ".tiktoken"}:
@@ -288,7 +295,7 @@ class ResearchRuntime:
                 "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
                 "checkpoint_binding": {"renamed_parameters": sum(a != b for a, b in self._checkpoint_name_map.items() if a not in self._derived_buffers),
                                        "validated_derived_buffers": sorted(self._derived_buffers),
-                                       "rule": "Exact names or unambiguous model.base_model_prefix addition; legacy GPT-2 causal masks must match the architecture exactly and cannot be modified for execution."}}
+                                       "rule": "Exact names or an unambiguous native prefix mapping. Legacy GPT-2 causal masks must match the architecture exactly."}}
 
     @property
     def revision(self):
@@ -405,8 +412,14 @@ class ResearchRuntime:
                 self.tokenizer = AutoTokenizer.from_pretrained(str(self.directory), local_files_only=True,
                                                               trust_remote_code=False, **tokenizer_files)
                 self._check_provenance()
-                model, loading = AutoModelForCausalLM.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False,
-                                                                     use_safetensors=True, dtype=execution_dtype, output_loading_info=True, return_dict=True)
+                adapter_path = self.directory / "adapter_config.json"
+                if adapter_path.exists() or adapter_path.is_symlink():
+                    raise ValueError("Automatic adapter and base-model resolution are disabled.")
+                model, loading = AutoModelForCausalLM.from_pretrained(
+                    str(self.directory), local_files_only=True, trust_remote_code=False,
+                    use_safetensors=True, weights_only=True, use_kernels=False,
+                    dtype=execution_dtype, output_loading_info=True, return_dict=True,
+                )
                 if loading.get("missing_keys") or loading.get("mismatched_keys") or loading.get("error_msgs"):
                     raise ValueError("Local checkpoint is incomplete or incompatible with its model architecture; randomly initialized replacements are not allowed")
                 self.model = model.to(device)
@@ -427,6 +440,9 @@ class ResearchRuntime:
             for name, meta in self._tensor_meta.items():
                 if tuple(meta["shape"]) != tuple(state[name].shape):
                     raise ValueError(f"Model shape mismatch for {name}")
+                if meta["dtype"] not in FLOAT_DTYPES and name in self._params and self._params[name].is_floating_point():
+                    raise ValueError(f"{name} stores integer or packed data for a floating-point parameter. "
+                                     "Open a standalone unquantized checkpoint.")
                 if (self._execution_precision == "native" and meta["dtype"] in FLOAT_DTYPES
                         and state[name].dtype != getattr(torch, self._execution_dtype_name)):
                     raise ValueError(
@@ -519,17 +535,24 @@ class ResearchRuntime:
 
         All learned parameters still require exact workspace storage coverage.
         Only the explicitly recognized GPT-2 causal-mask compatibility buffer
-        may be absent from state_dict; its actual values are checked on sync.
+        may be absent from state_dict. Its actual values are checked on sync.
+        Trusted native text-only prefix aliases must map to one distinct tensor.
         """
         state = self.model.state_dict()
         buffers = dict(self.model.named_buffers(remove_duplicate=False))
         prefix = getattr(self.model, "base_model_prefix", "") if self._backend == "transformers" else ""
         names, derived, result = {}, set(), {}
-        gpt2 = getattr(getattr(self.model, "config", None), "model_type", None) == "gpt2"
+        assigned = set()
+        cls = type(self.model)
+        rename = _CHECKPOINT_PREFIX_ALIASES.get((cls.__module__, cls.__name__))
+        gpt2 = (cls.__module__, cls.__name__) == ("transformers.models.gpt2.modeling_gpt2", "GPT2LMHeadModel")
         for source in self._tensor_meta:
             candidates = [source]
             if prefix and not source.startswith(prefix + "."):
                 candidates.append(prefix + "." + source)
+            if rename and source.startswith(rename[0] + "."):
+                # Upstream also changes nested names such as per_layer_model_projection.
+                candidates.append(source.replace(*rename))
             matches = [name for name in candidates if name in state or (
                 gpt2 and re.fullmatch(r"transformer\.h\.\d+\.attn\.bias", name)
                 and name in buffers and buffers[name].dtype == _torch().bool
@@ -540,6 +563,9 @@ class ResearchRuntime:
             if len(matches) != 1:
                 raise ValueError(f"Ambiguous checkpoint name mapping for {source}")
             target = matches[0]
+            if target in assigned:
+                raise ValueError(f"Multiple checkpoint tensors map to the executable tensor {target}")
+            assigned.add(target)
             names[source] = target
             if target in state:
                 result[source] = state[target]

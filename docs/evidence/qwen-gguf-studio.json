@@ -1,0 +1,319 @@
+{
+  "scope": "Single temporary replacement on two prompts, followed by apply, greedy generation and undo. Times reflect this local run only.",
+  "checkpoint": {
+    "source": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "commit": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+    "source_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "converted_storage": "F16",
+    "device": "cpu",
+    "transformers": "4.57.6",
+    "gguf": "0.19.0",
+    "date": "2026-12-14"
+  },
+  "trace": {
+    "seconds": 3.997,
+    "initial_top": {
+      "token_id": 19,
+      "token": "4",
+      "logit": 28.28980255126953,
+      "rank": 1,
+      "probability": 0.9999043658886951
+    },
+    "target": {
+      "token_id": 20,
+      "token": "5",
+      "logit": 14.003311157226562,
+      "logsumexp_other": 28.28989756562778,
+      "rank": 5,
+      "probability": 6.243298311073572e-07,
+      "others": [
+        {
+          "token_id": 19,
+          "token": "4",
+          "logit": 28.28980255126953
+        },
+        {
+          "token_id": 17,
+          "token": "2",
+          "logit": 18.923446655273438
+        },
+        {
+          "token_id": 16,
+          "token": "1",
+          "logit": 14.55193042755127
+        },
+        {
+          "token_id": 34024,
+          "token": "four",
+          "logit": 14.079455375671387
+        },
+        {
+          "token_id": 26972,
+          "token": "Four",
+          "logit": 13.77935791015625
+        }
+      ],
+      "prompt": "<|im_start|>user\nWhat is 2+2? Answer with just the number.<|im_end|>\n<|im_start|>assistant\n",
+      "prompt_index": 0,
+      "eligible": true,
+      "reason": null
+    },
+    "candidate": {
+      "suggested_value": 0.1771240234375,
+      "side_effects": 0,
+      "controls_requiring_replay": 0,
+      "max_control_probability_shift": 0.0016146135489501028,
+      "suggested_change_magnitude": 0.2015838623046875,
+      "tensor": "lm_head.weight",
+      "indices": [
+        20,
+        85
+      ],
+      "value": -0.0244598388671875,
+      "priority": "small_change",
+      "original": -0.0244598388671875,
+      "activation": 71.13414764404297,
+      "contribution": -1.7399297893280163,
+      "eligible": true,
+      "reason": null,
+      "contexts": [
+        {
+          "token_id": 20,
+          "token": "5",
+          "logit": 14.003311157226562,
+          "logsumexp_other": 28.28989756562778,
+          "rank": 5,
+          "probability": 6.243298311073572e-07,
+          "others": [
+            {
+              "token_id": 19,
+              "token": "4",
+              "logit": 28.28980255126953
+            },
+            {
+              "token_id": 17,
+              "token": "2",
+              "logit": 18.923446655273438
+            },
+            {
+              "token_id": 16,
+              "token": "1",
+              "logit": 14.55193042755127
+            },
+            {
+              "token_id": 34024,
+              "token": "four",
+              "logit": 14.079455375671387
+            },
+            {
+              "token_id": 26972,
+              "token": "Four",
+              "logit": 13.77935791015625
+            }
+          ],
+          "prompt": "<|im_start|>user\nWhat is 2+2? Answer with just the number.<|im_end|>\n<|im_start|>assistant\n",
+          "prompt_index": 0,
+          "eligible": true,
+          "reason": null,
+          "activation": 71.13414764404297,
+          "contribution": -1.7399297893280163
+        },
+        {
+          "token_id": 20,
+          "token": "5",
+          "logit": 14.577179908752441,
+          "logsumexp_other": 29.118777499099558,
+          "rank": 6,
+          "probability": 4.837981444491846e-07,
+          "others": [
+            {
+              "token_id": 21,
+              "token": "6",
+              "logit": 29.11870002746582
+            },
+            {
+              "token_id": 22,
+              "token": "7",
+              "logit": 19.301101684570312
+            },
+            {
+              "token_id": 23,
+              "token": "8",
+              "logit": 17.839893341064453
+            },
+            {
+              "token_id": 24,
+              "token": "9",
+              "logit": 16.952138900756836
+            },
+            {
+              "token_id": 18,
+              "token": "3",
+              "logit": 15.431135177612305
+            }
+          ],
+          "prompt": "<|im_start|>user\nWhat is 3+3? Answer with just the number.<|im_end|>\n<|im_start|>assistant\n",
+          "prompt_index": 1,
+          "eligible": true,
+          "reason": null,
+          "activation": 40.25547409057617,
+          "contribution": -0.9846424097777344
+        }
+      ]
+    }
+  },
+  "replay": {
+    "seconds": 1.458,
+    "coordinates": {
+      "tensor": "lm_head.weight",
+      "indices": [
+        20,
+        85
+      ]
+    },
+    "preview_sample": {
+      "indices": [
+        20,
+        85
+      ],
+      "before": -0.0244598388671875,
+      "requested": 0.1771240234375,
+      "after": 0.1771240234375
+    },
+    "contexts": [
+      {
+        "prompt": "<|im_start|>user\nWhat is 2+2? Answer with just the number.<|im_end|>\n<|im_start|>assistant\n",
+        "before": {
+          "top": {
+            "token_id": 19,
+            "token": "4",
+            "probability": 0.9999043658849591,
+            "log_probability": -9.563868827443463e-05
+          },
+          "target": {
+            "token_id": 20,
+            "token": "5",
+            "probability": 6.243298311073572e-07,
+            "log_probability": -14.286587032731243,
+            "rank": 5
+          },
+          "activation": 71.13414764404297,
+          "contribution": -1.7399297893280163
+        },
+        "after": {
+          "top": {
+            "token_id": 20,
+            "token": "5",
+            "probability": 0.5132249425380428,
+            "log_probability": -0.6670410454379783
+          },
+          "target": {
+            "token_id": 20,
+            "token": "5",
+            "probability": 0.5132249425380428,
+            "log_probability": -0.6670410454379783,
+            "rank": 1
+          },
+          "activation": 71.13414764404297,
+          "contribution": 12.599566434510052
+        },
+        "target_change": 0.5132243182082118,
+        "target_log_probability_change": 13.619545987293264,
+        "top_changed": true,
+        "most_affected": {
+          "token_id": 20,
+          "token": "5",
+          "before": 6.243298311073572e-07,
+          "after": 0.5132249425380428,
+          "change": 0.5132243182082118
+        },
+        "tv_distance": 0.5132243182082119
+      },
+      {
+        "prompt": "<|im_start|>user\nWhat is 3+3? Answer with just the number.<|im_end|>\n<|im_start|>assistant\n",
+        "before": {
+          "top": {
+            "token_id": 21,
+            "token": "6",
+            "probability": 0.9999220476064455,
+            "log_probability": -7.795543200023145e-05
+          },
+          "target": {
+            "token_id": 20,
+            "token": "5",
+            "probability": 4.837981444491846e-07,
+            "log_probability": -14.541598074145378,
+            "rank": 6
+          },
+          "activation": 40.25547409057617,
+          "contribution": -0.9846424097777344
+        },
+        "after": {
+          "top": {
+            "token_id": 21,
+            "token": "6",
+            "probability": 0.9983075623552329,
+            "log_probability": -0.001693871435320261
+          },
+          "target": {
+            "token_id": 20,
+            "token": "5",
+            "probability": 0.0016150941310122003,
+            "log_probability": -6.428362038549578,
+            "rank": 2
+          },
+          "activation": 40.25547409057617,
+          "contribution": 7.130211536306888
+        },
+        "target_change": 0.0016146103328677512,
+        "target_log_probability_change": 8.1132360355958,
+        "top_changed": false,
+        "most_affected": {
+          "token_id": 20,
+          "token": "5",
+          "before": 4.837981444491846e-07,
+          "after": 0.0016150941310122003,
+          "change": 0.0016146103328677512
+        },
+        "tv_distance": 0.001614610332867774
+      }
+    ],
+    "generation": {
+      "before": "4",
+      "after": "5",
+      "before_tokens": [
+        19,
+        151645
+      ],
+      "after_tokens": [
+        20,
+        151645
+      ],
+      "before_stop": "eos",
+      "after_stop": "eos",
+      "max_tokens": 4,
+      "changed": true,
+      "tokens_changed": true
+    }
+  },
+  "applied": {
+    "seconds": 0.006,
+    "revision": 1,
+    "changes": 1
+  },
+  "after_apply": {
+    "seconds": 1.511,
+    "completion": "5",
+    "revision": 1
+  },
+  "after_undo": {
+    "seconds": 1.474,
+    "completion": "4",
+    "revision": 2
+  },
+  "source_unchanged": {
+    "sha256": "391575e89b79c824d152da779ff47e5c8c6489d7e45e839cfb37a67b6d07e969"
+  },
+  "passed": true
+}

@@ -2,6 +2,19 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Open a measured trial from the first screen. Put the scalar, probability
+  change and Apply control together. Group advanced experiments separately.
+- Search Hugging Face, review pinned files, download and restore managed
+  checkpoints. Convert supported GGUF, GPTQ, AWQ, MLX, FP8, compressed-tensors
+  and bitsandbytes layouts to separate editable SafeTensors copies.
+- Expand CPU execution checks to 70 text model families. Disable automatic
+  adapter resolution, and reject packed integer weights at execution preflight.
+- Add a loopback workbench bridge for MCP hosts and a matching agent skill.
+  Optionally draft inputs and interpret results with a reviewed AI request.
+- Document real checkpoint experiments, include a demo recording and link the
+  implementation to relevant research and conversion specifications.
+
+
 - Add English and Korean Weight studio views. Inspect a token or coordinate,
   compare multiple single-weight replacements, measure spillover across
   prompts, generate paired continuations and apply or undo one verified edit.

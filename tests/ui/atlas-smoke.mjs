@@ -16,7 +16,7 @@ export async function checkAtlas({ $, api, click, input, submit, idle, waitUntil
     await idle();
   };
   await openAtlas();
-  await waitUntil(() => $('#atlas-new-scan'), 'Weight Atlas entry point');
+  await waitUntil(() => $('#atlas-new-scan') && !$('#atlas-new-scan').disabled, 'Weight Atlas entry point');
   click('#atlas-new-scan');
   const presetOption = '#atlas-preset option[value]:not([value=""])';
   await waitUntil(() => $(presetOption), 'Atlas scan form loads editable demo examples');
@@ -158,7 +158,7 @@ export async function checkPreciseAtlas({ $, api, click, input, submit, idle, wa
 
   click('.side-nav [data-tab=atlas]');
   await idle();
-  await waitUntil(() => $('#atlas-new-scan'), 'Atlas library after viewing historical evidence');
+  await waitUntil(() => $('#atlas-new-scan') && !$('#atlas-new-scan').disabled, 'Atlas library after viewing historical evidence');
   click('#atlas-new-scan');
   await waitUntil(() => $('#atlas-preset option[value]:not([value=""])'), 'Preset for a precision scan');
   choose('#atlas-preset', $('#atlas-preset option[value]:not([value=""])').value, $);

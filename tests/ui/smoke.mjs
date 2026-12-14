@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
 import { checkAtlas, checkPreciseAtlas } from './atlas-smoke.mjs';
 import { checkExact } from './exact-smoke.mjs';
+import { checkAssistant } from './assistant-smoke.mjs';
 import { checkStudio } from './studio-smoke.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -208,7 +209,7 @@ try {
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'studio-ko.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'studio.js'), 'utf8'));
-  window.eval(await fs.readFile(path.join(staticRoot, 'app.js'), 'utf8'));
+  for (const script of ['library.js','convert.js','assistant.js','app.js']) window.eval(await fs.readFile(path.join(staticRoot, script), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
   assert.ok($('.readiness-card'));
   assert.equal(window.document.querySelectorAll('.task-card').length,4);
@@ -1262,6 +1263,8 @@ try {
   assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);
 
   await checkStudio({ $, api, click, input, idle, waitUntil, studioResponses });
+  await checkAssistant({ $, api, click, input, idle, waitUntil, window });
+  checks.push('AI drafts and explanations require an explicit request after preview');
   checks.push('Studio links a prompt and competing tokens to a scalar, runs both model states, applies the checked value, and reverts it');
 
   await waitUntil(()=>pollingMetadataConflicts.every(conflict=>conflict.resolvedAtRequest!==null),'documented polling lock conflicts resolve through a successful refresh');
