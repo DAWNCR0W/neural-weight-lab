@@ -1,19 +1,16 @@
-![Neural Weight Lab. Edita un peso y observa cómo cambia la respuesta.](docs/images/banner.svg)
+![Neural Weight Lab. Edita un peso y observa cómo cambia la respuesta.](docs/images/banner-es.svg)
 
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · **Español**
+[Inglés](README.md) · [Coreano](README.ko.md) · [Japonés](README.ja.md) · [Chino simplificado](README.zh-CN.md) · **Español**
 
-[![Verificación](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)
 [Inicio rápido](#inicio-rápido) · [Modelos](#cargar-un-modelo) · [Cuantización](#convertir-pesos-cuantizados) · [IA y MCP](#trabajar-con-un-asistente-de-ia) · [Investigación](#cómo-funciona) · [Referencia completa](docs/workbench-reference.md)
 
 # Neural Weight Lab
 
-El selector de idioma está en la barra superior. La interfaz usa el idioma del navegador de forma predeterminada y recuerda el que elijas. La interfaz y el asistente admiten inglés, coreano, japonés, chino simplificado y español. Los prompts y los datos de los tokens conservan su forma original.
+Elige un token, cambia un peso y observa qué predice el modelo. **Antes de aplicar el cambio, comprueba cómo afecta a otras entradas.** Puedes deshacerlo en la misma sesión o guardar una copia del modelo. El archivo original se conserva.
 
-**¿Qué peso cambia la siguiente palabra?** Elige una frase, pulsa un token predicho y prueba un valor nuevo. El estudio de pesos vuelve a ejecutar el modelo, muestra la nueva respuesta y comprueba qué ha cambiado en otras entradas. Puedes aplicar el cambio medido, deshacerlo o exportar un punto de control aparte. Los pesos de origen se conservan intactos.
+![Demostración en español. Se localiza un peso, se prueba el valor 0.50, se comparan las continuaciones y se aplica y deshace el cambio.](docs/images/weight-studio-es.gif)
 
-![Grabación en Chrome en la que se busca un peso, se introduce 0.50, se comparan las respuestas y se aplica y deshace la edición](docs/images/weight-studio.gif)
-
-*Grabado en el entorno de trabajo local. En esta demostración, el modelo pequeño de caracteres cambia deliberadamente una respuesta conocida de 4 a 6. Se modifica un solo peso y se usa un ejemplo del conjunto de entrenamiento.*
+*En la demo cambiamos a propósito la respuesta de `2 + 2` de `4` a `6`. El pequeño modelo de caracteres ya había visto este ejercicio durante el entrenamiento.*
 
 ## Inicio rápido
 
@@ -30,28 +27,25 @@ nwl serve
 
 En Windows PowerShell, activa el entorno con `.venv\Scripts\Activate.ps1`. La interfaz viene incluida en el paquete de Python y funciona sin compilar el frontend por separado ni introducir una clave de servicio.
 
-1. Abre [127.0.0.1:8765](http://127.0.0.1:8765/) y pulsa **Probar la demo**. La primera vez se entrena un modelo pequeño en tu equipo y se abre el primer ensayo con mediciones.
+1. Abre [127.0.0.1:8765](http://127.0.0.1:8765/?lang=es) y pulsa **Probar la demo**. La primera vez se entrena un modelo pequeño en tu equipo y se abre el primer ensayo con mediciones.
 2. Mueve el control deslizante o escribe `0.50` en **Valor de prueba**. Observa qué token queda primero y con qué probabilidad. **Comparar texto** genera las continuaciones de ambas versiones.
 3. Revisa **¿A qué otras entradas afecta?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer este cambio** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
+
+El enlace abre la interfaz en español. El menú del globo terráqueo guarda el idioma que elijas en este navegador. **Automático** usa el idioma del navegador. Al cambiar de idioma se conservan tus entradas y los resultados medidos.
 
 Abre **Búsqueda rápida** con `⌘K` o `Ctrl+K`. Busca una herramienta o un tensor por su nombre. En la demo, pega `head.weight[13, 1]` y pulsa Intro para seleccionar esa celda. Elige **Probar en el estudio** para cambiar su valor.
 
 Para buscar en todo el modelo, el **Atlas de pesos** de **Experimentos** puede indexar cada coordenada almacenada, distinguir las estimaciones de las intervenciones finitas y reanudar un análisis parcial. [Guía del estudio de pesos](docs/why-edit-this-weight.md) · [Atlas y línea de comandos](docs/workbench-reference.md#map-every-weight)
 
-## Un ejemplo real
+## Si una semana tiene 8 días, ¿cuánto es 3 + 4?
 
-En Qwen2.5-1.5B, poner a cero `model.layers.27.mlp.down_proj.weight[752, 6305]` redujo la probabilidad del token seleccionado en un saludo en coreano del **73.94 % al 55.35 %**. El token siguió en primer lugar. Los textos generados se diferenciaron a partir del tercer token. [Reproducir el experimento](docs/why-edit-this-weight.md#run-the-qwen-example-locally)
+Al escribir `1 semana = ` en **Qwen2.5-1.5B**, el dígito más probable era `7`. Al cambiar `model.embed_tokens.weight[23, 1163]` de `-0.044189453125` a `-1.0078125`, la probabilidad de `8` pasó **del 0,83 % al 42,23 %** y se convirtió en la primera opción.
 
-![Ejecución real de Qwen2.5-1.5B con un peso interno, su efecto medido y las entradas de comparación](docs/images/weight-studio-es.png)
+![El estudio de pesos en español muestra las predicciones de Qwen2.5-1.5B antes y después de cambiar un peso](docs/images/weight-studio-es.png)
 
-Un segundo experimento usó [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) convertido a FP16. Cambiamos `lm_head.weight[20, 85]` de `-0.0244598388671875` a `0.1771240234375`. El token objetivo era el dígito `5`.
+La respuesta a `3 + 4 = ` siguió siendo `7`. La primera opción se mantuvo en las tres entradas de control, aunque la probabilidad de `8` aumentó hasta 21,46 puntos porcentuales. Estos resultados corresponden a las cuatro entradas de esta prueba.
 
-| Entrada | Primer token antes del cambio | Primer token en la nueva ejecución | Cambio en la probabilidad de 5 |
-| --- | --- | --- | --- |
-| What is 2+2? | 4 | 5 | +51.32 puntos porcentuales |
-| What is 3+3? | 6 | 6 | +0.16 puntos porcentuales |
-
-Al aplicar la edición, el modelo respondió `5` a la primera entrada. Al deshacerla, volvió a responder `4`. La respuesta de control se mantuvo, aunque su distribución de probabilidades cambió. Estas observaciones corresponden a los dos prompts con su formato exacto. [Entradas completas, hashes del modelo, probabilidades, aplicación y deshacer](docs/evidence/qwen-gguf-studio.json)
+Con Qwen2.5-1.5B abierto, elige **Días de la semana** en el estudio de pesos o [ejecuta la prueba en español en tu equipo](http://127.0.0.1:8765/?lang=es#studio-example). El cambio solo se conserva si lo aplicas. [Cuatro entradas y probabilidades medidas](docs/evidence/qwen-week-es.json)
 
 ## Cargar un modelo
 
@@ -117,4 +111,4 @@ En una capa de salida lineal, el logit del token `t` incluye `W[t,j] × h[j]`. S
 
 La implementación utiliza FastAPI, PyTorch, Transformers, SafeTensors, NumPy y JavaScript en el navegador. Consulta las fórmulas, la implementación, los límites de evaluación y la documentación de formatos en [Métodos y artículos](docs/methods-and-papers.md). En la [referencia del entorno de trabajo](docs/workbench-reference.md) encontrarás los detalles de la línea de comandos, los protocolos de investigación, el historial de validación y los adaptadores opcionales.
 
-[Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Historial de cambios](CHANGELOG.md) · [Licencia](LICENSE)
+[Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [Historial de cambios](CHANGELOG.md) · [Licencia](LICENSE) · [Compilación y pruebas](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)

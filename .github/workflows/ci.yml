@@ -113,6 +113,30 @@ jobs:
   rendered-browser:
     uses: ./.github/workflows/browser.yml
 
+  # A unique, stable branch-protection check for the full matrix. Require
+  # success explicitly so a failed, cancelled or skipped dependency blocks it.
+  workbench-checks:
+    name: Workbench verification
+    if: always()
+    needs: [test, evaluation-adapter, framework-alignment, rendered-browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require every verification job
+        env:
+          TESTS: ${{ needs.test.result }}
+          EVALUATION: ${{ needs.evaluation-adapter.result }}
+          ALIGNMENT: ${{ needs.framework-alignment.result }}
+          BROWSER: ${{ needs.rendered-browser.result }}
+        run: |
+          for result in "$TESTS" "$EVALUATION" "$ALIGNMENT" "$BROWSER"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::One or more verification jobs did not pass."
+              exit 1
+            fi
+          done
+
   release:
     needs: [test, evaluation-adapter, framework-alignment, rendered-browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.release_ready == 'true'

@@ -2,6 +2,11 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Keep the language of a shared link across navigation and reload. Show the
+  active language in the globe menu and localize new Studio examples.
+- Follow the five README walkthroughs with dedicated recordings and local
+  Qwen2.5-1.5B measurements for each language.
+
 - Jump to a tool, tensor or exact coordinate with Quick search. Use browser
   Back and Forward to move between tools in the same session.
 - Show the largest change on other prompts next to the edit decision, retry
