@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="304" viewBox="0 0 1240 304" role="img" aria-labelledby="title desc">
+<svg xml:lang="en" xmlns="http://www.w3.org/2000/svg" width="1240" height="304" viewBox="0 0 1240 304" role="img" aria-labelledby="title desc">
   <title id="title">Neural Weight Lab</title>
   <desc id="desc">A single cell in a weight matrix connects to a changing token probability curve.</desc>
   <defs>

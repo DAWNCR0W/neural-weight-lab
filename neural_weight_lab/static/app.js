@@ -620,12 +620,18 @@ function navigation(nav,tensorVisible) {
   </aside>`;
 }
 function languagePicker() {
-  const options = {auto:ui('Automatic'), ...intl.languages};
-  return `<label class="language-picker" title="${esc(ui('Language'))}">
-    ${icon('globe')}<span aria-hidden="true">${intl.languages[intl.locale]}</span>
-    <select id="nwl-language" aria-label="${esc(ui('Language'))}">
-      ${Object.entries(options).map(([code, name]) =>
-        `<option value="${code}" ${code===intl.preference?'selected':''}>${esc(name)}</option>`).join('')}
+  const {locale, preference, languages}=intl;
+  const label=ui('Language'), current=languages[locale];
+  const option=(code,name,lang) =>
+    `<option value="${code}" lang="${lang}" ${code===preference?'selected':''}>${esc(name)}</option>`;
+  return `<label class="language-picker" title="${esc(label+' · '+current)}">
+    ${icon('globe')}
+    <span class="language-current" id="nwl-current-language" lang="${locale}">${esc(current)}</span>
+    <span class="language-compact" aria-hidden="true">${locale.split('-')[0].toUpperCase()}</span>
+    <span class="language-chevron" aria-hidden="true">${icon('chevron')}</span>
+    <select id="nwl-language" aria-label="${esc(label)}" ${preference==='auto'?'aria-describedby="nwl-current-language"':''}>
+      ${option('auto',ui('Automatic'),locale)}
+      ${Object.keys(languages).map(code=>option(code,intl.optionLabel(code),locale==='en'?'en':code)).join('')}
     </select>
   </label>`;
 }

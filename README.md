@@ -1,19 +1,16 @@
 ![Neural Weight Lab — Edit one weight. See the answer change.](docs/images/banner.svg)
 
-**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+**English** · [Korean](README.ko.md) · [Japanese](README.ja.md) · [Simplified Chinese](README.zh-CN.md) · [Spanish](README.es.md)
 
-[![Verification](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)
 [Quick start](#quick-start) · [Models](#bring-a-model) · [Quantization](#convert-quantized-weights) · [AI and MCP](#work-with-an-ai-assistant) · [Research](#how-it-works) · [Full reference](docs/workbench-reference.md)
 
 # Neural Weight Lab
 
-**Which weight changes the next word?** Pick a sentence, click a predicted token and try a new value. Weight Studio runs the model again, shows the new answer and checks what happened to other prompts. Apply one measured edit, undo it or export a separate checkpoint. The source weights stay intact.
+Pick a prediction, change one weight and see what the model says next. **Compare the result on other prompts before applying the edit.** Undo it in the same session or export a separate checkpoint. The original file stays intact.
 
-The workbench follows your browser language and defaults to English when there is no match. Use **Language** in the top bar to save a choice on this device or return to **Automatic**. English, Korean, Japanese, Simplified Chinese and Spanish are available offline. Share a localized link with `?lang=ja` or `?lang=zh-CN`. Changing language preserves prompts, model output and weight values. The optional AI assistant uses the selected language for new replies.
+![The arithmetic demo in English. Find a weight, try 0.50, compare the continuations, apply the edit and undo it.](docs/images/weight-studio.gif)
 
-![Chrome recording of finding a weight, entering 0.50, comparing text, applying and undoing one edit](docs/images/weight-studio.gif)
-
-*Recorded in the local workbench. The tiny character model deliberately changes a familiar answer from 4 to 6. This is an in-sample demonstration of a single edit.*
+*The local demo deliberately changes the answer to `2 + 2` from `4` to `6`. This small character model was trained on the exercise.*
 
 ## Quick start
 
@@ -30,28 +27,25 @@ nwl serve
 
 On Windows PowerShell, use `.venv\Scripts\Activate.ps1` for activation. The UI ships with the Python package. No separate frontend build or service key is required.
 
-1. Open [127.0.0.1:8765](http://127.0.0.1:8765/) and click **Try the demo**. It trains a tiny local model once and opens the first measured trial.
+1. Open [127.0.0.1:8765](http://127.0.0.1:8765/?lang=en) and click **Try the demo**. It trains a tiny local model once and opens the first measured trial.
 2. Drag the slider or enter `0.50` in **Trial value**. Check the winning token and its probability. **Compare text** generates paired continuations.
 3. Read **Where else does it matter?** before applying. **Apply 1 weight** changes this session. **Undo this edit** restores the previous value. Use **Export** to keep changes.
+
+The link opens the workbench in English. The globe menu saves a language on this browser. **Automatic** follows the browser preference. Switching languages keeps your text and measured results intact.
 
 Open **Quick search** with `⌘K` or `Ctrl+K`. Enter a tool or tensor name, or paste `head.weight[13, 1]` in the demo to select that cell. Choose **Try in studio** to test it.
 
 For a wider search, **Experiments → Weight atlas** can index every stored coordinate, distinguish estimates from finite interventions and resume partial work. [Studio walkthrough](docs/why-edit-this-weight.md) · [Atlas and CLI](docs/workbench-reference.md#map-every-weight)
 
-## A real example
+## Example
 
-In Qwen2.5-1.5B, setting `model.layers.27.mlp.down_proj.weight[752, 6305]` to zero reduced the selected Korean greeting token's probability from **73.94% to 55.35%**. It still ranked first. The generated texts diverged at the third token. [Reproduce this experiment](docs/why-edit-this-weight.md#run-the-qwen-example-locally)
+Given `1 week = ` with a trailing space, **Qwen2.5-1.5B** predicted `7`. We deliberately made `8` the top choice by changing `model.embed_tokens.weight[23, 222]` from `0.052978515625` to `0.51171875`. The probability of `8` rose from **0.85% to 37.77%**.
 
-![Actual Qwen2.5-1.5B run showing an internal scalar, its measured effect and comparison prompts](docs/images/weight-studio.png)
+![English Weight studio showing Qwen2.5-1.5B before and after a change to one weight](docs/images/weight-studio.png)
 
-A second experiment used [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) converted to FP16. We changed `lm_head.weight[20, 85]` from `-0.0244598388671875` to `0.1771240234375`. The target was the digit `5`.
+All three comparison prompts kept their top choice. For `3 + 4 = `, the model still picked `7`. The probability of `8` on `1 day = ` fell by 4.34 percentage points. These numbers describe one trial on four inputs.
 
-| Input | Top token before | Top token in replay | Change in probability of 5 |
-| --- | --- | --- | --- |
-| What is 2+2? | 4 | 5 | +51.32 percentage points |
-| What is 3+3? | 6 | 6 | +0.16 percentage points |
-
-Applying the edit produced `5` on the first prompt. Undo restored `4`. The control retained its answer even though its distribution moved. These observations concern the two formatted prompts. [Exact inputs, model hashes, probabilities, apply and undo](docs/evidence/qwen-gguf-studio.json)
+With Qwen2.5-1.5B open, choose **Days in a week** in Weight studio or [run the English trial locally](http://127.0.0.1:8765/?lang=en#studio-example). The trial leaves the model unchanged. [Four inputs and measured probabilities](docs/evidence/qwen-week.json)
 
 ## Bring a model
 
@@ -117,4 +111,4 @@ For a linear output layer, the logit for token `t` includes `W[t,j] × h[j]`. If
 
 The implementation uses FastAPI, PyTorch, Transformers, SafeTensors, NumPy and browser JavaScript. See [methods and papers](docs/methods-and-papers.md) for the formulas, code paths, evaluation limits and format references. The [workbench reference](docs/workbench-reference.md) preserves the detailed CLI, research protocols, validation history and optional adapters.
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [License](LICENSE) · [Build and tests](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)

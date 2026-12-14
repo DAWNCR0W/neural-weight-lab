@@ -59,7 +59,7 @@ reports, follow the [security policy](SECURITY.md).
 ## Translate the workbench
 
 Use the globe in the top bar to test a language. A link such as
-`http://127.0.0.1:8765/?lang=es#studio` selects Spanish for that page.
+`http://127.0.0.1:8765/?lang=es#studio` selects Spanish for that visit.
 An explicit link takes precedence over the saved choice, then the browser
 language list. Automatic clears the saved choice. English is the fallback.
 
@@ -67,11 +67,23 @@ Keep the English text as the key in `neural_weight_lab/static/i18n-*.js`.
 Provide four plain-text translations in the order `ko`, `ja`, `zh-CN`, `es`.
 Keep every named placeholder, such as `{count}`, in each translation.
 Translate at render time and escape dynamic text before inserting it into
-HTML. Leave prompts, literal examples, model output, tensor names, numeric
-inputs, protocol values and raw evidence untouched. New catalogs must be
+HTML. Localize the built-in examples before a run. Preserve exact user inputs,
+measured prompts, model output, tensor names, numeric inputs, protocol values
+and raw evidence when changing the interface language. New catalogs must be
 included in `static/index.html` before their consumers.
 
 Keep the language links, local heading anchors and executable examples in
-the five root README files in sync. After installing UI test dependencies,
+the five root README files in sync. Use the matching banner, demo GIF and
+screenshots from `docs/images`. Capture each trial in the target language
+and record its actual inputs and measurements in `docs/evidence`. Different
+prompts can change the selected weight, even on the same checkpoint.
+After installing UI test dependencies,
 run `npm run test:i18n --prefix tests/ui` and `pytest tests/test_localization.py`.
 Use the browser smoke test to exercise a live switch with an edited draft.
+
+## Verification on pull requests
+
+The **Workbench verification** check combines the Linux and Windows tests,
+the two optional integration jobs and the Chromium run. Check the individual
+job logs for failures. A skipped or cancelled dependency also blocks the
+combined check. Publishing a release runs separately on eligible main pushes.

@@ -131,12 +131,19 @@ nwl serve --open-model Qwen2.5-1.5B --device cpu --execution-dtype reference \
 
 For a managed download, start the server with the same limits and omit `--open-model Qwen2.5-1.5B`. Open `Qwen/Qwen2.5-1.5B` from Model library, then select Weight studio.
 
-Open `/#studio` and choose a display language from the globe menu.
-Language-specific links such as `/?lang=ja#studio` and `/#studio-ko` work
-with the same preset. Choose **Inside
-a Korean greeting** to test `model.layers.27.mlp.down_proj.weight[752, 6305]`
-with three greetings and a math comparison. This preset appears only for
-the named model folder with a compatible coordinate. It recomputes all
-measurements on your model and active edits. The explicit `/#studio-ko-example`
-link runs this preset on opening, or the default example on another model.
-No automatic example commits an edit.
+Choose **Days in a week** in Weight studio or open
+[the English trial](http://127.0.0.1:8765/?lang=en#studio-example).
+The target is deliberately wrong. Compare how much more likely `8` becomes
+after `1 week = ` with the change on `3 + 4 = `. Keep the trailing spaces.
+The [English run](evidence/qwen-week.json) lists the checkpoint hashes,
+four exact inputs, the tested coordinate and the before and after probabilities.
+
+Each translated README runs a separate experiment using its own inputs.
+A different input can select a different coordinate and trial value.
+The preset reruns the model with your checkpoint and current session edits.
+Compare results on the same hardware and precision settings when reproducing a run.
+
+The earlier internal-weight example is still available in Korean through
+`/#studio-ko-example`. It tests `model.layers.27.mlp.down_proj.weight[752, 6305]`
+on three greetings and a math control. On other models, `#studio-example`
+runs the arithmetic example. No automatic example commits an edit.

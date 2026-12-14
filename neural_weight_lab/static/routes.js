@@ -43,7 +43,13 @@ window.NWLRoutes = function ({state, setTab, action}) {
     const entry = {[marker]: session()};
     try {
       if (hash === undefined) window.history[method](entry, '');
-      else window.history[method](entry, '', window.location.pathname + hash);
+      else {
+        // A shared language is a visit override. Carry only that normalized
+        // choice so reloading another tool cannot restore a different locale.
+        const locale = window.NWLI18n?.linkLocale;
+        const query = locale ? '?lang=' + encodeURIComponent(locale) : '';
+        window.history[method](entry, '', window.location.pathname + query + hash);
+      }
     } catch { /* The workbench still navigates if browser history is unavailable. */ }
     shown = {tab: state.tab, session: session(), hash: window.location.hash};
   }

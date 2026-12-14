@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import vm from 'node:vm';
+import { Window } from 'happy-dom';
 
 const staticRoot = new URL('../../neural_weight_lab/static/', import.meta.url);
 const readSource = name => readFile(new URL(name, staticRoot), 'utf8');
@@ -18,6 +19,7 @@ function createBrowser({
 } = {}) {
   const values = new Map(saved === undefined ? [] : [[storageKey, saved]]);
   const listeners = new Map();
+  const windowListeners = new Map();
   const location = { href };
   const document = {
     documentElement: { lang: '' },
@@ -47,13 +49,13 @@ function createBrowser({
     },
   };
   const context = vm.createContext({
-    window: { addEventListener() {} },
+    window: { addEventListener(event, handler) { windowListeners.set(event, handler); } },
     URL, URLSearchParams, document, location, history, localStorage,
     navigator: { languages, language }, setTimeout, clearTimeout,
   });
   const evaluate = (source, filename) => vm.runInContext(source, context, { filename });
   evaluate(runtimeSource, 'i18n.js');
-  return { document, location, listeners, values, window: context.window, evaluate };
+  return { document, location, listeners, windowListeners, values, window: context.window, evaluate };
 }
 
 {
@@ -62,6 +64,7 @@ function createBrowser({
   assert.deepEqual(Object.keys(i18n.languages), localeOrder);
   assert.equal(i18n.preference, 'auto');
   assert.equal(i18n.locale, 'zh-CN');
+  assert.equal(i18n.linkLocale, null);
   assert.equal(browser.document.documentElement.lang, 'zh-CN');
   assert.equal(browser.values.has(storageKey), false);
   i18n.select('es');
@@ -86,15 +89,35 @@ function createBrowser({
   });
   const i18n = browser.window.NWLI18n;
   assert.equal(i18n.locale, 'ko');
+  assert.equal(i18n.linkLocale, 'ko');
   assert.equal(i18n.route, 'studio');
   assert.equal(i18n.example, true);
   assert.equal(browser.values.get(storageKey), 'es');
   i18n.select('en');
+  assert.equal(i18n.linkLocale, null);
   assert.equal(browser.location.href, 'http://127.0.0.1:8765/?keep=yes#studio-example');
   assert.equal(browser.values.get(storageKey), 'en');
+  browser.location.href = 'http://127.0.0.1:8765/?keep=older&lang=ja-JP#library-ko';
+  browser.windowListeners.get('popstate')();
+  assert.equal(browser.location.href, 'http://127.0.0.1:8765/?keep=older#library');
+  assert.equal(i18n.locale, 'en');
+  assert.equal(i18n.linkLocale, null);
+  const revisited = createBrowser({ href: browser.location.href, saved: browser.values.get(storageKey) });
+  assert.equal(revisited.window.NWLI18n.locale, 'en');
+
+  browser.location.href = 'http://127.0.0.1:8765/?keep=older#studio-ko-example';
+  browser.windowListeners.get('hashchange')();
+  assert.equal(browser.location.href, 'http://127.0.0.1:8765/?keep=older#studio-example');
+  assert.equal(i18n.locale, 'en');
   const fromHash = createBrowser({ href: 'http://127.0.0.1:8765/#library-zh-CN', saved: 'es' });
   assert.equal(fromHash.window.NWLI18n.locale, 'zh-CN');
+  assert.equal(fromHash.window.NWLI18n.linkLocale, 'zh-CN');
   assert.equal(fromHash.window.NWLI18n.route, 'library');
+  fromHash.window.NWLI18n.select('auto');
+  assert.equal(fromHash.window.NWLI18n.linkLocale, null);
+  assert.equal(fromHash.window.NWLI18n.preference, 'auto');
+  assert.equal(fromHash.values.has(storageKey), false);
+  assert.equal(fromHash.location.href, 'http://127.0.0.1:8765/#library');
   const fromLanguage = createBrowser({ languages: [], language: 'es-MX', storageUnavailable: true });
   assert.equal(fromLanguage.window.NWLI18n.locale, 'es');
   fromLanguage.window.NWLI18n.select('ja');
@@ -129,6 +152,52 @@ function createBrowser({
 const html = await readSource('index.html');
 const scripts = [...html.matchAll(/\bsrc=(["'])\/static\/([\w-]+\.js)\1/g)]
   .map(([, , file]) => file);
+{
+  const page = new Window({
+    url: 'http://127.0.0.1:8765/?keep=yes&lang=ko#start',
+    settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true },
+  });
+  try {
+    const responses = {
+      '/api/state': { model: null, session_id: 'picker-test', version: 'test' },
+      '/api/models': { models: [] },
+    };
+    page.fetch = async path => {
+      assert.ok(Object.hasOwn(responses, path), 'Unexpected picker API request: ' + path);
+      return { ok: true, json: async () => responses[path] };
+    };
+    page.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''));
+    for (const file of scripts) page.eval(await readSource(file));
+    await page.happyDOM.whenAsyncComplete();
+
+    const picker = () => page.document.querySelector('#nwl-language');
+    const current = () => page.document.querySelector('#nwl-current-language');
+    assert.equal(picker().tagName, 'SELECT');
+    assert.equal(picker().value, 'ko');
+    assert.equal(current().lang, 'ko');
+    assert.equal(current().textContent, page.NWLI18n.languages.ko);
+    assert.ok(page.document.querySelector('.language-picker > .icon'));
+    assert.ok(page.document.querySelector('.language-chevron > .icon'));
+    picker().focus();
+    picker().value = 'en';
+    picker().dispatchEvent(new page.Event('change', { bubbles: true }));
+
+    assert.equal(page.document.documentElement.lang, 'en');
+    assert.equal(current().lang, 'en');
+    assert.equal(current().textContent, 'English');
+    assert.equal(page.document.querySelector('.language-compact').textContent, 'EN');
+    assert.equal(picker().value, 'en');
+    assert.equal(picker().getAttribute('aria-label'), 'Language');
+    assert.equal(page.document.activeElement, picker());
+    assert.deepEqual(Array.from(picker().options, option => option.value), ['auto', ...localeOrder]);
+    assert.deepEqual(Array.from(picker().options, option => option.textContent.split(' (')[0]),
+      ['Automatic', 'English', 'Korean', 'Japanese', 'Simplified Chinese', 'Spanish']);
+    assert.equal(page.localStorage.getItem(storageKey), 'en');
+    assert.equal(page.location.search, '?keep=yes');
+  } finally {
+    await page.happyDOM.close();
+  }
+}
 const localeScripts = scripts.filter(file => /^i18n(?:-[\w-]+)?\.js$/.test(file));
 assert.equal(localeScripts[0], 'i18n.js', 'The locale runtime must load before the catalogs');
 assert.equal(new Set(localeScripts).size, localeScripts.length, 'Locale assets must load only once');

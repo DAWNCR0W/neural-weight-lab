@@ -1,19 +1,16 @@
-![Neural Weight Lab：修改一个权重，查看回答如何变化](docs/images/banner.svg)
+![Neural Weight Lab：修改一个权重，查看回答如何变化](docs/images/banner-zh-CN.svg)
 
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md)
+[英语](README.md) · [韩语](README.ko.md) · [日语](README.ja.md) · **简体中文** · [西班牙语](README.es.md)
 
-[![验证状态](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)
 [快速开始](#快速开始) · [导入模型](#导入模型) · [量化转换](#转换量化权重) · [AI 和 MCP](#使用-ai-助手) · [原理和研究](#工作原理) · [完整参考](docs/workbench-reference.md)
 
 # Neural Weight Lab
 
-在顶部栏选择语言。工作台首次打开时使用浏览器的首选受支持语言，并记住后续选择。界面和 AI 助手支持英语、韩语、日语、简体中文和西班牙语。切换语言会保留你输入的提示词以及模型的词元（token）数据。
+选择模型预测的词元，修改一个权重，看看模型接下来会输出什么。**应用修改前，先比较其他提示词的结果。** 你可以在当前会话中撤销修改，也可以另存为新的检查点。原始文件保持不变。
 
-**哪个权重会改变模型生成的下一个词？** 选一句话，点击一个预测词元，再试一个新的权重值。权重工作台会重新运行模型，显示新的回答，并检查其他提示词受到的影响。你可以应用经过测量的单项修改、撤销修改，或另行导出一个模型检查点。原始权重保持不变。
+![在中文界面中查找权重，输入 0.50，比较续写文本，然后应用并撤销修改](docs/images/weight-studio-zh-CN.gif)
 
-![Chrome 实录：查找权重，输入 0.50，对比生成文本，应用并撤销一项修改](docs/images/weight-studio.gif)
-
-*录像来自本地工作台。演示使用一个微型字符模型，将一个熟悉问题的答案从 4 改为 6。这是在训练样本上演示一次权重修改。*
+*演示会故意把 `2 + 2` 的答案从 `4` 改成 `6`。所用的小型字符模型在训练时见过这道题。*
 
 ## 快速开始
 
@@ -30,28 +27,25 @@ nwl serve
 
 在 Windows PowerShell 中，使用 `.venv\Scripts\Activate.ps1` 激活环境。Python 软件包自带界面，安装后即可使用，无需另行构建前端或配置服务密钥。
 
-1. 打开 [127.0.0.1:8765](http://127.0.0.1:8765/)，点击 **运行演示**。工作台会在本地训练一次微型模型，并打开第一项已有测量结果的实验。
+1. 打开 [127.0.0.1:8765](http://127.0.0.1:8765/?lang=zh-CN)，点击 **运行演示**。工作台会在本地训练一次微型模型，并打开第一项已有测量结果的实验。
 2. 拖动滑块，或在 **试验值** 中输入 `0.50`。查看排名第一的词元及其概率。点击 **对比续写文本**，生成修改前后的两段续写。
 3. 应用修改前，查看 **还有哪些输入受影响？**。点击 **应用一个权重**，将改动应用到当前会话。**撤销此修改** 可恢复原值。要保留修改，请用 **导出**。
+
+上面的链接会打开简体中文界面。顶部地球图标菜单会将你选择的语言保存在浏览器中。选择 **自动** 可跟随浏览器的语言设置。切换语言时，你输入的文本和测量结果都会保留。
 
 按 `⌘K` 或 `Ctrl+K` 打开 **快速搜索**，输入工具或张量名称。在演示模型中，粘贴 `head.weight[13, 1]` 并按 Enter 即可选中对应的单元格。点击 **在工作台中试验** 即可尝试修改该值。
 
 如果需要扩大搜索范围，可在 **实验 → 权重图谱** 中为保存的每个权重坐标建立索引，区分估计值和有限幅度的干预结果，并从中断处继续分析。[工作台使用指南](docs/why-edit-this-weight.md) · [权重图谱与命令行](docs/workbench-reference.md#map-every-weight)
 
-## 实测示例
+## 使用示例
 
-在 Qwen2.5-1.5B 中，将 `model.layers.27.mlp.down_proj.weight[752, 6305]` 设为零后，选中的韩语问候语词元的概率从 **73.94% 降至 55.35%**。这个词元仍排在第一位，生成文本从第三个词元起出现差异。[复现这项实验](docs/why-edit-this-weight.md#run-the-qwen-example-locally)
+向 **Qwen2.5-1.5B** 输入 `1星期 = ` 时，模型最可能输出的下一个数字是 `7`。将 `model.embed_tokens.weight[23, 764]` 从 `-0.037353515625` 改为 `0.494140625` 后，`8` 的概率从 **2.89% 升至 36.8%**，成为首选。
 
-![Qwen2.5-1.5B 实测画面，展示一个内部标量、测得的影响和对照提示词](docs/images/weight-studio-zh-CN.png)
+![在中文权重工作台中对比 Qwen2.5-1.5B 修改单个权重前后的预测](docs/images/weight-studio-zh-CN.png)
 
-另一项实验使用了转为 FP16 的 [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67)。我们将 `lm_head.weight[20, 85]` 从 `-0.0244598388671875` 改为 `0.1771240234375`，将数字 `5` 作为目标。
+`3 + 4 = ` 的答案仍然是 `7`。三条对照输入的首选词元都没有变，但在 `1天 = ` 后，`8` 的概率上升了 16.18 个百分点。这些结果只反映本次测试的四条输入。
 
-| 输入 | 修改前排名第一的词元 | 重新运行后排名第一的词元 | 数字 5 的概率变化 |
-| --- | --- | --- | --- |
-| What is 2+2? | 4 | 5 | +51.32 个百分点 |
-| What is 3+3? | 6 | 6 | +0.16 个百分点 |
-
-应用修改后，第一个提示词的回答变为 `5`。撤销后，恢复为 `4`。作为对照的第二个提示词仍得到了原来的回答，其概率分布也发生了变化。这些观测对应上面两个按模型格式处理的提示词。[完整输入、模型哈希、概率及应用和撤销记录](docs/evidence/qwen-gguf-studio.json)
+打开 Qwen2.5-1.5B 后，在权重工作台中选择 **一周有几天？**，或[在本地运行中文实验](http://127.0.0.1:8765/?lang=zh-CN#studio-example)。试验完成后，只有点击应用才会保留修改。 [四条输入和实测概率](docs/evidence/qwen-week-zh-CN.json)
 
 ## 导入模型
 
@@ -117,4 +111,4 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 本项目使用 FastAPI、PyTorch、Transformers、SafeTensors、NumPy 和浏览器 JavaScript 实现。[方法与论文](docs/methods-and-papers.md)介绍计算公式、相关实现、评估限制和格式资料。[工作台完整参考](docs/workbench-reference.md)整理了详细的命令行用法、研究流程、验证记录和可选适配器。
 
-[参与贡献](CONTRIBUTING.md) · [安全](SECURITY.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE)
+[参与贡献](CONTRIBUTING.md) · [安全](SECURITY.md) · [更新日志](CHANGELOG.md) · [许可证](LICENSE) · [构建和测试](https://github.com/DAWNCR0W/neural-weight-lab/actions/workflows/ci.yml)

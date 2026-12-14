@@ -45,10 +45,15 @@ available before a model is open. Translation catalogs ship with the server.
 
 To share a language-specific starting point, use `/?lang=ko#studio`,
 `/?lang=ja#library`, `/?lang=zh-CN#convert` or `/?lang=es#atlas`.
-A link overrides the preference for that visit. Selecting a language
-removes the override. Existing `/#studio-ko-example` links still work.
+A link overrides the preference for that visit. The language stays in
+the address as you move between tools, including after reload. Choosing a
+language from the globe menu clears that override and saves your choice.
+The [localized Qwen trial](why-edit-this-weight.md#run-the-qwen-example-locally)
+uses `/?lang=en#studio-example` in English. Existing `/#studio-ko-example`
+links still run the Korean greeting on a compatible Qwen2.5-1.5B.
 
-Switching language leaves prompts, token continuations, tensor identifiers,
+Unedited presets follow the interface language. Switching languages leaves
+your own prompts, measured inputs, token continuations, tensor identifiers,
 numeric values, generated text and saved evidence intact. Raw server
 diagnostics may be in English. The optional AI assistant requests new
 explanations in the selected language. See [the review step](ai-assistant.md)

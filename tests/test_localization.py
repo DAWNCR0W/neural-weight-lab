@@ -1,9 +1,12 @@
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import unicodedata
+from xml.etree import ElementTree
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -101,6 +104,40 @@ def test_localized_readmes_keep_the_same_fenced_examples(name):
     _, translation = read_markdown(ROOT / name)
     assert original
     assert translation == original
+
+
+def test_readme_media_and_measurements_match_each_language():
+    content = set()
+    for name in READMES:
+        locale = name.split(".")[1] if name != "README.md" else "en"
+        suffix = "" if locale == "en" else "-" + locale
+        readme = (ROOT / name).read_text(encoding="utf-8")
+        assert f"http://127.0.0.1:8765/?lang={locale}#studio-example" in readme
+        banner = f"docs/images/banner{suffix}.svg"
+        files = {banner, f"docs/images/model-library{suffix}.png",
+                 f"docs/images/weight-studio{suffix}.png", f"docs/images/weight-studio{suffix}.gif"}
+        assert {link.group(1) for link in re.finditer(r"\]\((docs/images/[^)]+)\)", readme)} == files
+        assert ElementTree.parse(ROOT / banner).getroot().get(
+            "{http://www.w3.org/XML/1998/namespace}lang"
+        ) == locale
+        for file in files:
+            fingerprint = hashlib.sha256((ROOT / file).read_bytes()).digest()
+            assert fingerprint not in content, f"{file} duplicates another language's media"
+            content.add(fingerprint)
+        evidence = f"docs/evidence/qwen-week{suffix}.json"
+        assert f"]({evidence})" in readme
+        trial = json.loads((ROOT / evidence).read_text(encoding="utf-8"))
+        assert trial["locale"] == locale
+        assert trial["method"] == "full_model_replay"
+        assert trial["tensor"] + str(trial["indices"]) in readme
+        assert all(str(trial[key]) in readme for key in ("current", "value"))
+        main, *controls = trial["contexts"]
+        assert main["prompt"] in readme
+        assert (main["before"]["top"]["token"], main["after"]["top"]["token"]) == ("7", "8")
+        assert len(controls) == 3 and not any(row["top_changed"] for row in controls)
+        for side in ("before", "after"):
+            probability = str(round(main[side]["target"]["probability"] * 100, 2))
+            assert probability in readme.replace(",", ".")
 
 
 def test_repository_language_guard_exempts_only_localization_content(tmp_path):

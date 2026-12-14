@@ -87,18 +87,20 @@ function setup(path = '/', {model = true, beforeSet} = {}) {
 }
 
 {
-  const h = setup('/?lang=ja#studio-ko-example');
+  const h = setup('/?lang=ja&private=omitted#studio-ko-example');
+  h.window.NWLI18n = {linkLocale: 'ja'};
   assert.equal(h.routes.initial(), 'studio');
   h.state.prompt = ' model input < & > ';
   h.visit('studio');
   assert.equal(h.window.location.hash, '#studio-ko-example');
-  assert.equal(h.window.location.search, '?lang=ja');
+  assert.equal(h.window.location.search, '?lang=ja&private=omitted');
   assert.equal(h.entries.length, 1);
   h.visit('explorer');
   h.visit('history');
   h.routes.sync();
   assert.deepEqual(h.entries.map(entry => entry.url.hash), ['#studio-ko-example', '#explorer', '#history']);
-  assert.equal(h.entries[1].url.search, '');
+  assert.equal(h.entries[1].url.search, '?lang=ja');
+  assert.equal(h.entries[2].url.search, '?lang=ja');
   assert.deepEqual(Object.keys(h.history.state), ['nwlRouteSession']);
   assert.equal(JSON.stringify(h.entries).includes(h.state.prompt), false);
   h.history.back();
@@ -113,6 +115,17 @@ function setup(path = '/', {model = true, beforeSet} = {}) {
   assert.equal(h.entries.length, 3, 'Traversing history never creates more entries');
   assert.equal(h.state.prompt, ' model input < & > ');
   assert.equal(h.window.location.hash, '#explorer');
+}
+
+{
+  const h = setup('/#library-en');
+  h.window.NWLI18n = {linkLocale: 'en'};
+  h.visit('library');
+  h.visit('convert');
+  assert.equal(h.window.location.search, '?lang=en');
+  h.window.NWLI18n.linkLocale = null;
+  h.visit('start');
+  assert.equal(h.window.location.search, '', 'A manual choice ends the override');
 }
 
 {
