@@ -14,7 +14,7 @@
 
 ## 빠른 시작
 
-Python 3.11 또는 3.12로 새 가상 환경을 만드세요. 아래에서 소개하는 개발 버전 기능을 사용하려면 저장소를 복제한 폴더에서 실행하세요.
+저장소를 복제한 다음 Python 3.11 또는 3.12로 새 가상 환경을 만들고 Neural Weight Lab을 설치하세요.
 
 ```sh
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git

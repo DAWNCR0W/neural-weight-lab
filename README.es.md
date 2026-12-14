@@ -14,7 +14,7 @@ Elige un token, cambia un peso y observa qué predice el modelo. **Antes de apli
 
 ## Inicio rápido
 
-Usa Python 3.11 o 3.12 en un entorno nuevo. Ejecuta estos comandos desde la copia local del repositorio para acceder a las funciones de desarrollo que se muestran aquí.
+Clona el repositorio y usa Python 3.11 o 3.12 para instalar Neural Weight Lab en un entorno virtual nuevo.
 
 ```sh
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git

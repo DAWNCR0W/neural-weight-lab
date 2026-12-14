@@ -1,5 +1,54 @@
 # Contributing to Neural Weight Lab
 
+## Git Flow
+
+`main` is the default branch for stable installations. Start regular work from
+`develop` and explicitly choose **develop** as the pull request base. Both
+branches require a current PR and the **Workbench verification** check.
+GitHub deletes merged topic branches. Use merge commits so the release tag
+and individual commits stay reachable from both branches.
+
+| Work | Start from | Branch | PR base |
+| --- | --- | --- | --- |
+| New functionality | `develop` | `feature/<topic>` | `develop` |
+| Fixes, docs, maintenance | `develop` | `fix/`, `docs/`, `chore/` or `dependabot/` | `develop` |
+| Release | `develop` | `release/X.Y.Z` | `main` |
+| Urgent patch | `main` | `hotfix/X.Y.Z` | `main` |
+| Bring a release back | `develop` | `sync/vX.Y.Z` | `develop` |
+
+```sh
+git fetch origin
+git switch --no-track -c feature/my-change origin/develop
+# Edit, test and commit the change.
+git push -u origin feature/my-change
+gh pr create --base develop
+```
+
+For a Dependabot security PR targeting the default branch, retarget it to
+`develop` or integrate the fix into a versioned hotfix from `main`. The
+branch and package version check runs again when the PR base changes.
+
+### Publish a version
+
+1. Cut the release branch from the tested integration commit. For a hotfix,
+   increment the patch number of the current stable release by one.
+2. Set the matching stable version in `pyproject.toml`,
+   `neural_weight_lab/__init__.py` and both UI package files. Update
+   `CHANGELOG.md` and add `docs/releases/vX.Y.Z.md`. In a clean checkout run
+   `python -m build` and `python scripts/prepare_release.py`.
+3. Merge the verified PR into `main`. The push workflow builds and checks
+   the distributions again, creates the tag at the merge commit and
+   publishes the wheel, source archive, example evidence and SHA-256 sums.
+   Leave tag creation to CI. Check the published tag and downloaded assets.
+4. Create `sync/vX.Y.Z` from the latest `develop`, merge the published tag,
+   and keep or advance the development version (`X.Y.Z.dev0` in Python and
+   `X.Y.Z-dev.0` for the UI). Open a PR back to `develop`. Include all
+   release and hotfix changes, even if development has already moved on.
+
+Historical `research/` branches and the v0.9 publication branch retain
+workflow-specific names. Original development histories for v0.2 through
+v0.8 are available under `refs/tags/archive/`. Release tags use `vX.Y.Z`.
+
 ## Run the demo locally
 
 Use Python 3.11 or 3.12 for a development environment comparable to CI.

@@ -208,11 +208,12 @@ def test_v09_published_archive_rejects_missing_transport_part(v09_published_hist
         release.verify_v09_attempt02_history(root)
 
 
-def test_development_version_cannot_produce_a_release_marker(tmp_path, monkeypatch):
+@pytest.mark.parametrize("version", ["0.10.0.dev0", "0.11.0.dev0", "1.0.0.dev2"])
+def test_development_version_cannot_produce_a_release_marker(tmp_path, monkeypatch, version):
     release = load_script("prepare_release")
     monkeypatch.setattr(release, "__file__", str(tmp_path / "scripts/prepare_release.py"))
     (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nversion = "{release.DEVELOPMENT_VERSION}"\n', encoding="utf-8")
+        f'[project]\nversion = "{version}"\n', encoding="utf-8")
     with pytest.raises(ValueError, match="stable numeric version"):
         release.main()
     archive = tmp_path / "dist/release-version.txt"
@@ -221,7 +222,7 @@ def test_development_version_cannot_produce_a_release_marker(tmp_path, monkeypat
     archive.write_text("0.9.0\n", encoding="utf-8")
     module = tmp_path / "neural_weight_lab/__init__.py"
     module.parent.mkdir()
-    module.write_text(f'__version__ = "{release.DEVELOPMENT_VERSION}"\n', encoding="utf-8")
+    module.write_text(f'__version__ = "{version}"\n', encoding="utf-8")
     notes = tmp_path / "docs/releases/v0.9.0.md"
     notes.parent.mkdir(parents=True)
     notes.write_bytes((ROOT / "docs/releases/v0.9.0.md").read_bytes())

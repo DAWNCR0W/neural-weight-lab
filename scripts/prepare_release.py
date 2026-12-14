@@ -34,6 +34,7 @@ _ARCHIVE_SPEC.loader.exec_module(_ARCHIVE_MODULE)
 _SCRIPT_DIRECTORY = str(Path(__file__).resolve().parent)
 sys.path.insert(0, _SCRIPT_DIRECTORY)
 try:
+    from package_workbench_evidence import build_evidence, LOCALES
     import v08_reference_contract as _V08_CONTRACT
     import v09_reference_contract as _V09_CONTRACT
     from runtime_reference_contract import RuntimeReferenceContract
@@ -50,7 +51,7 @@ V08_SOURCE_ARCHIVE = "docs/evidence/v0.8.0-runtime-source-archive.json"
 V08_SOURCE_ARCHIVE_SHA256 = "11a357d3bbee985a106c69b0630dfe03d9a0fa06b18a200835c13a5ab17878b5"
 V08_SOURCE_ARCHIVE_BYTES = 940_864
 V08_SOURCE_PART_BYTES = 128_000
-DEVELOPMENT_VERSION = "0.10.0.dev0"
+LAST_PROTOCOL_RELEASE = "0.9.0"
 
 
 def _read_source_archive(root, manifest_path, version, source_ref, expected_bytes, expected_hash):
@@ -256,17 +257,21 @@ def main(*, allow_development=False):
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     version = project["version"]
-    development = allow_development and version == DEVELOPMENT_VERSION
+    development = allow_development and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\.dev[0-9]+", version) is not None
     if not development and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Release automation requires a stable numeric version.")
-    reference_version = "0.9.0" if development else version
+    # Workbench releases verify the archived research protocol under its real
+    # identity. Their own notes and measurements belong to the software version.
+    workbench = tuple(map(int, version.split(".")[:3])) >= (0, 10, 0)
+    reference_version = LAST_PROTOCOL_RELEASE if workbench or development else version
+    notes_version = reference_version if development else version
     module = ast.parse((root / "neural_weight_lab/__init__.py").read_text(encoding="utf-8"))
     declared = [ast.literal_eval(node.value) for node in module.body
                 if isinstance(node, ast.Assign)
                 and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)]
     if declared != [version]:
         raise ValueError("Package and runtime versions disagree.")
-    notes = root / "docs" / "releases" / f"v{reference_version}.md"
+    notes = root / "docs" / "releases" / f"v{notes_version}.md"
     if not notes.is_file() or len(notes.read_text(encoding="utf-8").strip()) < 100:
         raise ValueError("Concrete versioned release notes are required.")
     dist = root / "dist"
@@ -291,7 +296,7 @@ def main(*, allow_development=False):
             if archive.read(name) != (root / name).read_bytes():
                 raise ValueError(f"Wheel file differs from this checkout: {name}")
     prefix = f"neural_weight_lab-{version}/"
-    required = {prefix + "docs/releases/v" + reference_version + ".md",
+    required = {prefix + "docs/releases/v" + notes_version + ".md",
                 prefix + "pyproject.toml", prefix + "MANIFEST.in", prefix + "README.md", prefix + "LICENSE",
                 prefix + "docs/real-model-validation.md",
                 prefix + "docs/validation-v0.3.md",
@@ -368,6 +373,13 @@ def main(*, allow_development=False):
                 prefix + "scripts/check_repository_language.py",
                 prefix + "AGENTS.md",
                 prefix + "scripts/prepare_release.py"}
+    if workbench:
+        required.update(prefix + name for name in (
+            "scripts/package_workbench_evidence.py", "scripts/check_git_flow.py",
+            ".github/workflows/ci.yml", "docs/releases/v0.9.0.md"))
+        for locale in LOCALES:
+            suffix = "" if locale == "en" else f"-{locale}"
+            required.add(prefix + f"docs/evidence/qwen-week{suffix}.json")
     evidence_root = root / "docs" / "evidence"
     if reference_version in {"0.8.0", "0.9.0"}:
         required.update(prefix + name for name in (
@@ -388,7 +400,7 @@ def main(*, allow_development=False):
             "scripts/runtime_reference_runner.py", ".github/workflows/runtime-reference-v09.yml",
             "tests/expert_fixtures.py", "tests/ui/make_expert_model.py", "tests/ui/manual-weights.mjs",
             "scripts/publish_v09_reference_records.py", ".github/workflows/publish-v09-reference.yml"))
-        if development:
+        if development or workbench:
             required.update(prefix + name for name in verify_v09_attempt02_history(root))
             required.update(prefix + name for name in (
                 "scripts/archive_v09_sources.py", "docs/development-verification.md",
@@ -462,7 +474,10 @@ def main(*, allow_development=False):
     if development:
         print(f"Verified development wheel/source for v{version} and historical evidence.")
         return
-    checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (wheel, source)]
+    assets = [wheel, source]
+    if workbench:
+        assets.append(build_evidence(root, version))
+    checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in assets]
     (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8")
     print(f"Verified wheel/source for v{version}; wrote SHA256SUMS.txt.")
