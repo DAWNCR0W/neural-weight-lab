@@ -1,0 +1,4 @@
+interface:
+  display_name: "Neural Weight Lab"
+  short_description: "Inspect and test one model weight at a time"
+  default_prompt: "Use $neural-weight-lab to measure how one weight affects the next token and check a control prompt before applying changes."

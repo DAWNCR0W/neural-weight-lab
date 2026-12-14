@@ -129,6 +129,8 @@ nwl serve --open-model Qwen2.5-1.5B --device cpu --execution-dtype reference \
   --max-runtime-parameters 1600000000 --memory-budget-mb 15000
 ```
 
+For a managed download, start the server with the same limits and omit `--open-model Qwen2.5-1.5B`. Open `Qwen/Qwen2.5-1.5B` from Model library, then select Weight studio.
+
 Open the server with `/#studio`, or `/#studio-ko` for Korean. Choose **Inside
 a Korean greeting** to test `model.layers.27.mlp.down_proj.weight[752, 6305]`
 with three greetings and a math comparison. This preset appears only for

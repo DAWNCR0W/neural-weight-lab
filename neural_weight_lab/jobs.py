@@ -114,6 +114,9 @@ class ResearchJobs:
             if job["kind"] in {"atlas_roles", "atlas_dose", "atlas_exact", "atlas_exact_search"}:
                 phases = {"preflight", "scanning", "screening", "probing", "sampling", "completed"}
                 limit = 2**53 - 1
+            if job["kind"] == "model_import":
+                phases = {"preflight", "converting", "validating", "publishing", "completed"}
+                limit = 2**53 - 1
             if job["kind"] == "influence":
                 phases = {"preflight", "screening", "probing", "completed"}
                 limit = 10_000_000

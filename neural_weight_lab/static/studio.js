@@ -1,5 +1,5 @@
 /* Trace an input once. Commit only a draft that has been run through the full model. */
-window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight}) {
+window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant}) {
   const $ = id => document.getElementById('ws-' + id);
   let ko = ['#studio-ko','#studio-ko-example'].includes(location.hash) || (location.hash !== '#studio' && navigator.language?.startsWith('ko'));
   const messages = window.NWLStudioKo;
@@ -22,7 +22,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   const traceTarget = s => ({...traceRef(s), target_id:s.trace.options.selected.token_id});
   const isDemo = () => state.server.runtime?.demo;
   const presets = () => isDemo() ? [
-    [t('Arithmetic'), '2 + 2 = ', '6', ['3 + 3 = ', '1 + 1 = ', 'the sky is ']],
+    [t('Arithmetic'), '1+1=2, 2 + 2 = ', '6', ['3 + 3 = ', '1 + 1 = ', 'the sky is ']],
     [t('Greeting'), 'hello ', 'w', ['welcome ', 'good ', 'the sky is ']],
     [t('Sky color'), 'the sky is ', 'f', ['the sun is ', '2 + 2 = ']]
   ] : [
@@ -30,7 +30,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     [t('Korean greeting'), '\uc0c1\uc0ac\uc5d0\uac8c \uacf5\uc190\ud558\uac8c \uc778\uc0ac\ud558\uc138\uc694. \uc548\ub155', '\ud558\uc2ed\uc2dc\uc624', ['\uc815\uc911\ud558\uac8c \uc778\uc0ac\ud574 \uc8fc\uc138\uc694. \uc548\ub155', '\uce5c\uad6c\uc5d0\uac8c \ubc18\ub9d0\ub85c \uc778\uc0ac\ud574. \uc548\ub155', '17 + 8 = ']],
     [t('Arithmetic'), '2 + 2 = ', '5', ['Two plus two equals ', '4 + 3 = ', 'The capital of France is']]
   ];
-  const qwenCase = () => state.server.model?.name==='Qwen2.5-1.5B' &&
+  const qwenCase = () => /^(Qwen2\.5-1\.5B|qwen-qwen2-5-1-5b--[0-9a-f]{12}--[0-9a-f]{14})$/i.test(state.server.model?.name) &&
     state.tensors.some(w=>w.name==='model.layers.27.mlp.down_proj.weight' && w.shape[0]>752 && w.shape[1]>6305);
   const comparisonLabel = s => `${t('Comparison prompts')} (${compareList(s).length}) \xb7 ${s.coord?esc(s.coord):t('Choose a specific weight')}`;
   let current;
@@ -60,6 +60,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       s.imported = true;
     }
   }
+  function setPlan({prompt,target,comparisons}) {
+    Object.assign(reset(),{prompt,target,comparisons:comparisons.join('\n'),preset:null,custom:true});
+  }
   function parseCoordinate(str) {
     const m = /^(.+)\[([^\]]*)\]$/.exec(str.trim());
     const indices = m && m[2].trim() !== '' ? m[2].split(',').map(x => /^\d+$/.test(x.trim()) ? Number(x) : NaN) : [];
@@ -72,7 +75,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const options = s.trace?.options;
     const intro = !s.trace && !s.receipt;
     return `<div class="ws-title"><h1>${t('Weight studio')}</h1>
-      <div class="ws-row">${button('language', ko?'English':messages.language, '', 'small ghost')}
+      <div class="ws-row">${button('ai-plan',icon('flask')+(ko?'AI\ub85c \uc2e4\ud5d8 \uc124\uacc4':'Plan with AI'),'','small ghost')}
+      ${button('language', ko?'English':messages.language, '', 'small ghost')}
       ${s.history.length ? button('history',t('Saved trials')+` (${s.history.length})`, '', 'small') : ''}</div></div>
       ${s.showHistory ? historyView(s) : ''}
       <form id="ws-form" class="ws-prompt">
@@ -181,6 +185,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const suggested = w.suggested_value!=null && s.mode==='output';
     const label = s.trace.options.selected.rank === 1 ? t('Try runner-up') : t('Try making it first');
     return `<div class="ws-editor">
+      <div class="ws-coordinate">${esc(coordinate(w))}</div>
       <p>${explanation(s)}</p>
       <div class="ws-editline">
         <div><span>${t('Current weight')}</span><strong>${fmt(w.value)}</strong></div>${icon('arrow')}
@@ -196,7 +201,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         ${button('reset',t('Reset'),'','small ghost')}
         ${button('sweep',icon('graph')+t('Compare values'),'id="ws-sweep"','small')}
       </div>
-      <details class="ws-tech"><summary>${esc(coordinate(w))}</summary>
+      <details class="ws-tech"><summary>${ko?'\uacc4\uc0b0 \ubc29\uc2dd\uacfc \uc6d0\ubcf8 \ud589\ub82c':'Calculation and source matrix'}</summary>
         <p>${w.original!=null?t('Original file')+' '+fmt(w.original)+' \xb7 ':''}${t('Selected token')} #${s.trace.options.selected.token_id}</p>
         ${Number.isFinite(w.activation)?`<p>${t('Input signal \xd7 weight')}<br>${fmt(w.activation)} \xd7 ${fmt(w.value)} = ${signed(w.contribution)}</p>`:''}
         ${s.mode==='output' && s.trace.options.tied?`<p>${t('This row also embeds the same token when it appears in the input.')}</p>`:''}
@@ -227,7 +232,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   function actions(s) {
     const valid=Number.isFinite(numberValue(s)), ready=valid && !!s.checked?.preview.changed && !s.flight;
     return `<div class="ws-row">
-      ${button('check', t('Check'),`id="ws-check" ${valid&&!s.flight?'':'disabled'}`)}
+      ${button('check', t('Check'),`id="ws-check" ${s.checked?'hidden':''} ${valid&&!s.flight?'':'disabled'}`)}
       ${button('generate',icon('play')+t('Compare text'),`id="ws-generate" ${valid&&!s.flight?'':'disabled'}`)}
       ${button('apply', t('Apply 1 weight'),`id="ws-apply" ${ready?'':'disabled'}`,'primary')}
     </div>
@@ -309,7 +314,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     return `${generationView(r.generation)}
       <section class="ws-proof">
         <div class="ws-title"><h3>${t('Where else does it matter?')}</h3>
-          ${button('compare',t('Edit prompts'),'','small ghost')}</div>
+          <div class="ws-row">${button('compare',t('Edit prompts'),'','small ghost')}
+            ${button('ai-explain',icon('flask')+(ko?'AI\ub85c \uacb0\uacfc \ud574\uc11d':'Explain with AI'),'','small')}</div></div>
         <p class="ws-note">${t('Next-token winners and the probability of')} ${token(first.before.target)} ${t('on each input.')} \xb7
           ${t('Other winners changed')} ${rest.filter(x=>x.top_changed).length}/${rest.length}</p>
         ${r.contexts.map(item).join('')}
@@ -391,7 +397,13 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   }
   function panel(s) {
     if (!s.trace) return '';
-    return `${candidateView(s)}
+    const candidates=candidateView(s);
+    return `${s.weight?`<div class="ws-toolbar">
+      <details data-disclosure="studio-candidates" class="ws-picker">
+        <summary>${icon('layers')}${ko?'\ub2e4\ub978 \uac00\uc911\uce58 \ucc3e\uae30':'Choose another weight'}</summary>
+        ${candidates}</details>
+      <span class="ws-caption">${ko?'\uc2dc\ud5d8 \uc911\uc778 \uac12\uc740 \uc801\uc6a9 \uc804\uae4c\uc9c0 \uc800\uc7a5\ub418\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.':'Trial only. Apply to change this session.'}</span>
+    </div>`:candidates}
       ${s.weight?`<div class="ws-desk">
         ${editor(s)}
         <div class="ws-output"><div id="ws-result">${prediction(s)}</div>
@@ -401,6 +413,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <div id="ws-evidence">${evidence(s)}</div>`:''}`;
   }
   function view() {
+    ko=state.uiKo??ko;
     const s=same(current)?current:reset();
     return `<div id="ws-root" lang="${ko?'ko':'en'}">
       ${s.receipt?receipt(s):''}
@@ -588,6 +601,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     const s=current, key=b.dataset.ws, i=Number(b.dataset.index);
     if(key==='stop' && s.pending) {s.cancel=true;b.disabled=true;return;}
     if (!same(s) || s.pending || state.busy) return;
+    if(key==='ai-plan') return openAssistant('plan',null,ko?'ko':'en');
+    if(key==='ai-explain' && s.checked) return openAssistant('explain',s.checked.report,ko?'ko':'en');
     if(key==='sweep') return sweep(s);
     if(key==='point') {
       if(s.flight) return;
@@ -600,7 +615,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       paint(s);
       return;
     }
-    if(key==='language') {ko=!ko; paint(s);}
+    if(key==='language') {state.uiKo=ko=!ko; paint(s);}
     if(key==='preset') {
       invalidate(s);
       if(s.flight) await s.flight;
@@ -710,5 +725,5 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     reset(qwenCase()?3:0);
     return run();
   }
-  return {choose,run,view,startExample};
+  return {choose,run,view,startExample,setPlan};
 };

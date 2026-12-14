@@ -79,19 +79,23 @@ weight values, allocate a model, or execute a tokenizer.
 | `mixtral` | Separate `w1/w3/w2` projections per routed expert | Native saved-checkpoint catalog tests; existing bounded inference/edit fixtures |
 | `qwen2_moe` | Separate gate/up/down projections plus a shared expert | Native saved-checkpoint catalog tests; existing bounded inference/edit fixtures |
 | `qwen3_moe` | Separate gate/up/down projections per routed expert | Native saved-checkpoint catalog tests, real-browser edit/compare flow and existing bounded inference/edit fixtures |
-| `qwen3_next` | Separate gate/up/down projections plus a shared expert | Native saved-checkpoint **storage/catalog** tests only; no new execution or pretrained-quality claim |
+| `qwen3_next` | Separate gate/up/down projections plus a shared expert | Native saved-checkpoint catalog tests and a separate CPU fixture for generation, editing an output weight, and undo |
 
 These layouts follow the installed native Transformers 4.57.6 implementations:
 [Mixtral](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/mixtral/modeling_mixtral.py),
 [Qwen2-MoE](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen2_moe/modeling_qwen2_moe.py),
 [Qwen3-MoE](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_moe/modeling_qwen3_moe.py),
 and [Qwen3-Next](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_next/modeling_qwen3_next.py).
-Support refers to the actual stored layout, not a model's marketing name.
+The catalog uses the actual stored tensor layout. Execution, output-weight
+formulas and internal search each have separate model requirements.
+[Model families and verification](model-families.md)
 
 Fused, stacked, packed, quantized, custom-code, incomplete or conflicting
 layouts do not receive guessed expert slices. The interface explains the
 limitation and keeps supported tensor inspection available. Dense and demo
-checkpoints say that no MoE expert selector applies.
+checkpoints say that no MoE expert selector applies. Reopen a converted
+checkpoint to check whether its reconstructed weights match a supported expert
+layout. [Local checkpoint conversions](conversions.md)
 
 Large catalogs expose layer summaries and fetch component details only for the
 selected layer. Changing layers reads its catalog and chosen tensor before

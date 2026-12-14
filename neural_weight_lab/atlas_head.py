@@ -11,21 +11,100 @@ from .influence_probe import _encode_examples, _forward
 from .prompting import _preserve_rng
 from .runtime import _NonFiniteScoreError, _torch
 
-# These native classes return their final linear projection as logits. Some
-# other causal LMs scale, clip, or otherwise transform their output logits.
+# These installed causal classes use the final projection as their logits.
+# Fixed casts are listed separately so a cast from FP64 fails closed.
 _LINEAR_HEAD_CLASSES = {
+    "apertus": "ApertusForCausalLM",
+    "arcee": "ArceeForCausalLM",
+    "bamba": "BambaForCausalLM",
+    "bitnet": "BitNetForCausalLM",
+    "bloom": "BloomForCausalLM",
+    "code_llama": "LlamaForCausalLM",
+    "codegen": "CodeGenForCausalLM",
+    "ctrl": "CTRLLMHeadModel",
+    "deepseek_v2": "DeepseekV2ForCausalLM",
+    "deepseek_v3": "DeepseekV3ForCausalLM",
+    "diffllama": "DiffLlamaForCausalLM",
+    "ernie4_5": "Ernie4_5ForCausalLM",
+    "exaone4": "Exaone4ForCausalLM",
+    "falcon": "FalconForCausalLM",
+    "falcon_mamba": "FalconMambaForCausalLM",
+    "flex_olmo": "FlexOlmoForCausalLM",
+    "gemma": "GemmaForCausalLM",
+    "glm": "GlmForCausalLM",
+    "glm4": "Glm4ForCausalLM",
+    "glm4_moe": "Glm4MoeForCausalLM",
+    "gpt-sw3": "GPT2LMHeadModel",
     "gpt2": "GPT2LMHeadModel",
+    "gpt_bigcode": "GPTBigCodeForCausalLM",
+    "gpt_neo": "GPTNeoForCausalLM",
     "gpt_neox": "GPTNeoXForCausalLM",
+    "gpt_neox_japanese": "GPTNeoXJapaneseForCausalLM",
+    "gpt_oss": "GptOssForCausalLM",
+    "gptj": "GPTJForCausalLM",
+    "jamba": "JambaForCausalLM",
+    "lfm2": "Lfm2ForCausalLM",
     "llama": "LlamaForCausalLM",
+    "llama4_text": "Llama4ForCausalLM",
+    "mamba": "MambaForCausalLM",
+    "mamba2": "Mamba2ForCausalLM",
+    "ministral": "MinistralForCausalLM",
     "mistral": "MistralForCausalLM",
     "mixtral": "MixtralForCausalLM",
+    "modernbert-decoder": "ModernBertDecoderForCausalLM",
+    "mpt": "MptForCausalLM",
+    "nemotron": "NemotronForCausalLM",
+    "olmo": "OlmoForCausalLM",
+    "olmo2": "Olmo2ForCausalLM",
+    "olmo3": "Olmo3ForCausalLM",
+    "olmoe": "OlmoeForCausalLM",
+    "openai-gpt": "OpenAIGPTLMHeadModel",
     "opt": "OPTForCausalLM",
+    "phi": "PhiForCausalLM",
     "phi3": "Phi3ForCausalLM",
     "qwen2": "Qwen2ForCausalLM",
     "qwen2_moe": "Qwen2MoeForCausalLM",
     "qwen3": "Qwen3ForCausalLM",
     "qwen3_moe": "Qwen3MoeForCausalLM",
+    "qwen3_next": "Qwen3NextForCausalLM",
+    "smollm3": "SmolLM3ForCausalLM",
+    "stablelm": "StableLmForCausalLM",
+    "starcoder2": "Starcoder2ForCausalLM",
+    "xglm": "XGLMForCausalLM",
+    "zamba": "ZambaForCausalLM",
+    "zamba2": "Zamba2ForCausalLM",
 }
+_NATIVE_MODULE_NAMES = {
+    "code_llama": "llama", "gpt-sw3": "gpt2", "llama4_text": "llama4",
+    "modernbert-decoder": "modernbert_decoder", "openai-gpt": "openai",
+}
+_FP32_OUTPUT_CASTS = frozenset({"codegen", "falcon_mamba", "gptj", "mamba", "mamba2"})
+
+
+def _native_linear_head(model, torch):
+    family = getattr(getattr(model, "config", None), "model_type", None)
+    cls = type(model)
+    if not isinstance(family, str):
+        return None
+    module = _NATIVE_MODULE_NAMES.get(family, family)
+    if (cls.__name__ != _LINEAR_HEAD_CLASSES.get(family)
+            or cls.__module__ != f"transformers.models.{module}.modeling_{module}"):
+        return None
+    head = model.get_output_embeddings()
+    if type(head) is not torch.nn.Linear:
+        return None
+    if family in _FP32_OUTPUT_CASTS and head.weight.dtype == torch.float64:
+        return None
+    return head, model.get_input_embeddings()
+
+
+def _lookup_embedding(embedding, torch):
+    cls = type(embedding)
+    # XGLM scales the result of the same lookup. A row absent from its
+    # token indices cannot affect the captured prefix through that lookup.
+    return cls is torch.nn.Embedding or (cls.__module__, cls.__name__) == (
+        "transformers.models.xglm.modeling_xglm", "XGLMScaledWordEmbedding"
+    )
 
 
 def _fallback(reason):
@@ -38,13 +117,11 @@ def _head_binding(runtime, torch):
     if runtime._backend == "torch-demo":
         head, embedding = model.head, model.embed
     else:
-        family = getattr(getattr(model, "config", None), "model_type", None)
-        cls = type(model)
-        if (family not in _LINEAR_HEAD_CLASSES or cls.__name__ != _LINEAR_HEAD_CLASSES[family]
-                or cls.__module__ != f"transformers.models.{family}.modeling_{family}"):
+        modules = _native_linear_head(model, torch)
+        if modules is None:
             return None, "unsupported_output_architecture"
-        head, embedding = model.get_output_embeddings(), model.get_input_embeddings()
-    if (type(head) is not torch.nn.Linear or type(embedding) is not torch.nn.Embedding
+        head, embedding = modules
+    if (type(head) is not torch.nn.Linear or not _lookup_embedding(embedding, torch)
             or "forward" in vars(head) or "forward" in vars(model)):
         return None, "unsupported_output_projection"
     weight = head.weight

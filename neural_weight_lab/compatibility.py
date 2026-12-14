@@ -25,7 +25,7 @@ INTEGER_DTYPES = {"BOOL", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64",
 # installed AutoModel mapping must also contain the family. It is not a claim
 # that every pretrained checkpoint or every optional kernel was validated.
 TEXT_CAUSAL_TYPES = frozenset({
-    "apertus", "arcee", "aria_text", "bamba", "biogpt", "bloom", "code_llama", "codegen",
+    "apertus", "arcee", "aria_text", "bamba", "biogpt", "bitnet", "bloom", "code_llama", "codegen",
     "cohere", "cohere2", "cpmant", "ctrl", "dbrx", "deepseek_v2", "deepseek_v3", "diffllama",
     "doge", "dots1", "ernie4_5", "ernie4_5_moe", "exaone4", "falcon", "falcon_h1", "falcon_mamba",
     "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text", "glm", "glm4", "glm4_moe",
@@ -38,10 +38,17 @@ TEXT_CAUSAL_TYPES = frozenset({
     "rwkv", "seed_oss", "smollm3", "stablelm", "starcoder2", "transfo-xl", "vaultgemma", "xglm",
     "xlstm", "zamba", "zamba2",
 })
-SYNTHETICALLY_TESTED_FAMILIES = (
-    "gpt2", "llama", "qwen2", "qwen3", "gemma2", "opt", "gpt_neox", "phi3",
-    "mixtral", "qwen2_moe", "qwen3_moe",
-)
+SYNTHETICALLY_TESTED_FAMILIES = frozenset({
+    "apertus", "arcee", "bamba", "bitnet", "bloom", "codegen", "cohere", "cohere2",
+    "ctrl", "deepseek_v2", "deepseek_v3", "diffllama", "ernie4_5", "exaone4", "falcon",
+    "falcon_h1", "falcon_mamba", "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text",
+    "glm", "glm4", "glm4_moe", "gpt2", "gpt_bigcode", "gpt_neo", "gpt_neox", "gpt_neox_japanese",
+    "gpt_oss", "gptj", "granite", "granitemoe", "granitemoehybrid", "granitemoeshared",
+    "jamba", "lfm2", "llama", "llama4_text", "mamba", "mamba2", "ministral", "mistral", "mixtral",
+    "modernbert-decoder", "mpt", "nemotron", "olmo", "olmo2", "olmo3", "olmoe", "open-llama",
+    "openai-gpt", "opt", "phi", "phi3", "qwen2", "qwen2_moe", "qwen3", "qwen3_moe", "qwen3_next",
+    "recurrent_gemma", "smollm3", "stablelm", "starcoder2", "vaultgemma", "xglm", "zamba", "zamba2",
+})
 EXECUTION_CAPABILITIES = [
     "predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize",
     "directional_sensitivity", "optimize_guarded", "resource_estimate",
@@ -196,7 +203,16 @@ def inspect_compatibility(runtime, *, max_tokens=512):
         elif not isinstance(family, str) or family not in TEXT_CAUSAL_TYPES:
             block("unsupported_architecture", "The checkpoint is not a recognized native text-only causal architecture.", "Use a supported native Transformers causal model. Custom remote model code is disabled.")
         if config.get("quantization_config") is not None or config.get("load_in_4bit") or config.get("load_in_8bit"):
-            block("quantized_execution", "Packed or configured quantized model execution is unsupported.", "Use an unquantized F16, BF16, F32 or F64 SafeTensors checkpoint with matching configuration.")
+            block("quantized_execution", "Packed or configured quantized model execution is unsupported.", "Open Convert models to check support for this packing, or use a standalone floating-point checkpoint.")
+        integer_weights = [name for name, meta in runtime._tensor_meta.items()
+                           if name.endswith(".weight") and meta["dtype"] in INTEGER_DTYPES]
+        if integer_weights:
+            block("integer_weight_storage", f"{integer_weights[0]} stores integer or packed data.",
+                  "Open a standalone checkpoint with floating-point weights.")
+        adapter_path = runtime.directory / "adapter_config.json"
+        if adapter_path.exists() or adapter_path.is_symlink():
+            block("adapter_checkpoint", "Automatic adapter and base-model resolution are disabled.",
+                  "Provide a standalone checkpoint with any desired adapter merged and saved separately.")
         if not dependencies["transformers"]["installed"]:
             block("missing_transformers", "Transformers is not installed.", "Install the research extra to execute a local Hugging Face causal model.")
         else:

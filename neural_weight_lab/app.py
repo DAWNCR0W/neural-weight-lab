@@ -197,7 +197,7 @@ class ExportInput(ModelContextInput):
     name: str = Field(min_length=1, max_length=96)
 
 
-class PredictInput(Input):
+class PredictInput(ModelContextInput):
     prompt: str = Field(max_length=8192)
     max_new_tokens: int = Field(default=32, ge=1, le=128)
 
@@ -525,6 +525,8 @@ def create_app(
                     lab.open(open_model)
             yield
         finally:
+            lab.import_jobs.close()
+            _app.state.hub_downloads.close()
             lab.jobs.close()
             with lab.lock:
                 if lab.workspace:
@@ -620,6 +622,9 @@ def create_app(
                 dirs.clear()
             else:
                 result.extend({"path": str((base / f).relative_to(lab.models_dir)), "name": f, "format": "SafeTensors"} for f in st_files[:200-len(result)])
+            ggufs = sorted(f for f in files if f.lower().endswith(".gguf") and not (base / f).is_symlink())
+            result.extend({"path": (base / f).relative_to(lab.models_dir).as_posix(), "name": f,
+                           "format": "GGUF", "kind": "gguf"} for f in ggufs[:200-len(result)])
         return {"models": result, "models_dir": str(lab.models_dir)}
 
     @app.post("/api/models/check")
@@ -768,8 +773,10 @@ def create_app(
 
     def research(kind: str, payload: BaseModel, function, *args, **kwargs):
         with lab.idle():
+            if isinstance(payload, ModelContextInput):
+                lab.check_model_context(payload.model_context())
             result = function(lab.require_runtime(), *args, **kwargs)
-            record = lab.record(kind, payload.model_dump(), result)
+            record = lab.record(kind, payload.model_dump(exclude={"session_id", "revision"}), result)
             return {**result, "experiment_id": record["id"]}
 
     @app.post("/api/predict")
@@ -861,7 +868,14 @@ def create_app(
             raise FileNotFoundError("Weight snapshot was not found.")
         return FileResponse(path, media_type="application/json", filename=f"weight-state-{snapshot_id[:12]}.json")
 
+    from .assistant_api import register_assistant_routes
+    from .hub_api import register_hub_routes
+    from .import_api import register_import_routes
     from .studio_api import register_studio_routes
+
+    register_assistant_routes(app, lab)
+    register_hub_routes(app, lab)
+    lab.import_jobs = register_import_routes(app, lab)
     register_studio_routes(app, lab, manual_metadata_guard)
 
     from .research_api import register_research_routes

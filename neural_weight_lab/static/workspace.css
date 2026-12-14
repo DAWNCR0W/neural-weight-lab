@@ -1,0 +1,45 @@
+/* The first screen has one primary action. Advanced experiments share a drawer. */
+.more-nav { border:0; padding:0; margin:6px 0; background:transparent }
+.more-nav summary { display:flex; align-items:center; gap:12px; cursor:pointer; font-weight:500;
+  color:var(--muted); min-height:44px; padding:12px; font-size:var(--body); border-radius:var(--curve) }
+.more-nav summary::-webkit-details-marker { display:none }
+.more-nav summary .icon:last-child { margin-left:auto }
+.more-nav[open] summary .icon:last-child { transform:rotate(90deg) }
+.more-nav summary:hover { color:var(--text); background:var(--bg) }
+.more-nav .nav-button { padding-left:24px; min-height:38px; padding-block:8px }
+.nav-button[data-tab=studio], .nav-button[data-tab=experiments] { margin-top:16px }
+.side-nav .nav-button:disabled { opacity:.55 }
+.welcome-start { max-width:none; margin:12px 0 26px; word-break:keep-all; overflow-wrap:anywhere }
+.welcome-start h1 { letter-spacing:-.035em }
+.demo-launch { padding:clamp(18px,3vw,36px); margin:24px 0 12px; gap:24px }
+.demo-launch .demo-sentence { flex:0 1 auto; font:600 clamp(20px,2.2vw,30px)/1.25 var(--mono);
+  display:flex; flex-wrap:wrap; align-items:center; gap:.45em; color:var(--muted) }
+.demo-sentence b { color:var(--text) }
+.demo-sentence strong { font-weight:650; color:var(--positive); padding:.28em .45em;
+  border:1px solid var(--positive); border-radius:var(--curve) }
+.demo-sentence .icon { width:1em; height:1em }
+.model-sources { display:flex; gap:10px; flex-wrap:wrap }
+.model-sources button,.demo-launch button { min-height:46px; white-space:normal; text-align:left }
+.primary-task { border-top:1px solid var(--line) }
+.start-copy h2 { font-size:clamp(21px,2vw,28px); max-width:22ch; text-wrap:balance; word-break:keep-all }
+.start-copy p { line-height:1.6; word-break:keep-all }
+.start-copy .ws-cta { margin:0 0 12px }
+#ws-root .ws-toolbar { display:flex; align-items:center; justify-content:space-between; margin:14px 0; gap:12px; flex-wrap:wrap }
+#ws-root .ws-picker[open] { width:100% }
+#ws-root .ws-picker summary { display:inline-flex; align-items:center; gap:7px; font-size:var(--body); color:var(--accent); min-height:32px; font-weight:550 }
+#ws-root .ws-picker summary::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:-3px 4px 0 2px }
+#ws-root .ws-picker[open] summary::after { transform:rotate(225deg); margin-top:3px }
+#ws-root .ws-coordinate { font:500 13px/1.5 var(--mono); color:var(--accent); overflow-wrap:anywhere }
+#ws-root .ws-editor>p { font-size:var(--body-lg); line-height:1.5; text-wrap:pretty }
+#ws-root .ws-output .ws-method { color:var(--positive) }
+#ws-root .ws-slider { cursor:ew-resize }
+#ws-root .ws-editline input { font-variant-numeric:tabular-nums }
+@media(max-width:600px) {
+  .demo-launch { gap:14px }
+  .demo-launch button,.model-sources button { width:100% }
+  .demo-launch .demo-sentence { font-size:22px }
+  #ws-root .ws-toolbar { gap:4px }
+  #ws-root .ws-coordinate { font-size:12px }
+  #ws-root .ws-title { row-gap:4px }
+  #ws-root .ws-title h1 { font-size:var(--heading) }
+}

@@ -7,7 +7,9 @@ include .github/workflows/runtime-reference-v09.yml
 include .github/workflows/publish-v09-reference.yml
 include .github/workflows/browser.yml
 recursive-include docs *.md
-recursive-include docs/images *.png
+recursive-include docs/images *.png *.svg *.gif *.mp4
+recursive-include skills *.md *.yaml
+include CONTRIBUTING.md SECURITY.md
 recursive-include docs/evidence *.json
 recursive-include examples *.py *.jsonl *.json
 recursive-include scripts *.py
@@ -18,6 +20,7 @@ include tests/ui/smoke.mjs
 include tests/ui/atlas-smoke.mjs
 include tests/ui/exact-smoke.mjs
 include tests/ui/studio-smoke.mjs
+include tests/ui/assistant-smoke.mjs
 include tests/ui/research-usability.mjs
 include tests/ui/make_external_sae.py
 include tests/ui/make_chat_model.py

@@ -159,7 +159,7 @@ main()
     return response;
   };
   window.document.write((await fs.readFile(path.join(root,'neural_weight_lab/static/index.html'),'utf8')).replace(/<script[^>]*>[\s\S]*?<\/script>/g,''));
-  for (const filename of ['workflows.js','research-examples.js','evaluation-ui.js','research.js','influence.js','atlas-analysis.js','atlas.js','studio-ko.js','studio.js','app.js']) window.eval(await fs.readFile(path.join(root,'neural_weight_lab/static',filename),'utf8'));
+  for (const filename of ['workflows.js','research-examples.js','evaluation-ui.js','research.js','influence.js','atlas-analysis.js','atlas.js','studio-ko.js','studio.js','library.js','convert.js','assistant.js','app.js']) window.eval(await fs.readFile(path.join(root,'neural_weight_lab/static',filename),'utf8'));
   await waitUntil(() => $('.task-grid'), 'workspace');
   click('[data-tab="explorer"]');await idle();
   assert.equal($('#expert-layer'),null);

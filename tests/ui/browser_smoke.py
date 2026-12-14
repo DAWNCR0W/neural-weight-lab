@@ -98,7 +98,10 @@ def main():
                     menu = page.locator(".menu-toggle")
                     if menu.is_visible():
                         menu.click()
-                    page.locator(f'.side-nav [data-tab="{tab}"]').click()
+                    item = page.locator(f'.side-nav [data-tab="{tab}"]')
+                    if not item.is_visible():
+                        page.locator(".more-nav summary").click()
+                    item.click()
                     idle()
                     assert page.locator("#main").evaluate("element => element === document.activeElement")
 
@@ -135,6 +138,26 @@ def main():
                 page.locator(".task-grid").wait_for()
                 page.get_by_role("button", name="Use dark theme").click()
                 checks.append("The selected theme survives reload and can be changed back")
+                navigate("library")
+                page.locator("#library-local").click()
+                page.locator("#library-open-path").wait_for()
+                page.locator("#library-hub").click()
+                page.locator("#library-query").wait_for()
+                navigate("convert")
+                page.locator("#convert-source").wait_for()
+                navigate("studio")
+                page.locator("#ws-run").click()
+                page.locator("#ws-apply:enabled").wait_for()
+                page.locator(".ws-picker summary").click()
+                assert page.locator(".ws-candidate").first.is_visible()
+                page.locator("[data-ws=ai-explain]").click()
+                page.locator("#na-model").wait_for()
+                page.locator("[data-na=preview]").click()
+                page.locator("[data-na=send]").wait_for()
+                page.keyboard.press("Escape")
+                assert not page.locator("#nwl-assistant").is_visible()
+                assert api("/patch")["edits"] == []
+                checks.append("Local library, offline converter, Studio trace and assistant preview leave the model intact")
                 navigate("explorer")
                 assert page.locator("#expert-choice").count() == 0
                 assert "Dense model" in page.locator("#expert-browser").inner_text()
@@ -192,7 +215,7 @@ def main():
                 checks.append("The real generated-answer comparison renders paired answers and termination details")
                 for width in [1440, 768, 390, 320]:
                     page.set_viewport_size({"width": width, "height": 1000})
-                    for tab in ["start", "explorer", "compare", "edit", "research", "experiments", "history"]:
+                    for tab in ["start", "library", "convert", "studio", "explorer", "compare", "edit", "research", "experiments", "history"]:
                         navigate(tab)
                         if tab == "compare":
                             page.locator("#research-result .answer-review > summary").click()
