@@ -174,7 +174,7 @@ Gemma Scope, JumpReLU, gated SAE, Top-K and ambiguous legacy configurations are 
 | Module output | A `[1, sequence, features]` tensor or the first tensor in a plain tuple/list |
 | Module calls | Exactly once per forward pass |
 | Entire output | At most 4,194,304 elements |
-| Feature width | At most 4,096 |
+| Feature width | At most 32,768 (subject to the activation and dictionary element budgets) |
 | Patching positions | At most 64, prompt positions only |
 | Contrastive examples | At most 64 total; both labels required in each split |
 | Contrastive candidates | At most 16 |

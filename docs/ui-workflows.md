@@ -1,7 +1,7 @@
 # Task-oriented web workflows
 
 The development interface keeps weight editing and research in one local workspace. Its
-primary routes are **Start**, **Weights**, **Compare effects**, and **Guided edit**.
+primary routes are **Start**, **Weights**, **Influence map**, **Compare effects**, and **Guided edit**.
 Specialized protocols remain available in **Advanced tools**. **Saved results**
 and **Export and history** retain the evidence and reversible changes.
 
@@ -25,6 +25,14 @@ If a different tab changes the workspace first, the server rejects the stale
 request. Reload the workspace and review the active model before trying again.
 A reload can discard unsent form drafts. Older API clients can omit the context.
 This remains a single-user workspace.
+
+**Influence map** can start with the selected cell or with examples. Choose
+**Find weights** to screen projections or **Inspect weights** to test cells.
+Choose **Open in Weights** to navigate to a measured coordinate. Open a prompt
+to compare the original and temporary output, then select **Increase** or
+**Decrease** to see whether the effect reverses. **Search saved** finds
+recorded coordinates across sessions. Use [the guide](influence.md) to
+interpret group summaries, discovery scores and pair interactions.
 
 **Compare effects** keeps original and edited outputs next to each other.
 Filter the review by changed output, improvement, regression or missing

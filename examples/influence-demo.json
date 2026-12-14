@@ -1,0 +1,12 @@
+{
+  "examples": [
+    {"prompt": "1 + 1 = ", "target": "2", "group": "repeated addition", "split": "discover"},
+    {"prompt": "3 + 3 = ", "target": "6", "group": "repeated addition", "split": "discover"},
+    {"prompt": "hello ", "target": "w", "group": "greeting", "split": "control"},
+    {"prompt": "2 + 2 = ", "target": "4", "group": "repeated addition", "split": "holdout"}
+  ],
+  "top_k": 4,
+  "fraction": 0.1,
+  "pairs": 1,
+  "generation_tokens": 4
+}

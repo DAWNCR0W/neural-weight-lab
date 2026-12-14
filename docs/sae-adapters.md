@@ -121,7 +121,7 @@ API jobs retain `committed: true`, the artifact ID and its directory if subseque
 |---|---:|
 | Source JSON | 1 MiB |
 | Source/converted SafeTensors file | 256 MiB each |
-| Input width | 4,096 |
+| Input width | 32,768, subject to the dictionary and activation budgets |
 | Dictionary features | 65,536 |
 | Encoder matrix coordinates | 32,000,000 |
 | Existing evaluation sample limit | 64 |

@@ -13,7 +13,12 @@ from functools import lru_cache
 
 SCHEMA = "nwl-model-compatibility-v1"
 MAX_CONFIG_BYTES = 1_048_576
-FLOAT_DTYPES = {"F16", "BF16", "F32", "F64", "float16", "bfloat16", "float32", "float64"}
+_FLOAT_STORAGE_NAMES = {
+    "F16": "float16", "BF16": "bfloat16", "F32": "float32", "F64": "float64",
+    "float16": "float16", "bfloat16": "bfloat16", "float32": "float32", "float64": "float64",
+}
+FLOAT_DTYPES = set(_FLOAT_STORAGE_NAMES)
+EXECUTION_DTYPE_BYTES = {"float16": 2, "bfloat16": 2, "float32": 4, "float64": 8}
 INTEGER_DTYPES = {"BOOL", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64",
                   "bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"}
 # This eligibility list describes text-only, decoder execution paths. The
@@ -88,6 +93,21 @@ def runtime_parameter_limit():
     return value
 
 
+def execution_dtype(storage_dtypes, mode):
+    """Resolve execution precision from actual stored dtypes without Torch."""
+    floating = {_FLOAT_STORAGE_NAMES[value] for value in storage_dtypes if value in FLOAT_DTYPES}
+    if mode == "reference":
+        return "float64" if "float64" in floating else "float32"
+    if mode != "native":
+        raise ValueError("NWL_EXECUTION_DTYPE must be reference or native.")
+    if len(floating) != 1:
+        listed = ", ".join(sorted(floating)) or "none"
+        raise ValueError(
+            f"NWL_EXECUTION_DTYPE=native requires one uniform floating-point storage dtype; found {listed}."
+        )
+    return next(iter(floating))
+
+
 def model_context_limit(config):
     """Use explicit positive limits, never a tokenizer's huge sentinel value."""
     values = [config.get(key) for key in ("max_position_embeddings", "n_positions", "max_seq_len", "seq_length", "n_ctx")]
@@ -112,7 +132,8 @@ def inspect_compatibility(runtime, *, max_tokens=512):
         "backend": None, "model_type": "checkpoint-only", "architectures": [], "demo": False,
         "parameters": summary["parameters"], "revision": summary["revision"],
         "storage_dtypes": sorted({meta["dtype"] for meta in runtime._tensor_meta.values()}),
-        "compute_dtype": runtime._execution_dtype_name, "dependencies": dependencies,
+        "compute_dtype": runtime._execution_dtype_name, "execution_precision": runtime._execution_precision,
+        "dependencies": dependencies,
         "blockers": blockers, "warnings": warnings, "capabilities": ["decompose"],
         "context": {"model_limit": None, "runtime_limit": max_tokens, "effective_limit": max_tokens},
         "device": None, "resources": None, "execution_check": None,
@@ -216,28 +237,39 @@ def inspect_compatibility(runtime, *, max_tokens=512):
         if limit is None:
             warn("unknown_context", "The configuration has no recognized positive context limit; the application token cap still applies.")
         warn("raw_text", "Inputs are raw text. Chat templates and instruction formatting are not added automatically; prompt and target are tokenized separately.")
-        warn("reference_precision", "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype.")
+        if runtime._execution_precision == "reference":
+            warn("reference_precision", "Floating checkpoint tensors execute in float32, or float64 when any source tensor is F64. Editing still rounds to each tensor's stored dtype.")
     else:
         block("missing_config", "Inference needs nwl_model.json or a local Hugging Face config.json and tokenizer.", "Open a complete supported local model directory or start the offline demo.")
     unsupported = set(result["storage_dtypes"]) - FLOAT_DTYPES - INTEGER_DTYPES
     if unsupported:
         block("unsupported_dtype", "Unsupported execution storage dtype: " + ", ".join(sorted(unsupported)), "Use supported unquantized floating-point tensors. Inspection availability depends on the tensor format.")
+    if runtime._execution_dtype_error:
+        block("invalid_execution_precision", runtime._execution_dtype_error,
+              "Restart with NWL_EXECUTION_DTYPE=reference, or use native with a uniform floating-point checkpoint.")
+    elif runtime._execution_precision == "native":
+        warn("native_precision", f"Native execution keeps stored floating-point parameters in {runtime._execution_dtype_name}. "
+             "Operators can accumulate at a different precision. Run the execution check on the intended device.")
     try:
         limit = runtime_parameter_limit()
         if summary["parameters"] > limit:
             block("parameter_limit", f"Runtime limit is {limit:,} parameters; this checkpoint stores {summary['parameters']:,} scalar values.", "Use a smaller model or set --max-runtime-parameters / NWL_MAX_RUNTIME_PARAMETERS only with sufficient measured memory capacity.")
-        resources = runtime.resource_estimate()
-        result["resources"], result["device"] = resources, resources["device"]
-        if not resources["within_configured_budget"]:
-            block("memory_budget", "Known model buffers exceed NWL_MEMORY_BUDGET_MB.", "Use a smaller model or set --memory-budget-mb / NWL_MEMORY_BUDGET_MB with additional allowance for activations and loading temporaries.")
-        if resources["cuda"] and not resources["cuda"]["available"]:
-            block("device_unavailable", resources["cuda"]["reason"], "Use --device cpu / NWL_DEVICE=cpu or a working CUDA device.")
+        if runtime._execution_dtype_error is None:
+            resources = runtime.resource_estimate()
+            result["resources"], result["device"] = resources, resources["device"]
+            if not resources["within_configured_budget"]:
+                block("memory_budget", "Known model buffers exceed NWL_MEMORY_BUDGET_MB.", "Use a smaller model or set --memory-budget-mb / NWL_MEMORY_BUDGET_MB with additional allowance for activations and loading temporaries.")
+            if resources["cuda"] and not resources["cuda"]["available"]:
+                block("device_unavailable", resources["cuda"]["reason"], "Use --device cpu / NWL_DEVICE=cpu or a working CUDA device.")
         if result["device"] == "mps" and dependencies["torch"]["installed"]:
             import torch
             if not getattr(torch.backends, "mps", None) or not torch.backends.mps.is_available():
                 block("device_unavailable", "MPS is unavailable in this PyTorch installation or device environment.", "Use --device cpu / NWL_DEVICE=cpu or a working MPS device.")
             elif runtime._execution_dtype_name == "float64":
                 block("unsupported_device_dtype", "MPS does not support this runtime's float64 execution policy.", "Use NWL_DEVICE=cpu for an F64 checkpoint.")
+            elif runtime._execution_dtype_name == "bfloat16" and not torch.backends.mps.is_macos_or_newer(14, 0):
+                block("unsupported_device_dtype", "MPS bfloat16 execution requires macOS 14 or later.",
+                      "Use NWL_DEVICE=cpu or restart with NWL_EXECUTION_DTYPE=reference.")
     except (ValueError, OSError, RuntimeError, AssertionError) as exc:
         block("invalid_resources", str(exc), "Correct the device, parameter limit or memory budget configuration and retry.")
     loaded = runtime.model is not None and runtime._loaded_revision == runtime.revision

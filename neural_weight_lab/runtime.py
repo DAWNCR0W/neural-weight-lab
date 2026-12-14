@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .compatibility import EXECUTION_DTYPE_BYTES, FLOAT_DTYPES, execution_dtype
 from .tensors import (
     _declared_tokenizer_assets, _named_chat_template_assets,
     _hash_declared_tokenizer_asset, _read_named_chat_template,
@@ -185,7 +186,15 @@ class ResearchRuntime:
         self._initial_chat_template_assets_error = self._chat_template_assets_error
         self._initial_tokenizer_assets_error = self._tokenizer_assets_error
         self._metadata_hashes = None
-        self._execution_dtype_name = "float64" if any(x["dtype"] in {"F64", "float64"} for x in self._tensor_meta.values()) else "float32"
+        self._execution_precision = os.getenv("NWL_EXECUTION_DTYPE", "reference")
+        self._execution_dtype_error = None
+        try:
+            self._execution_dtype_name = execution_dtype(
+                (item["dtype"] for item in self._tensor_meta.values()), self._execution_precision
+            )
+        except ValueError as exc:
+            self._execution_dtype_name = None
+            self._execution_dtype_error = str(exc)
 
     def _metadata_signature(self):
         names = {"nwl_model.json", "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
@@ -245,10 +254,16 @@ class ResearchRuntime:
                 entries.append({"name": name, "bytes": signature[2], "sha256": declared_digest or digest.hexdigest()})
             self._check_provenance()
             self._metadata_hashes = entries
+        precision_policy = (
+            "Native execution uses the uniform floating-point checkpoint storage dtype. Individual operators may accumulate in a different dtype."
+            if self._execution_precision == "native" else
+            "Reference execution uses float32, or float64 when a source tensor is F64."
+        )
         return {"backend": self._backend or self.info().get("backend"), "compute_dtype": self._execution_dtype_name,
+                "execution_precision": self._execution_precision,
                 "device": str(getattr(self, "_device", os.getenv("NWL_DEVICE", "auto"))), "metadata": self._metadata_hashes,
                 "tokenization": "Character IDs for the demo; prompt and target encoded separately for Hugging Face.",
-                "precision_policy": "Reference execution uses float32, or float64 when a source tensor is F64. Proposed values are rounded to each checkpoint tensor's storage dtype.",
+                "precision_policy": precision_policy + " Proposed values are rounded to each checkpoint tensor's storage dtype.",
                 "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
                 "checkpoint_binding": {"renamed_parameters": sum(a != b for a, b in self._checkpoint_name_map.items() if a not in self._derived_buffers),
                                        "validated_derived_buffers": sorted(self._derived_buffers),
@@ -266,7 +281,7 @@ class ResearchRuntime:
     def info(self):
         report = self.compatibility()
         result = {key: report[key] for key in ("available", "backend", "model_type", "parameters", "capabilities",
-                                               "revision", "compute_dtype", "demo", "status")}
+                                               "revision", "compute_dtype", "execution_precision", "demo", "status")}
         result.update(score_name=SCORE_NAME, compatibility=report,
                       limitations=[item["message"] for item in report["warnings"]])
         if report["blockers"]:
@@ -370,7 +385,7 @@ class ResearchRuntime:
                                                               trust_remote_code=False, **tokenizer_files)
                 self._check_provenance()
                 model, loading = AutoModelForCausalLM.from_pretrained(str(self.directory), local_files_only=True, trust_remote_code=False,
-                                                                     use_safetensors=True, torch_dtype=execution_dtype, output_loading_info=True, return_dict=True)
+                                                                     use_safetensors=True, dtype=execution_dtype, output_loading_info=True, return_dict=True)
                 if loading.get("missing_keys") or loading.get("mismatched_keys") or loading.get("error_msgs"):
                     raise ValueError("Local checkpoint is incomplete or incompatible with its model architecture; randomly initialized replacements are not allowed")
                 self.model = model.to(device)
@@ -391,6 +406,12 @@ class ResearchRuntime:
             for name, meta in self._tensor_meta.items():
                 if tuple(meta["shape"]) != tuple(state[name].shape):
                     raise ValueError(f"Model shape mismatch for {name}")
+                if (self._execution_precision == "native" and meta["dtype"] in FLOAT_DTYPES
+                        and state[name].dtype != getattr(torch, self._execution_dtype_name)):
+                    raise ValueError(
+                        f"The installed architecture loaded {name} in {state[name].dtype} instead of "
+                        f"{self._execution_dtype_name}. Restart with NWL_EXECUTION_DTYPE=reference."
+                    )
             # Every executable parameter must be sourced from this workspace,
             # not from a neighboring checkpoint that HF happened to load.
             # Tied aliases may legitimately be deduplicated by SafeTensors.
@@ -434,6 +455,10 @@ class ResearchRuntime:
         torch = _torch()
         contiguous = target.is_contiguous()
         flat = target.view(-1) if contiguous else None
+        compare_as = None
+        if (self._execution_precision == "native" and contiguous and target.device.type == "cpu"
+                and target.dtype in {torch.float16, torch.bfloat16}):
+            compare_as = torch.int16
         for start, values in self.workspace.iter_tensor_chunks(name, chunk_elements=MAX_SYNC_CHUNK_ELEMENTS):
             self._cancel(cancel_check)
             if self.revision != revision:
@@ -457,7 +482,11 @@ class ResearchRuntime:
                 if not torch.equal(source, current):
                     raise ValueError(f"Tied checkpoint tensors disagree: {previous_alias} and {name}. Update both consistently before running experiments.")
             elif contiguous:
-                current.copy_(source)
+                # Keep unchanged native CPU pages file-backed when the loader
+                # used a private SafeTensors mapping. Compare storage bits so
+                # the synchronization also respects signed zeros.
+                if compare_as is None or not torch.equal(source.contiguous().view(compare_as), current.view(compare_as)):
+                    current.copy_(source)
             else:
                 target[key] = source
             # Do not retain previous transfer/index arrays while constructing
@@ -518,6 +547,8 @@ class ResearchRuntime:
         validation rows; architecture-dependent activations remain unknown.
         """
         self._check_provenance()
+        if self._execution_dtype_error:
+            raise ValueError(self._execution_dtype_error)
         summary = self.workspace.summary()
         if analysis not in {"inference", "gradient", "directional", "guarded"}:
             raise ValueError("analysis must be inference, gradient, directional, or guarded")
@@ -527,11 +558,10 @@ class ResearchRuntime:
             raise ValueError("Select a tensor for an analysis memory estimate")
         if type(selected_parameters) is not int or not 1 <= selected_parameters <= MAX_DIRECTION_COORDINATES:
             raise ValueError(f"selected_parameters must be between 1 and {MAX_DIRECTION_COORDINATES}")
-        itemsize = 8 if self._execution_dtype_name == "float64" else 4
+        itemsize = EXECUTION_DTYPE_BYTES[self._execution_dtype_name]
         # Integer/bool buffers retain their stored dtype; float parameters use
-        # the runtime's explicitly declared reference precision.
-        float_types = {"F16", "BF16", "F32", "F64", "float16", "bfloat16", "float32", "float64"}
-        sizes = {name: int(meta["count"]) * itemsize if meta["dtype"] in float_types else int(meta["bytes"])
+        # the runtime's declared storage or reference precision.
+        sizes = {name: int(meta["count"]) * itemsize if meta["dtype"] in FLOAT_DTYPES else int(meta["bytes"])
                  for name, meta in self._tensor_meta.items()}
         model_bytes = sum(sizes.values())
         selected_bytes = sizes.get(tensor, 0)
@@ -579,6 +609,7 @@ class ResearchRuntime:
         return {"revision": self.revision, "analysis": analysis, "tensor": tensor,
                 "checkpoint_bytes": summary["bytes"], "checkpoint_parameters": summary["parameters"],
                 "compute_dtype": self._execution_dtype_name, "device": device, "model_loaded": self.model is not None,
+                "execution_precision": self._execution_precision,
                 "estimated_parameter_bytes": model_bytes, "largest_tensor_runtime_bytes": max(sizes.values(), default=0),
                 "estimated_analysis_buffer_bytes": buffers, "estimated_sync_buffer_bytes": sync_buffers,
                 "sync_chunk_elements": MAX_SYNC_CHUNK_ELEMENTS, "estimated_known_bytes": required,
@@ -890,7 +921,10 @@ class ResearchRuntime:
         parameter = self._parameter(tensor)
         if type(top_k) is not int or not 1 <= top_k <= 128:
             raise ValueError("top_k must be between 1 and 128")
-        gradient = self._gradient(examples, parameter).cpu().numpy()
+        gradient = self._gradient(examples, parameter).cpu()
+        if gradient.dtype == _torch().bfloat16:
+            gradient = gradient.float()
+        gradient = gradient.numpy()
         flat = gradient.reshape(-1)
         count = min(top_k, flat.size)
         selected = np.argsort(-np.abs(flat), kind="stable")[:count]

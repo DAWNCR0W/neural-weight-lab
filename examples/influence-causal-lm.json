@@ -1,0 +1,13 @@
+{
+  "examples": [
+    {"prompt": "The sum of 17 and 8 is", "target": " 25", "group": "addition", "split": "discover"},
+    {"prompt": "14 + 5 =", "target": " 19", "group": "addition", "split": "discover"},
+    {"prompt": "The capital of Japan is", "target": " Tokyo", "group": "geography", "split": "control"},
+    {"prompt": "Add twenty-one to twelve. The result is", "target": " 33", "group": "addition", "split": "holdout"},
+    {"prompt": "The sum of 7 and 24 is", "target": " 31", "group": "addition", "split": "holdout"}
+  ],
+  "top_k": 3,
+  "fraction": 0.1,
+  "pairs": 1,
+  "generation_tokens": 0
+}

@@ -13,6 +13,8 @@ from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, ValidationError
 
+from .influence import InfluenceRequest
+
 
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -182,7 +184,7 @@ class CertificateInput(Input):
     epsilon: FiniteFloat = Field(default=0.01, ge=0, le=1)
 
 
-MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
+MODELS = {"influence": InfluenceRequest, "benchmark": BenchmarkInput, "directional": DirectionalInput,
           "guarded_optimize": GuardedInput, "activation_patch": ActivationPatchInput,
           "profile": ProfileInput, "sae_train": SAETrainInput, "sae_evaluate": SAEEvaluateInput,
           "certificate": CertificateInput, "multiple_choice": MultipleChoiceInput,
@@ -191,12 +193,12 @@ MODELS = {"benchmark": BenchmarkInput, "directional": DirectionalInput,
           "framework_alignment": FrameworkAlignmentInput, "runtime_check": RuntimeCheckInput,
           "evaluation_suite": EvaluationSuiteInput}
 
-COMPLETE_EVIDENCE_KINDS = {"replication", "semantic_validate", "framework_alignment", "runtime_check",
+COMPLETE_EVIDENCE_KINDS = {"influence", "replication", "semantic_validate", "framework_alignment", "runtime_check",
                            "benchmark", "evaluation_suite"}
 
 
 class JobInput(Input):
-    kind: Literal["benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
+    kind: Literal["influence", "benchmark", "directional", "guarded_optimize", "activation_patch", "profile", "sae_train", "sae_evaluate", "certificate", "multiple_choice", "campaign", "sae_import", "replication", "semantic_validate", "framework_alignment", "runtime_check", "evaluation_suite"]
     payload: dict[str, Any]
     session_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     revision: int = Field(ge=0)
@@ -383,6 +385,9 @@ def register_research_routes(app, lab):
     def run(kind, payload, check_cancel):
         runtime = lab.require_runtime()
         values = payload.model_dump()
+        if kind == "influence":
+            from .influence import run_influence
+            return run_influence(runtime, payload, cancel_check=check_cancel)
         if kind == "runtime_check":
             return runtime.verify(cancel_check=check_cancel)
         if kind == "benchmark":
@@ -567,6 +572,12 @@ def register_research_routes(app, lab):
                 return {**result, "experiment_id": record["id"]}
 
         return lab.jobs.submit(data.kind, data.session_id, data.revision, runner)
+
+    @app.get("/api/influence/history")
+    def influence_history(query: str = Query(default="", max_length=256),
+                          limit: int = Query(default=30, ge=1, le=100), current_only: bool = False):
+        from .influence_history import search_history
+        return search_history(lab, query, limit=limit, current_only=current_only)
 
     @app.get("/api/jobs")
     async def jobs():
