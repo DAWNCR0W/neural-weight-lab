@@ -120,6 +120,13 @@ def check_weight_navigation(browser, origin, report, errors):
 
         page.keyboard.press("Control+k")
         expect(search).to_be_focused()
+        fields = page.evaluate("""() => {
+            document.querySelector('#nwl-finder').close();
+            document.querySelector('.sidebar [data-action=quick-find]').click();
+            return document.querySelectorAll('#nwl-find-input').length;
+        }""")
+        assert fields == 1, "Reopening search before the close event must leave one input"
+        expect(search).to_be_focused()
         search.fill("head.weight[999, 1]")
         expect(page.locator("#nwl-matches li")).to_have_count(0)
         search.fill("head.weight[13, 1]")

@@ -71,6 +71,9 @@ window.NWLFind = function ({state, icon, esc, entries, visit}) {
   }
   function open() {
     if(!state.server || state.busy || document.querySelector('dialog[open]'))return;
+    // The native close event runs later. A second shortcut in the same
+    // frame must not leave two search boxes with identical IDs.
+    dialog?.remove();
     dialog=document.createElement('dialog');
     dialog.id='nwl-finder';
     dialog.setAttribute('aria-labelledby','nwl-find-title');
