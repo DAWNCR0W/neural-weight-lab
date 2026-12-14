@@ -291,6 +291,17 @@ export async function checkPreciseAtlas({ $, api, click, input, submit, idle, wa
   await searchMeasuredPhrase('Show weights whose measured effects are opposite to the scan estimate', 'reverse', '0');
   await searchMeasuredPhrase('50% \uc774\uc0c1 \uac00\uc911\uce58\ub97c \uac10\uc18c\uc2dc\ucf30\uc744 \ub54c \uae09\uaca9\ud558\uac8c \ubcc0\ud558\ub294 \uac00\uc911\uce58', 'jump', '0.5');
   assert.equal($('#atlas-validation-fraction').value, '50');
+  const requestCount = uiRequests.length;
+  click('[data-atlas=new-prompts]');
+  await waitUntil(() => $('#impact-plan')?.textContent.includes(address), 'Prepare fresh examples for top matches');
+  const seenPrompts = new Set(scan.examples.map(row => row.prompt.trim()));
+  const split = i => $(`#impact-plan [data-part=split][data-row="${i}"]`)?.value;
+  assert.deepEqual([0,1,2,3,4].map(split), ['discover','holdout','control','discover','holdout']);
+  for (const i of [1,2,4]) {
+    const value = $(`#impact-plan [data-part=prompt][data-row="${i}"]`).value.trim();
+    assert.ok(value && !seenPrompts.has(value));
+  }
+  assert.equal(uiRequests.slice(requestCount).some(r => r.path === '/api/jobs' && r.method === 'POST'), false);
   assert.equal((await api('/state')).model.revision, initial.model.revision);
   assert.deepEqual((await api('/patch')).edits, []);
 }

@@ -60,7 +60,14 @@ or select another precision to study the difference explicitly.
    when the behavior matters outside the examples used to find the weight.
    Use **Verify top matches** to remove up to eight leading weights one at
    a time on the selected target and control examples. Check the measured
-   changes against the thresholds you used in the search.
+   changes against the thresholds you used in the search. **Test on new
+   prompts** opens a separate Influence map draft. It keeps discovery
+   examples separate from new holdout and control prompts. Review up to
+   four rows per group and split, filling in empty rows where no matching
+   preset remains. The workbench excludes matching prompt text and checks
+   token collisions before measuring. Influence map uses the server execution
+   precision, which may differ from the scan. Compare changes within the
+   same precision when assessing how well they carry over.
 3. Open a coordinate and choose **Measure this weight**. Expand **Measurement
    settings** to pick the completed inputs and set the reductions. The default
    measures 1%, 10%, 25%, 50%, 75% and 100%. The report shows the actual value

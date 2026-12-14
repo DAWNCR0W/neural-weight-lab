@@ -116,7 +116,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     }
   }
   function caseList(scan) {
-    return scan.examples.map(row => ({prompt: row.prompt, target: row.target, group: row.group}));
+    return scan.examples.slice(0,64).map(row => ({prompt: row.prompt, target: row.target, group: row.group}));
   }
   function budget(scan) {
     const inventory = data.inventory, required = scan?.bytes_per_example != null
@@ -420,9 +420,12 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
             ${Object.entries(data.results.preserve).map(([g,value]) => `${esc(g)} ≤ ${magnitude(value)}`).join(', ')}</p>` : ''}` : ''}</div>
       <div class="atlas-actions">${button('result-mode', browsing || roles ? 'Return to ranked weights' : 'Browse all weights', '', 'small')}
         ${verification ? button('verify-top', 'Verify top matches', busy() ? 'disabled' : '', 'small') : ''}
+        ${verification ? button('new-prompts', 'Test on new prompts', busy() ? 'disabled' : '', 'small') : ''}
       </div>
       ${verification ? `<p class="caption">Measure complete removal for ${count(verification.coordinates.length)} weights
-        across ${count(verification.example_indices.length)} target and preservation examples.</p>` : ''}
+        across ${count(verification.example_indices.length)} target and preservation examples.
+        To check whether those effects carry over, open a draft in Influence map with separate prompts.
+        Review the suggestions before running at the server precision (${esc(data.inventory?.execution_precision || 'default')}).</p>` : ''}
       ${browsing ? '<p class="caption">Coordinates follow their stored tensor order and include zero estimates. Direction filtering applies to ranked search.</p>' : ''}
       <div class="atlas-results" aria-busy="${data.searchPending}">
         ${visible.map((hit, i) => `<button type="button" class="atlas-result" data-atlas="result" data-index="${(browsing ? 0 : from) + i}"
@@ -646,7 +649,7 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
         data.handoff ? 'disabled' : '')}
         ${data.pinned.length === 2 ? button('dose-pair', 'Measure pair interaction', busy() ? 'disabled' : '', 'primary') : ''}
       </div>
-      <p class="caption">Joint measurement uses examples from ${esc(scanName(scan))}.
+      <p class="caption">Influence map uses ${scan.examples.length > 64 ? 'the first 64' : 'the'} examples from ${esc(scanName(scan))}.
         For a pair, compare removing both weights together with removing each one individually.</p>
     </div>`;
   }
@@ -1157,6 +1160,42 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
     if (!coordinates.length) return null;
     return {coordinates, example_indices, fractions: [1], precision: 'scan'};
   }
+  // Prompts used for ranking cannot establish that a weight behaves
+  // consistently outside that selection. Keep them out of the test rows.
+  function holdoutDraft(scan, results) {
+    const targets = list(results.targets), controls = Object.keys(results.preserve || {});
+    const normalize = text => text.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const seen = new Set(scan.examples.map(e => normalize(e.prompt)));
+    const candidates = list(data.inventory?.presets).flatMap(p => list(p.examples));
+    if (data.inventory?.demo) {
+      candidates.push({group:'Arithmetic',prompt:'2 + 2 =',target:' 4'},
+        {group:'Arithmetic',prompt:'1 + 2 =',target:' 3'},
+        {group:'Greeting',prompt:'hello w',target:'orld'});
+    }
+    const buckets = [];
+    for (const group of targets) {
+      const original = scan.completed.map(i => scan.examples[i]).filter(e => e.group === group);
+      buckets.push(original.map(e => ({...e, split:'discover'})));
+    }
+    for (const group of [...targets, ...controls]) {
+      const split = targets.includes(group) ? 'holdout' : 'control';
+      const rows = [];
+      for (const e of candidates) {
+        const prompt = normalize(e.prompt);
+        if (e.group !== group || !prompt || seen.has(prompt)) continue;
+        seen.add(prompt);
+        rows.push({...e, split});
+      }
+      buckets.push(rows.length ? rows : [{group, prompt:'', target:'', split}]);
+    }
+    // Reserve a slot per group and split before adding repeated prompts.
+    if (buckets.length > 64) throw new Error('Select fewer behaviors for the 64-example Influence map.');
+    const draft = [];
+    for (let i = 0; i < 4; i++) {
+      for (const rows of buckets) if (rows[i] && draft.length < 64) draft.push(rows[i]);
+    }
+    return draft;
+  }
   function measuredQuery(text) {
     const related = /estimat|predict|scan score|\ucd94\uc815|\uc608\uce21/i.test(text) && /measur|observ|actual|\uc2e4\uce21|\uce21\uc815/i.test(text);
     if (/oppos|disagre|diverg|\ubc18\ub300|\ubd88\uc77c\uce58/i.test(text) && related) return {filter: 'reverse'};
@@ -1344,6 +1383,13 @@ window.NWLAtlas = function ({state, api, esc, count, bytes, time, render, toast,
       }
       if (key === 'similar') return findSimilar();
       if (key === 'role-search') return roleSearch();
+      if (key === 'new-prompts') {
+        const selection = roleVerification();
+        if (selection) {
+          const draft = holdoutDraft(current.scan, current.results);
+          return await handoff(() => verify(selection.coordinates, draft));
+        }
+      }
       if (key === 'verify-top') {
         const payload = roleVerification();
         if (payload) return submitJob('atlas_dose', payload, {openFirstVerification: true});

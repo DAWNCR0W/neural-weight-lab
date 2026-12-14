@@ -432,7 +432,7 @@ window.NWLInfluence = function ({state,api,esc,count,bytes,time,render,toast,ico
     reset();
     s.mode='inspect';
     s.coords=coords.map(({tensor,indices})=>({tensor,indices:[...indices]}));
-    s.examples=examples.map(x=>({...x,split:'discover'}));
+    s.examples=examples.map(x=>({...x,split:x.split ?? 'discover'}));
     s.pairs=coords.length===2?1:0;
     s.generation_tokens=0;
   }
