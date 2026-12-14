@@ -31,7 +31,8 @@ export async function checkExact({ $, api, click, input, submit, idle, waitUntil
   await waitUntil(() => $('#exact-mode') && $('#atlas-new-scan') && !$('#atlas-new-scan').disabled,
     'Exact analysis is available beside estimates');
   click('#exact-mode');
-  await waitUntil(() => $('#exact-preset option[value="0"]'), 'Exact form loads presets');
+  await waitUntil(() => $('#exact-preset option[value="0"]') && $('#exact-start') && !$('#exact-start').disabled,
+    'Exact form is enabled once the library and presets have loaded');
   choose($, '#exact-preset', '0');
   assert.ok($('#exact-example-0-target').value, 'Presets load editable continuations');
   input('#exact-name', 'Exact demo coverage');
@@ -49,7 +50,8 @@ export async function checkExact({ $, api, click, input, submit, idle, waitUntil
   const details = await api(route);
   const head = details.tensors.find(tensor => tensor.tensor === 'head.weight');
   assert.ok(head, 'The checkpoint’s output tensor is part of exact coverage');
-  await waitUntil(() => $('#exact-scan')?.value === pilot.id && $('#exact-search'), 'Saved partial run can be searched');
+  await waitUntil(() => $('#exact-scan')?.value === pilot.id && $('#exact-search button[type=submit]') &&
+    !$('#exact-search button[type=submit]').disabled, 'Saved partial run can be searched');
   assert.match($('.exact-coverage').textContent, /Partial coverage/);
 
   choose($, '#exact-search-target', pilot.examples[0].group);

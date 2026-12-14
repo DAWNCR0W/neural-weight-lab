@@ -1,4 +1,6 @@
 """Check individualized zeroing with frozen prefixes and independent batch lanes."""
+import math
+
 import numpy as np
 import pytest
 
@@ -58,7 +60,10 @@ def _same_as_forward(runtime, name, offsets, tokens):
 
     def score():
         logits = forward(indices, len(target), None)
-        return logits.double().log_softmax(-1)[np.arange(len(target)), target].mean().item()
+        # Use the same accurately summed target metric as the independent
+        # intervention. Tensor.mean can round differently across CPU builds.
+        terms = logits.double().log_softmax(-1)[np.arange(len(target)), target]
+        return math.fsum(terms.tolist()) / len(target)
 
     with torch.no_grad():
         baseline = score()

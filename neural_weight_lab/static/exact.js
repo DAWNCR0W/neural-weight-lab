@@ -526,7 +526,7 @@ window.NWLExact = function ({state, api, esc, count, bytes, render, icon, openWe
         current.profile = null;
         current.targetAddress = {tensor: '', indices: ''};
         current.resume = {...runDefaults(), ...readRun(id)};
-      } else if (previous.completed !== saved.completed) {
+      } else if (previous.completed !== saved.completed || previous.checked !== saved.checked) {
         current.result = null;
       }
       current.scan = {...saved, rate: run?.rate ?? (saved.id === previous?.id ? previous?.rate : null),
