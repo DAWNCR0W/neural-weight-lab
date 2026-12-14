@@ -13,6 +13,11 @@ import sys
 
 DISALLOWED_SCRIPT = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af\u3040-\u30ff\u4e00-\u9fff]")
 LOCALIZED_READMES = {"README.md", "README.ko.md", "README.ja.md", "README.zh-CN.md", "README.es.md"}
+LOCALIZED_MEDIA = {
+    name
+    for locale in ("ko", "ja", "zh-CN", "es")
+    for name in (f"docs/images/banner-{locale}.svg", f"docs/evidence/qwen-week-{locale}.json")
+}
 LOCALIZED_CODE = re.compile(r"(?:neural_weight_lab/static/i18n[^/]*\.js|tests/ui/i18n[^/]*\.mjs)")
 
 
@@ -27,7 +32,7 @@ def main() -> int:
         name = encoded.decode("utf-8")
         if DISALLOWED_SCRIPT.search(name):
             violations.append(f"{name}: non-English path")
-        if name in LOCALIZED_READMES or LOCALIZED_CODE.fullmatch(name):
+        if name in LOCALIZED_READMES or name in LOCALIZED_MEDIA or LOCALIZED_CODE.fullmatch(name):
             continue
         path = root / name
         if not path.is_file():

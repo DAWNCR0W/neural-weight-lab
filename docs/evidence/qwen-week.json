@@ -1,0 +1,162 @@
+{
+  "model": "Qwen2.5-1.5B",
+  "sha256": {
+    "config.json": "0e8c8aa86468aba09c9d32157ff4bc2301c7e6c50e4398960425b2ea71e66f77",
+    "model.safetensors": "a961db72e75d52b18e6b0c9d379e51a26973b233385e0e127fdda7d648aec796",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+  },
+  "device": "cpu",
+  "execution_dtype": "reference",
+  "locale": "en",
+  "method": "full_model_replay",
+  "tensor": "model.embed_tokens.weight",
+  "indices": [
+    23,
+    222
+  ],
+  "current": 0.052978515625,
+  "value": 0.51171875,
+  "target_id": 23,
+  "contexts": [
+    {
+      "prompt": "1 week = ",
+      "top_changed": true,
+      "target_change": 0.3692157132329693,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.008480801969795778,
+          "log_probability": -4.769950261740087,
+          "rank": 8
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.5710506701857465,
+          "log_probability": -0.5602773338836415
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.3776965152027651,
+          "log_probability": -0.9736642756691032,
+          "rank": 1
+        },
+        "top": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.3776965152027651,
+          "log_probability": -0.9736642756691032
+        }
+      }
+    },
+    {
+      "prompt": "2 weeks = ",
+      "top_changed": false,
+      "target_change": -0.0021269106042366356,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.042076718955559346,
+          "log_probability": -3.1682606851810435,
+          "rank": 8
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.32013898485640363,
+          "log_probability": -1.139000049805067
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.03994980835132271,
+          "log_probability": -3.220131403994809,
+          "rank": 8
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.32084980065469826,
+          "log_probability": -1.1367821760895356
+        }
+      }
+    },
+    {
+      "prompt": "1 day = ",
+      "top_changed": false,
+      "target_change": -0.04338684501694186,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.10823618711177004,
+          "log_probability": -2.2234395219801772,
+          "rank": 2
+        },
+        "top": {
+          "token_id": 17,
+          "token": "2",
+          "probability": 0.6624164969735554,
+          "log_probability": -0.4118607713698258
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.06484934209482818,
+          "log_probability": -2.7356885133007802,
+          "rank": 3
+        },
+        "top": {
+          "token_id": 17,
+          "token": "2",
+          "probability": 0.6946449429762858,
+          "log_probability": -0.364354437373046
+        }
+      }
+    },
+    {
+      "prompt": "3 + 4 = ",
+      "top_changed": false,
+      "target_change": -0.017413438097395303,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.02779346335842387,
+          "log_probability": -3.5829544169251184,
+          "rank": 7
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.5254173777081368,
+          "log_probability": -0.6435623270813684
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.010380025261028568,
+          "log_probability": -4.567871967622253,
+          "rank": 10
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.534828261750968,
+          "log_probability": -0.6258095896925657
+        }
+      }
+    }
+  ]
+}

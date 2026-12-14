@@ -89,6 +89,37 @@ def check_multilingual(browser, origin, report, errors):
         expect_locale("ko", "ko")
         localized.locator("#ws-apply:enabled").wait_for()
         report["checks"].append("The legacy Korean Studio example opens and runs in Korean")
+
+        # Follow an English README link on a browser that previously saved Korean.
+        language.select_option("ja")
+        language.select_option("ko")
+        for start in ("/?lang=en#studio", "/#studio-en"):
+            localized.goto(origin + start, wait_until="networkidle")
+            expect(language).to_have_value("en")
+            expect(localized.locator(".language-picker > svg")).to_be_visible()
+            expect(localized.locator(".language-chevron")).to_be_visible()
+            localized.locator(".side-nav [data-tab=convert]").click()
+            localized.wait_for_url("**/?lang=en#convert")
+            localized.reload(wait_until="networkidle")
+            expect(localized.locator("html")).to_have_attribute("lang", "en")
+            expect(localized.locator("#nwl-current-language")).to_have_text("English")
+            expect(localized.locator("#nwl-current-language")).to_be_visible()
+            assert localized.evaluate("localStorage.getItem('nwl-language')") == "ko"
+            assert not any("\uac00" <= c <= "\ud7a3" for c in localized.locator("#main").inner_text())
+
+        localized.goto(origin + "/?lang=ko#studio", wait_until="networkidle")
+        localized.locator(".side-nav [data-tab=explorer]").click()
+        localized.wait_for_url("**/?lang=ko#explorer")
+        language.select_option("en")
+        localized.go_back()
+        localized.wait_for_url("**/#studio")
+        localized.reload(wait_until="networkidle")
+        expect(language).to_have_value("en")
+        expect(localized.locator("#nwl-current-language")).to_have_text("English")
+        report["checks"].append(
+            "English links stay in English across navigation and reload with a saved Korean preference. "
+            "A manual change also wins over a stale Korean URL after going back."
+        )
     finally:
         localized.close()
 

@@ -21,32 +21,57 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   const traceRef = s => ({session_id:s.trace.session_id,revision:s.trace.revision,trace_id:s.trace.trace_id});
   const traceTarget = s => ({...traceRef(s), target_id:s.trace.options.selected.token_id});
   const isDemo = () => state.server.runtime?.demo;
-  const presets = () => isDemo() ? [
-    [t('Arithmetic'), '1+1=2, 2 + 2 = ', '6', ['3 + 3 = ', '1 + 1 = ', 'the sky is ']],
-    [t('Greeting'), 'hello ', 'w', ['welcome ', 'good ', 'the sky is ']],
-    [t('Sky color'), 'the sky is ', 'f', ['the sun is ', '2 + 2 = ']]
-  ] : [
-    [t('Capitals'), 'The capital of France is', ' London', ["France's capital city is", 'The capital of Italy is', '7 + 5 = ']],
-    [t('Korean greeting'), '\uc0c1\uc0ac\uc5d0\uac8c \uacf5\uc190\ud558\uac8c \uc778\uc0ac\ud558\uc138\uc694. \uc548\ub155', '\ud558\uc2ed\uc2dc\uc624', ['\uc815\uc911\ud558\uac8c \uc778\uc0ac\ud574 \uc8fc\uc138\uc694. \uc548\ub155', '\uce5c\uad6c\uc5d0\uac8c \ubc18\ub9d0\ub85c \uc778\uc0ac\ud574. \uc548\ub155', '17 + 8 = ']],
-    [t('Arithmetic'), '2 + 2 = ', '5', ['Two plus two equals ', '4 + 3 = ', 'The capital of France is']]
-  ];
-  const qwenCase = () => /^(Qwen2\.5-1\.5B|qwen-qwen2-5-1-5b--[0-9a-f]{12}--[0-9a-f]{14})$/i.test(state.server.model?.name) &&
+  const qwenExample = () =>
+    /^(Qwen2\.5-1\.5B|qwen-qwen2-5-1-5b--[0-9a-f]{12}--[0-9a-f]{14})$/i.test(state.server.model?.name) &&
     state.tensors.some(w=>w.name==='model.layers.27.mlp.down_proj.weight' && w.shape[0]>752 && w.shape[1]>6305);
+  const example = (id, label, prompt, target, comparisons, coord='') => ({
+    id,label,prompt,target,comparisons:comparisons.join('\n'),coord
+  });
+  function presets() {
+    if(isDemo()) {
+      const arithmetic=example(0,t('Arithmetic'),'1+1=2, 2 + 2 = ','6',['3 + 3 = ','1 + 1 = ','2 + 2 = ']);
+      // The offline demo was trained on English characters and these arithmetic examples.
+      return locale()==='en' ? [
+        arithmetic,
+        example(1,t('Greeting'),'hello ','w',['welcome ','good ','the sky is ']),
+        example(2,t('Sky color'),'the sky is ','f',['the sun is ','2 + 2 = '])
+      ] : [
+        arithmetic,
+        example(4,t('Plain addition'),'2 + 2 = ','6',['3 + 3 = ','1 + 1 = ','1+1=2, 2 + 2 = ']),
+        example(5,t('Another sum'),'1 + 1 = ','4',['2 + 2 = ','3 + 3 = ','1+1=2, 2 + 2 = '])
+      ];
+    }
+    // Resolve authored examples in the UI language. Live inputs and returned model text stay literal.
+    const capitals=example(0,t('Capitals'),t('The capital of France is'),t(' London'),
+      [t("France's capital city is"),t('The capital of Italy is'),'7 + 5 = ']);
+    const greetingPrompt=t('When writing a formal email, start with');
+    const greetingComparisons=[t('To open a formal letter, write'),t('When texting a friend, start with'),'17 + 8 = '];
+    const greeting=example(1,t('Greeting'),greetingPrompt,t(' Hey'),greetingComparisons);
+    const arithmetic=example(2,t('Arithmetic'),'2 + 2 = ','5',['1 + 1 = ','3 + 3 = ','4 + 3 = ']);
+    const items=[capitals,greeting,arithmetic];
+    if (qwenExample()) {
+      // Preserve the trailing spaces used in the local README measurements.
+      items.push(example(6,t('Days in a week'),t('1 week =')+' ','8',
+        [t('2 weeks =')+' ',t('1 day =')+' ','3 + 4 = ']));
+      if(locale()==='ko') items.push(example(3,t('Inside a Korean greeting'),greetingPrompt,
+        t(' there'),greetingComparisons,'model.layers.27.mlp.down_proj.weight[752, 6305]'));
+    }
+    return items;
+  }
+  function exampleDraft(examples, id) {
+    const {id:preset,prompt,target,comparisons,coord}=examples.find(item=>item.id===id)??examples[0];
+    return {preset,prompt,target,comparisons,coord,presetLocale:locale()};
+  }
   const comparisonLabel = s => t('Comparison prompts ({count}) \xb7 {coordinate}', {
     count:compareList(s).length, coordinate:s.coord?esc(s.coord):t('Choose a specific weight')
   });
   let current;
   function reset(index = 0) {
     clearTimeout(current?.timer);
-    const [, prompt, target, comparisons] = presets()[index===3 ? 1 : index];
-    current = {...ctx(), prompt, target, comparisons:comparisons.join('\n'), coord:'', preset:index,
+    current = {...ctx(), ...exampleDraft(presets(),index),
       trace:null, mode:'output', weight:null, layer:null, checked:null, flight:null, seq:0,
-      error:'', status:'', pending:false, custom:false, historyFilter:'',
+      error:'', status:'', pending:false, started:false, custom:false, historyFilter:'',
       history:current?.session_id === ctx().session_id ? current.history : []};
-    if (index===3 && qwenCase()) {
-      current.coord='model.layers.27.mlp.down_proj.weight[752, 6305]';
-      current.target='\ud558\uc138\uc694';
-    }
     return current;
   }
   function choose(weight, examples) {
@@ -85,8 +110,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       ${!s.pending && demoGoal?`<p class="ws-goal">${icon('target')}${t('Try changing 4 to 6. The model stays unchanged until you apply.')}</p>`:''}
       <form id="ws-form" class="ws-prompt">
         <div class="ws-row ws-presets"><span>${t('Try an example')}</span>
-          ${presets().map(([label],i)=>button('preset',label,`data-index="${i}" aria-pressed="${s.preset===i}"`,'small')).join('')}
-          ${qwenCase()?button('preset',t('Inside a Korean greeting'),`data-index="3" aria-pressed="${s.preset===3}"`,'small'):''}
+          ${presets().map(ex=>button('preset',ex.label,
+            `data-index="${ex.id}" aria-pressed="${s.preset===ex.id && s.prompt===ex.prompt && s.target===ex.target}"`,'small')).join('')}
         </div>
         <div class="ws-fields">
           <label>${t('Start a sentence')}<input required id="ws-prompt" maxlength="8192" autocomplete="off" value="${esc(s.prompt)}"></label>
@@ -309,8 +334,12 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       }).join('')}</section>`;
   }
   async function probe(s) {
-    const prompts=isDemo()?['hello ','good ','the sky is ','the sun is ','def greet(): ','2 + 2 = ','1 + 1 = ','welcome ']:
-      ['\uce5c\uad6c\uc5d0\uac8c \uc778\uc0ac\ud574. \uc548\ub155','\uc548\ub155','\uac10\uc0ac','The capital of France is','The capital of Japan is','12 + 5 = ','Python uses the keyword','The opposite of hot is'];
+    const prompts=isDemo()
+      ? (locale()==='en'
+        ? ['hello ','good ','the sky is ','the sun is ','def greet(): ','2 + 2 = ','1 + 1 = ','welcome ']
+        : ['1 + 1 = ','2 + 2 = ','3 + 3 = ','3 + 1 = ','1 + 3 = ','2 + 4 = ','4 + 2 = ','1+1=2, 3 + 3 = '])
+      : [t('Say hello to a friend. Hi'),t('Hello'),t('Thank you'),t('The capital of France is'),
+        t('The capital of Japan is'),'12 + 5 = ',t('In Python, define a function with'),t('The opposite of hot is')];
     const ref=traceTarget(s);
     s.pending=true;
     s.status='Checking eight other contexts\u2026';
@@ -473,6 +502,9 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       <section class="ws-prompt"><p>${t('This model is open for inspection. Review the execution requirements to run a trial.')}</p>
         <div>${button('requirements',t('Check requirements'),'','primary')}</div></section></div>`;
     const s=same(current)?current:reset();
+    if(!s.started && s.preset!=null && s.presetLocale!==locale()) {
+      Object.assign(s,exampleDraft(presets(),s.preset));
+    }
     return `<div id="ws-root" lang="${esc(locale())}">
       ${s.receipt?receipt(s):''}
       ${s.sweeping?button('stop',t('Stop after this value'),'','small'):''}
@@ -617,6 +649,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   async function run(stored=null) {
     const s=current;
     if(s.pending) return;
+    s.started=true;
     s.trace=null;
     s.mode='output';
     s.inner=null;
@@ -684,7 +717,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
       const receipt = undo?null:{weight:address(s.weight),before:checked.report.current,after:checked.report.value,
         prompt:s.prompt, effect:checked.report.contexts[0],context:{session_id:s.session_id,revision:result.revision}};
       Object.assign(next,{prompt:s.prompt,target:s.target,comparisons:s.comparisons,coord:s.coord,
-        preset:s.preset,targetId:s.targetId,receipt,revision:result.revision});
+        preset:s.preset,presetLocale:s.presetLocale,started:true,targetId:s.targetId,receipt,revision:result.revision});
       if(result.state_refresh_required) {
         state.manualApplied={session:s.session_id,revision:result.revision,changes:1,refreshWarning:result.warning,reopenRequired:true};
         throw Error(result.warning);
@@ -717,7 +750,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if(key==='preset') {
       invalidate(s);
       if(s.flight) await s.flight;
-      if(current!==s || state.tab!=='studio') return;
+      if(current!==s || state.tab!=='studio' || !presets().some(ex=>ex.id===i)) return;
       reset(i);
       await run();
     }
@@ -847,7 +880,8 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   });
   function startExample() {
     if(canRun && !canRun()) return;
-    reset(qwenCase()?3:0);
+    const greeting=locale()==='ko' && window.location.hash.toLowerCase()==='#studio-ko-example';
+    reset(isDemo()?0:qwenExample()?(greeting?3:6):2);
     return run();
   }
   return {choose,run,view,startExample,setPlan};

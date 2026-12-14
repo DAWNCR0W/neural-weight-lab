@@ -1,0 +1,162 @@
+{
+  "model": "Qwen2.5-1.5B",
+  "sha256": {
+    "config.json": "0e8c8aa86468aba09c9d32157ff4bc2301c7e6c50e4398960425b2ea71e66f77",
+    "model.safetensors": "a961db72e75d52b18e6b0c9d379e51a26973b233385e0e127fdda7d648aec796",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+  },
+  "device": "cpu",
+  "execution_dtype": "reference",
+  "locale": "ja",
+  "method": "full_model_replay",
+  "tensor": "model.embed_tokens.weight",
+  "indices": [
+    23,
+    113
+  ],
+  "current": -0.0181884765625,
+  "value": 0.330078125,
+  "target_id": 23,
+  "contexts": [
+    {
+      "prompt": "1週間は何日？ 答えは ",
+      "top_changed": true,
+      "target_change": 0.24534143374849599,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.009584565473195241,
+          "log_probability": -4.64760123755542,
+          "rank": 10
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.32170322514634814,
+          "log_probability": -1.1341258194645991
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.25492599922169124,
+          "log_probability": -1.3667819750702495,
+          "rank": 1
+        },
+        "top": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.25492599922169124,
+          "log_probability": -1.3667819750702495
+        }
+      }
+    },
+    {
+      "prompt": "2週間は何日？ 答えは ",
+      "top_changed": false,
+      "target_change": 0.14263451195019533,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.0317582084944956,
+          "log_probability": -3.4496040517982136,
+          "rank": 4
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.6961465835122236,
+          "log_probability": -0.3621950323279989
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.17439272044469092,
+          "log_probability": -1.7464455089478523,
+          "rank": 2
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.5935952073413289,
+          "log_probability": -0.5215576610474618
+        }
+      }
+    },
+    {
+      "prompt": "1日は何時間？ 答えは ",
+      "top_changed": false,
+      "target_change": 0.07925770609080467,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.03397762364606875,
+          "log_probability": -3.3820530990841124,
+          "rank": 9
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.3783141425766001,
+          "log_probability": -0.9720303634884092
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.11323532973687342,
+          "log_probability": -2.1782870617571164,
+          "rank": 3
+        },
+        "top": {
+          "token_id": 16,
+          "token": "1",
+          "probability": 0.34727520201344153,
+          "log_probability": -1.0576377239885617
+        }
+      }
+    },
+    {
+      "prompt": "3 + 4 = ",
+      "top_changed": false,
+      "target_change": -0.027742658228200674,
+      "before": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 0.02779346335842387,
+          "log_probability": -3.5829544169251184,
+          "rank": 7
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.5254173777081368,
+          "log_probability": -0.6435623270813684
+        }
+      },
+      "after": {
+        "target": {
+          "token_id": 23,
+          "token": "8",
+          "probability": 5.080513022319662e-05,
+          "log_probability": -9.887513219833245,
+          "rank": 13
+        },
+        "top": {
+          "token_id": 22,
+          "token": "7",
+          "probability": 0.5404105650480077,
+          "log_probability": -0.6154261226652763
+        }
+      }
+    }
+  ]
+}
