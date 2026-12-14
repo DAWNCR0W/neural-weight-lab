@@ -940,3 +940,82 @@ button,.status-link, .start-model-details, .model-switcher, .workspace-error { s
   .toast-region { bottom:var(--gap-2); left:var(--gap-2); right:var(--gap-2) }
   .toast { padding:var(--gap-2) var(--gap-3); line-height:1.45 }
 }
+/* A shared coordinate index and a signed score axis keep selection and evidence together. */
+.impact { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap-4) }
+.impact :is(button,label,input,select,textarea,code) { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere }
+.impact :is(button,input,select,textarea) { min-height:var(--gap-10); font-size:var(--body) }
+.impact select { text-overflow:ellipsis }
+.impact textarea { min-height:calc(var(--gap-10) + var(--gap-1)); line-height:1.45; white-space:pre-wrap }
+.impact :is(h2,h3,p) { margin:0 }
+.impact :is(p,small,label) { font-size:var(--body); color:var(--muted); line-height:1.5 }
+.impact-line,.impact-tabs,.impact-options { display:flex; align-items:center; gap:var(--gap-3); flex-wrap:wrap; min-width:0 }
+.impact-line { justify-content:space-between }
+.impact-line>* { min-width:0; overflow-wrap:anywhere }
+.impact-tabs { gap:var(--gap-1); border-bottom:1px solid var(--line) }
+.impact-tabs button { border-radius:0; background:transparent; color:var(--muted); border:0; border-bottom:3px solid transparent; padding:var(--gap-3) var(--gap-4) }
+.impact-tabs button.active { color:var(--accent); border-bottom-color:var(--accent) }
+.impact-section,.impact-ranking,.impact-detail,.impact-hit,.impact-conclusion,.impact-observation { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap-4); min-width:0; align-content:start }
+.impact-section { padding:var(--gap-5) }
+.impact-section+.impact-section { border-top:1px solid var(--line) }
+.impact-example { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) minmax(10rem,1fr) auto; align-items:start; gap:var(--gap-3) }
+.impact-example :is(input,select) { min-height:calc(var(--gap-10) + var(--gap-1)) }
+.impact-example button { align-self:end; margin-bottom:var(--gap-0-5); padding-inline:var(--gap-2) }
+.impact-options>label { flex:1 1 10rem }
+.impact :is(details[open],.impact-group) > *+* { margin-top:var(--gap-3) }
+.impact details { border-top:1px solid var(--line) }
+.impact summary { padding-top:var(--gap-3); cursor:pointer; font-weight:550; color:var(--accent) }
+.impact details>label { margin-bottom:var(--gap-3) }
+.impact progress,.impact meter { min-width:0; width:100%; accent-color:var(--accent); border:0 }
+.impact meter::-webkit-meter-bar { background:var(--raised); border:0 }
+.impact meter::-webkit-meter-optimum-value { background:var(--accent) }
+.impact-map { display:grid; grid-template-columns:minmax(15rem,0.85fr) minmax(0,2fr); border-top:1px solid var(--line); padding-block:var(--gap-5); gap:var(--gap-6) }
+.impact-ranking { border-right:1px solid var(--line); padding-right:var(--gap-5); gap:var(--gap-3) }
+.impact-ranks,.impact-scroll,.impact-layers { max-height:36rem; overflow:auto; padding:var(--gap-1); contain:layout }
+.impact-layers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr)); gap:var(--gap-2) var(--gap-5) }
+.impact-scroll .impact-line { padding-block:var(--gap-2) }
+.impact-layers>div,.impact-signal { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:var(--gap-2); font-variant-numeric:tabular-nums }
+.impact-signal { grid-template-columns:minmax(0,1fr) auto }
+.impact-ranks button,.impact-hit { display:grid; grid-template-columns:minmax(0,1fr); width:100%; text-align:left; color:var(--text); background:transparent; gap:var(--gap-1); padding:var(--gap-3) }
+.impact-ranks button+button { margin-top:var(--gap-2) }
+.impact-ranks button>span:first-child,.impact-hit strong { font-family:var(--mono); font-weight:400; line-height:1.5; overflow-wrap:anywhere }
+.impact-ranks button[aria-pressed="true"] { background:var(--accent-dark); border-color:var(--accent); box-shadow:inset var(--gap-1) 0 var(--accent) }
+.impact-hit small,.impact-ranks small { font-weight:400 }
+.impact-conclusion,.impact-observation { padding:var(--gap-4); background:var(--bg); border-radius:var(--curve); gap:var(--gap-2) }
+.impact-conclusion { background:var(--accent-dark) }
+.impact .toggle-group { flex-wrap:wrap }
+.impact-detail .impact-case { margin:0 }
+.impact-case summary { display:grid; grid-template-columns:minmax(0,1fr) minmax(10rem,.7fr); gap:var(--gap-3); align-items:center; color:var(--text); cursor:pointer }
+.impact-case summary:hover { color:var(--accent) }
+.impact-case summary::-webkit-details-marker { display:none }
+.impact-prompt { min-width:0; display:grid; gap:var(--gap-1) }
+.impact-prompt small:before { content:"+"; display:inline-block; width:1.4em; color:var(--accent) }
+.impact-case[open] .impact-prompt small:before { content:"−" }
+.impact-prompt code,.impact-observation pre { white-space:pre-wrap; overflow-wrap:anywhere }
+.impact-prompt b { color:var(--accent); text-decoration:underline; text-underline-offset:var(--gap-1) }
+.impact-bar { display:grid; grid-template-columns:minmax(0,1fr) 9ch; text-align:right; font-variant-numeric:tabular-nums; align-items:center }
+.impact-bar svg { width:100%; height:var(--gap-5); background:var(--raised); border-radius:var(--curve) }
+.impact-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap-3) }
+.impact-comparison pre { background:var(--panel); padding:var(--gap-2); margin:var(--gap-2) 0; font-size:var(--body); min-height:var(--gap-10) }
+.impact-observation { font-variant-numeric:tabular-nums }
+.impact #impact-search { align-items:end }
+#impact-search label { flex:1 1 18rem }
+@media(min-width:1151px) { .task-grid .primary-task { grid-row:span 3 } }
+@media(max-width:1150px) {
+  .impact-example { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; border-bottom:1px solid var(--line); padding-bottom:var(--gap-3) }
+  .impact-example label:nth-child(2) { grid-column:span 2 }
+  .impact-map { grid-template-columns:minmax(0,1fr) }
+  .impact-ranking { padding-right:0; border-right:0 }
+  .impact-ranks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(14rem,100%),1fr)); gap:var(--gap-2); max-height:23rem }
+  .impact-ranks button+button { margin:0 }
+}
+@media(max-width:700px) {
+  .impact-section { padding:var(--gap-3) }
+  .impact-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .impact-tabs button { padding:var(--gap-2) }
+  .impact-example,.impact-case summary,.impact-comparison { grid-template-columns:minmax(0,1fr) }
+  .impact-example label:nth-child(2) { grid-column:auto }
+  .impact-example button { justify-self:end }
+  .impact :is(input,textarea,select) { font-size:var(--body-lg) }
+  .impact-line .primary { width:100% }
+  .impact .toggle-group button { padding:var(--gap-1-5); flex:1 1 auto }
+}

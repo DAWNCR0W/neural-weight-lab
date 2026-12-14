@@ -178,10 +178,20 @@ tokenizer data; it does not add custom remote tokenizer execution.
 
 ## Precision, formatting and model state
 
-- F16 and BF16 checkpoint values execute in float32. If any source tensor is
-  F64, the reference runtime uses float64. This is not native mixed-precision,
-  quantized, or production-serving behavior. Edits are rounded to each stored
-  tensor's original dtype.
+- Reference precision is the default. F16 and BF16 checkpoint values execute
+  in float32. If any source tensor is F64, the reference runtime uses float64.
+  Edits are rounded to each stored tensor's original dtype in both modes.
+- Start with `NWL_EXECUTION_DTYPE=native` to keep a uniform floating-point
+  checkpoint in its stored dtype. Native F16 and BF16 use two bytes per stored
+  floating-point value, compared with four in reference mode. Integer and
+  boolean buffers are permitted alongside the uniform floating-point dtype.
+  Mixed floating-point checkpoints require reference mode. The application
+  detects architecture-driven dtype overrides during binding and shows the
+  reference-mode fallback instead of silently exceeding the planned weight
+  memory. Metadata checks, resource estimates and saved provenance record the
+  selected execution policy and dtype. Individual operators may use different
+  accumulation precision, so repeat comparisons in the same mode and on the
+  intended device.
 - Structured output is explicitly enabled in the loaded runtime configuration.
   Forward calls disable KV cache and optional attention/hidden-state output.
   This handles supported checkpoints whose saved `return_dict` setting is
@@ -228,6 +238,21 @@ nwl check-model /path/to/model --load --device cpu \
 
 `serve` accepts the same resource flags. Corresponding environment variables
 remain `NWL_DEVICE`, `NWL_MAX_RUNTIME_PARAMETERS`, and `NWL_MEMORY_BUDGET_MB`.
+To check a sharded, uniform F16 or BF16 checkpoint with up to 8 billion stored
+values on a device with sufficient memory:
+
+```bash
+NWL_EXECUTION_DTYPE=native nwl check-model /path/to/model --load --device cpu \
+  --max-runtime-parameters 8000000000 --memory-budget-mb 20480
+```
+
+Configure the same environment when starting the web app. A 7-billion-value
+BF16 model needs about 13 GiB for checkpoint-backed floating-point values
+alone. Loading and analysis need additional headroom. The runtime executes
+on a single device and requires unquantized SafeTensors weights. MPS bfloat16
+requires macOS 14 or newer. Run the actual forward check and begin with short
+inputs on the target hardware.
+
 The readiness report includes actual configured limits and a known-buffer
 estimate. Known synchronization staging includes bounded source conversion,
 transfer and strided indexing arrays, with an approximate allowance for sorting

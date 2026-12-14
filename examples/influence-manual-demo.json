@@ -1,0 +1,15 @@
+{
+  "examples": [
+    {"prompt": "3 + 3 = ", "target": "6", "group": "repeated addition", "split": "discover"},
+    {"prompt": "hello ", "target": "w", "group": "greeting", "split": "control"},
+    {"prompt": "the sky is ", "target": "b", "group": "description", "split": "control"},
+    {"prompt": "2 + 2 = ", "target": "4", "group": "repeated addition", "split": "holdout"}
+  ],
+  "coordinates": [
+    {"tensor": "head.weight", "indices": [5, 1]},
+    {"tensor": "head.weight", "indices": [10, 1]}
+  ],
+  "fraction": 0.1,
+  "pairs": 1,
+  "generation_tokens": 4
+}

@@ -2,6 +2,13 @@
 
 ## 0.10.0.dev0 — Unreleased
 
+- Find and inspect influential weights with projection screening, group-specific
+  effects, exact sparse probes, paired interventions and searchable saved reports.
+- Start directly on a local checkpoint with `serve --open-model`. Opt into
+  native precision for uniform floating-point checkpoints. Trace wider MLP
+  projections within the activation and dictionary element budgets.
+- Add the `influence` CLI, example plans and a streaming coordinate-sweep script.
+
 - Start shows the active weight window, editing status and execution readiness.
   Switch themes or jump directly to model selection.
 - Inspect weights before editing. Navigate by exact tensor indices and use the

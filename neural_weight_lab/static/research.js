@@ -1,5 +1,5 @@
 /* Research protocols use real asynchronous jobs; the original editor stays usable. */
-window.NWLResearch = function ({api, state, esc, number, toast, render, refreshAfterEdit, refreshState, prepareTensor, runAction, tensorChoices, tensorSearchControl, tensorChoiceSummary}) {
+window.NWLResearch = function ({api, openInfluence, state, esc, number, toast, render, refreshAfterEdit, refreshState, prepareTensor, runAction, tensorChoices, tensorSearchControl, tensorChoiceSummary}) {
   const encode = value => JSON.stringify(value, null, 2);
   const evaluationUI = window.NWLEvaluationUI({esc,number});
   const sample = (prompt, target, group = 'sample') => ({prompt, target, group});
@@ -68,7 +68,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
   }
   const activeJob = job => ['queued','running'].includes(job.status);
   const statusLabel = j => ({queued:'Queued',running:j.cancel_requested?'Cancelling':'Running',succeeded:'Completed',cancelled:'Cancelled',failed:'Failed'})[j.status];
-  const jobName = job => labels[job.kind]||job.kind;
+  const jobName = job => job.kind==='influence'?'Influence map':labels[job.kind]||job.kind;
   function cancelButton(job, style='small ghost') {
     const requesting=s.cancelling.has(job.id);
     return `<button type="button" class="${style}" data-action="research-cancel" data-id="${esc(job.id)}" aria-label="Cancel ${esc(jobName(job))}" ${job.cancel_requested||requesting?'disabled':''}>${requesting?'Requesting…':job.cancel_requested?'Cancelling…':'Cancel'}</button>`;
@@ -279,7 +279,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       note='Select candidates on discovery data, then measure association and actual ablation effects on holdout data separately. This measures relationships with user labels and does not guarantee semantic decoding.';
     }else if(s.kind==='sae_train'){
       html=moduleField()+jsonField('saeTrain','SAE training examples · JSON')+jsonField('saeHoldout','SAE holdout examples · JSON')+`<div class="form-row">${numeric('saeFeatures','Sparse feature count',2,256,1)}${numeric('saeSteps','Training steps',1,1000,1)}</div>`;
-      note='Train a small ReLU SAE on last-prompt-token activations. Measure holdout reconstruction error, sparsity, and model-output changes, and bind the artifact to the model fingerprint and revision.';
+      note='Enter at least two examples in each split. Train a small ReLU SAE on last-prompt-token activations. Measure holdout reconstruction error, sparsity, and model-output changes, and bind the artifact to the model fingerprint and revision.';
     }else if(s.kind==='sae_import'){
       html=moduleField()+field('saeSource','SAE directory inside the model folder')+field('saeSourceURL','Source HTTPS URL')+field('saeRevision','Pinned source revision · 40/64-character hash')+field('saeLicense','Source license')+field('clean','Prompt for checking module shape',{rows:2})+jsonField('saeHoldout','Evaluation examples for the imported SAE · JSON');
       note='Read local cfg.json and sae_weights.safetensors files. Supports explicit standard/ReLU settings with no normalization, and records source metadata and file hashes. External model/hook equivalence and training overlap are not verified automatically.';
@@ -327,6 +327,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       for(const job of s.jobs){
         if(activeJob(job))continue;
         const kind=job.kind;
+        if(kind==='influence'){s.seen.add(job.id);continue;}
         if(found.has(kind)&&kind!=='sae_evaluate')continue;
         found.add(kind);
         if(s.seen.has(job.id))continue;
@@ -418,7 +419,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
       if(jobKind==='benchmark')payload={dataset:f.dataset,split:f.split,max_new_tokens:Number(f.maxTokens),stop:f.stopMode==='newline'?['\n']:[],prompt_format:evaluationUI.inputSpec(f),bootstrap_samples:Number(f.bootstrap),seed:1729};
       if(jobKind==='evaluation_suite')payload={suite:f.suite,bootstrap_samples:Number(f.bootstrap),seed:1729};
       if(jobKind==='guarded_optimize'){payload=proposalPayload();proposalInputCheck(payload);}
-      if(jobKind==='activation_patch')payload={clean_prompt:f.clean,corrupted_prompt:f.corrupt,target:f.target,module:f.module,features:arrayNumbers(f.features)};
+      if(jobKind==='activation_patch')payload={clean_prompt:f.clean,corrupted_prompt:f.corrupt,target:f.target,module:f.module,features:f.features.trim()?arrayNumbers(f.features):null};
       if(jobKind==='profile')payload={module:f.module,examples:parsed('profile'),top_k:6};
       if(jobKind==='sae_train')payload={module:f.module,train_examples:parsed('saeTrain'),holdout_examples:parsed('saeHoldout'),n_features:Number(f.saeFeatures),steps:Number(f.saeSteps),l1:0.01,seed:1729};
       if(jobKind==='sae_evaluate')payload={artifact_id:f.artifact,examples:parsed('saeHoldout'),feature_index:Number(f.feature),feature_scale:Number(f.featureScale)};
@@ -502,6 +503,7 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
         const session=state.server.session_id;
         const job=await api('/jobs/'+button.dataset.id);
         if(job.session_id!==session||state.server.session_id!==session)return;
+        if(job.kind==='influence'){openInfluence(job);return;}
         s.kind=resultKey(job);
         s.results[s.kind]=job;
         s.openedResults[s.kind]=job.id;
@@ -559,5 +561,23 @@ window.NWLResearch = function ({api, state, esc, number, toast, render, refreshA
   function select(kind){s.kind=kind;if(['benchmark','evaluation_suite','multiple_choice'].includes(kind))s.compareKind=kind;s.error='';s.validation=null;}
   function selectCompare(){select(s.compareKind);}
   window.addEventListener('pagehide',()=>clearTimeout(s.timer));
-  return {view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
+  async function traceInfluence(kind,report,index) {
+    const candidate=report.discovery.candidates[index];
+    const examples=report.examples.map((row,i)=>sample(report.prompt_manifest.examples[i].rendered_prompt,row.target,row.group));
+    const target=report.discovery_example_indices[candidate.example_index];
+    select(kind==='patch'?'activation_patch':'sae_train');
+    await load();
+    if(!s.modules.some(m=>m.name===candidate.module)) throw new Error('This projection is unavailable for activation analysis.');
+    s.fields.module=candidate.module;
+    if(kind==='patch') {
+      s.fields.clean=examples[target].prompt;
+      s.fields.corrupt=examples.find((_,i)=>i!==target)?.prompt||'';
+      s.fields.target=examples[target].target;
+      s.fields.features='';
+    }else{
+      s.fields.saeTrain=encode(examples.filter((_,i)=>report.examples[i].split==='discover'));
+      s.fields.saeHoldout=encode(examples.filter((_,i)=>report.examples[i].split==='holdout'));
+    }
+  }
+  return {traceInfluence,view,load,submit,handleAction,input,change,reset,select,selectCompare,checkView,configureModel};
 };

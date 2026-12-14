@@ -11,12 +11,17 @@ from . import __version__
 
 COMMANDS = {"validate-choices", "evaluate-choices", "prepare-arc", "validate-campaign", "campaign", "import-sae",
             "validate-replication", "replicate", "validate-semantics", "verify-framework",
-            "validate-suite", "evaluate-suite"}
+            "validate-suite", "evaluate-suite", "influence"}
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
 
 
 def add_research_commands(commands, runtime_options=None):
+    influence = commands.add_parser("influence", help="Find and measure local weight effects on supplied examples")
+    influence.add_argument("model", type=Path, help="Local executable SafeTensors checkpoint")
+    influence.add_argument("--plan", type=Path, required=True, help="JSON with examples and search or coordinate settings")
+    influence.add_argument("--patch", type=Path, help="Apply a verified sparse patch in memory before measurement")
+    influence.add_argument("--output", type=Path, required=True, help="New JSON report; existing files are preserved")
     validate_suite = commands.add_parser("validate-suite", help="Validate a frozen multi-task generation suite without loading a model")
     validate_suite.add_argument("suite", type=Path)
     suite = commands.add_parser("evaluate-suite", help="Compare source/current generated answers on every declared task")
@@ -87,7 +92,7 @@ def add_research_commands(commands, runtime_options=None):
     sae.add_argument("--probe-prompt", default="")
     sae.add_argument("--output", type=Path)
     if runtime_options is not None:
-        for command in (suite, evaluate, campaign, replicate, semantics, alignment, sae):
+        for command in (suite, evaluate, campaign, replicate, semantics, alignment, sae, influence):
             runtime_options(command)
 
 
@@ -209,6 +214,14 @@ def run_research_command(args, parser):
             from .evaluation import _loads
             from .framework_alignment import _validate_request
             alignment_examples, alignment_profiles = _validate_request(_loads(_text(args.examples)), args.profiles, True)
+        elif args.command == "influence":
+            from .evaluation import _loads
+            from .influence import InfluenceRequest, run_influence
+
+            try:
+                influence_request = InfluenceRequest.model_validate(_loads(_text(args.plan)))
+            except RecursionError as exc:
+                raise ValueError("Influence plan JSON is nested too deeply") from exc
         with TensorWorkspace(args.model) as workspace:
             if getattr(args, "patch", None):
                 from .evaluation import _loads
@@ -263,6 +276,8 @@ def run_research_command(args, parser):
             elif args.command == "verify-framework":
                 from .framework_alignment import verify_framework_alignment
                 result = verify_framework_alignment(runtime, alignment_examples, profiles=alignment_profiles)
+            elif args.command == "influence":
+                result = run_influence(runtime, influence_request)
             else:
                 from .sae_adapters import import_saelens
                 result = import_saelens(runtime, args.source, args.destination, args.module, args.source_url,
@@ -272,7 +287,7 @@ def run_research_command(args, parser):
                 result.update(app_version=__version__, weight_patch=workspace.patch())
                 _write_json(output, result)
             except Exception as exc:
-                if args.command in {"replicate", "validate-semantics", "verify-framework", "evaluate-suite"}:
+                if args.command in {"replicate", "validate-semantics", "verify-framework", "evaluate-suite", "influence"}:
                     outcome = {**result, "app_version": __version__, "report_status": "unconfirmed",
                                "report_path": str(output.absolute()), "report_error": f"{type(exc).__name__}: {exc}",
                                "report_warning": "Measurement completed. Report publication could not be confirmed; preserve this returned evidence. Repeating the measurement does not create fresh held-out data."}

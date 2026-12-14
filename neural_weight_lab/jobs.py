@@ -106,13 +106,18 @@ class ResearchJobs:
         def report_progress(value):
             # Only bounded phase metadata belongs in polling responses. Model
             # inputs, measurements and partial results remain in evidence.
+            phases = {"preflight", "baseline", "current", "completed"}
+            limit = 8
+            if job["kind"] == "influence":
+                phases = {"preflight", "screening", "probing", "completed"}
+                limit = 10_000_000
             if (not isinstance(value, dict)
                     or set(value) != {"phase", "task_id", "completed_tasks", "total_tasks"}
-                    or value["phase"] not in {"preflight", "baseline", "current", "completed"}
+                    or value["phase"] not in phases
                     or (value["task_id"] is not None and (not isinstance(value["task_id"], str)
                         or re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value["task_id"]) is None))
                     or type(value["completed_tasks"]) is not int or type(value["total_tasks"]) is not int
-                    or not 0 <= value["completed_tasks"] <= value["total_tasks"] <= 8
+                    or not 0 <= value["completed_tasks"] <= value["total_tasks"] <= limit
                     or value["total_tasks"] < 1):
                 raise ValueError("Invalid bounded research progress")
             with self._lock:

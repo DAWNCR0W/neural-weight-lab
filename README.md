@@ -8,6 +8,7 @@ A local Python workbench with a web interface. Open an existing SafeTensors chec
 |---|---|
 | **Start** | Choose a local model, inspect compatibility, and explicitly verify loading and one forward pass |
 | **Weights** | Choose a layer, expert and component; preview a change to one value or the displayed window; apply and undo |
+| **[Influence map](docs/influence.md)** | Find weights from examples, trace a selected coordinate, and search saved measurements |
 | **Compare effects** | Compare actual generated answers on one dataset or a fixed suite of tasks |
 | **Guided edit** | Provide target, preservation and held-out examples; measure a proposal before applying it |
 
@@ -48,6 +49,28 @@ package checks and the separate reference runner.
 4. Use **Export and history** to save the edited weights. **Saved results**
    lets you find and download individual experiments even after restarting
    the server. An experiment record and a saved model serve different purposes.
+
+### Find what a weight affects
+
+Open **Influence map → Find weights** and type a prompt and the continuation
+to measure. Add unrelated controls and new holdout prompts. **Find and test
+weights** screens supported projections, then temporarily zeroes, increases and
+decreases selected weights. Select a coordinate to review token shifts,
+continuations and pair interactions. You can also send a selected matrix cell
+to **Measure influence** and look up past runs in **Search saved**.
+
+To open a local checkpoint under `models/`, use the following command after
+installation. This example assumes a uniform BF16 or FP16 checkpoint and a
+machine with room for the model, analysis buffers and activations.
+
+```bash
+nwl serve --open-model Qwen2.5-1.5B --device cpu --execution-dtype native \
+  --max-runtime-parameters 1600000000 --memory-budget-mb 12000
+```
+
+The model stays local. A high screening score is a reason to test a coordinate.
+A measured effect applies to the inputs and settings used. Read the
+[analysis guide](docs/influence.md) for coverage, limits and streaming sweeps.
 
 ## Quick start
 

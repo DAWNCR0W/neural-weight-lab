@@ -20,7 +20,8 @@ import numpy as np
 from .runtime import SCORE_NAME, _torch
 
 MAX_ACTIVATION_ELEMENTS = 4_194_304
-MAX_FEATURE_WIDTH = 4096
+# Wide MLP projections still share the activation and dictionary element budgets.
+MAX_FEATURE_WIDTH = 32_768
 MAX_DICTIONARY_COORDINATES = 1_048_576
 SAE_SCHEMA = "nwl-relu-sae-v2"
 PROMPT_FINGERPRINT_SCHEME = "nwl-prompt-token-ids-v1"

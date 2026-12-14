@@ -324,6 +324,7 @@ class Lab:
             "session_id": self.session_id, "token": self.token,
             "capabilities": [
                 {"id": "weights", "status": "implemented", "label": "SafeTensors read / edit / export"},
+                {"id": "influence", "status": "measured", "label": "Screen projections and test weight effects on supplied examples"},
                 {"id": "sensitivity", "status": "measured", "label": "Gradient vs actual intervention"},
                 {"id": "holdout", "status": "measured", "label": "Paired held-out task evaluation"},
                 {"id": "activation_patching", "status": "measured", "label": "Prompt-aligned causal interventions"},
@@ -481,21 +482,27 @@ class Lab:
 def create_app(
     models_dir: str | Path = "models",
     work_dir: str | Path = ".nwl",
-    *, preload_demo: bool = False,
+    *, preload_demo: bool = False, open_model: str | None = None,
     allowed_hosts: list[str] | None = None,
 ) -> FastAPI:
+    if preload_demo and open_model is not None:
+        raise ValueError("Choose either a checkpoint or the demo.")
     lab = Lab(Path(models_dir), Path(work_dir))
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        if preload_demo:
+        try:
             with lab.lock:
-                lab.demo()
-        yield
-        lab.jobs.close()
-        with lab.lock:
-            if lab.workspace:
-                lab.workspace.close()
+                if preload_demo:
+                    lab.demo()
+                elif open_model is not None:
+                    lab.open(open_model)
+            yield
+        finally:
+            lab.jobs.close()
+            with lab.lock:
+                if lab.workspace:
+                    lab.workspace.close()
 
     app = FastAPI(title="Neural Weight Lab", version=__version__, lifespan=lifespan)
     app.state.lab = lab
@@ -596,7 +603,7 @@ def create_app(
             return lab.require_runtime().compatibility()
 
     @app.post("/api/open")
-    def open_model(data: SwitchInput):
+    def open_checkpoint(data: SwitchInput):
         with lab.idle():
             lab.check_model_context(data.model_context())
             return lab.open(data.path)
