@@ -25,12 +25,12 @@ jobs:
       PYTHONUNBUFFERED: '1'
       GH_PROMPT_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12.16'
           cache: pip
@@ -180,7 +180,7 @@ jobs:
               json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
           PY
       - name: Preserve publication audit and unchanged downloaded artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: v09-reference-publication-audit-${{ github.run_id }}
@@ -189,7 +189,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Preserve verified publication distributions
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: success()
         with:
           name: v09-reference-publication-distributions-${{ github.run_id }}

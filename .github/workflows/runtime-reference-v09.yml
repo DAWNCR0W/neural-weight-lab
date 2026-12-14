@@ -29,11 +29,11 @@ jobs:
       MKL_NUM_THREADS: '2'
       PYTHONUNBUFFERED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12.16'
           cache: pip
@@ -83,7 +83,7 @@ jobs:
               'Authored code and inputs retain the repository license; generated text is not a correctness claim. '
               'Actions artifacts have 30-day retention; release copies preserve original ZIP bytes.\n', encoding='utf-8')
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: v09-runtime-attempt02-integration-${{ matrix.model }}-${{ github.run_id }}

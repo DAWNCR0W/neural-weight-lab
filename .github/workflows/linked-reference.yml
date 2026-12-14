@@ -25,11 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         id: python
         with:
           python-version: '3.12.16'
@@ -42,7 +42,7 @@ jobs:
           python -m pip check
       - name: Download the exact prior shared freeze
         id: prior-shared
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-shared-freeze-48209898104
           run-id: '48209898104'
@@ -51,7 +51,7 @@ jobs:
           path: ${{ runner.temp }}/nwl-prior-artifacts/shared
       - name: Download the exact prior SmolLM2 worker
         id: prior-smol
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-generation-smollm2-48209898104
           run-id: '48209898104'
@@ -60,7 +60,7 @@ jobs:
           path: ${{ runner.temp }}/nwl-prior-artifacts/smollm2
       - name: Download the exact prior Qwen2.5 worker
         id: prior-qwen
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-generation-qwen2.5-48209898104
           run-id: '48209898104'
@@ -99,7 +99,7 @@ jobs:
           python3 scripts/run_linked_reference.py record-job
           --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
           --output '${{ runner.temp }}/nwl-linked-shared-evidence'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: v07-linked-attempt01-shared-freeze-${{ github.run_id }}
@@ -122,11 +122,11 @@ jobs:
       matrix:
         model: [smollm2, qwen2.5]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         id: python
         with:
           python-version: '3.12.16'
@@ -139,7 +139,7 @@ jobs:
           python -m pip check
       - name: Download the exact prior shared freeze
         id: prior-shared
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-shared-freeze-48209898104
           run-id: '48209898104'
@@ -148,7 +148,7 @@ jobs:
           path: ${{ runner.temp }}/nwl-prior-artifacts/shared
       - name: Download the exact prior SmolLM2 worker
         id: prior-smol
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-generation-smollm2-48209898104
           run-id: '48209898104'
@@ -157,7 +157,7 @@ jobs:
           path: ${{ runner.temp }}/nwl-prior-artifacts/smollm2
       - name: Download the exact prior Qwen2.5 worker
         id: prior-qwen
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v06-attempt03-generation-qwen2.5-48209898104
           run-id: '48209898104'
@@ -176,7 +176,7 @@ jobs:
           --output '${{ runner.temp }}/nwl-prior-attempt'
       - name: Download the shared linked freeze from this workflow run
         id: shared
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: v07-linked-attempt01-shared-freeze-${{ github.run_id }}
           path: ${{ runner.temp }}/nwl-linked-shared-freeze
@@ -205,7 +205,7 @@ jobs:
           python3 scripts/run_linked_reference.py record-job
           --prior-attempt '${{ runner.temp }}/nwl-prior-attempt'
           --output '${{ runner.temp }}/nwl-linked-generation-evidence'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: v07-linked-attempt01-generation-${{ matrix.model }}-${{ github.run_id }}
