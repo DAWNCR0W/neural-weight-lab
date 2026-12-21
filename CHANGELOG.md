@@ -2,6 +2,10 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Fix Apple GPU failures in Weight Studio, influence probes, exact replay and
+  semantic validation. Show device or precision differences before replay and
+  when comparing the new result with the saved trial.
+
 - Compare up to eight values at the same coordinate through MCP in one
   request. Reuse the fresh baseline and any identical stored values. Return
   one reviewed preview per request value, in order, even after rounding.

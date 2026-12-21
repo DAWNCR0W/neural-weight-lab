@@ -164,7 +164,12 @@ runs the arithmetic example. No automatic example commits an edit.
 Choose **Open trial** and select a Weight Studio JSON file of up to 8 MiB.
 Downloads from v0.10 and the five JSON examples in the release archive also
 work. Review the prompt text, token ID, model name, tensor coordinate and
-value. Cancel returns to the previous draft without running the model.
+value. New files also record the compute dtype and device. If either
+differs, Studio shows the difference before replay and alongside the result.
+The five archived examples carry the precision policy (`reference`), while
+v0.10 Studio downloads carry the dtype and may omit the device. Studio
+compares only available settings. Cancel returns to the previous draft
+without running the model.
 
 **Test on** runs the selected value on the open checkpoint and current
 revision. It keeps spaces in the one-line prompts, checks the text for the
@@ -197,3 +202,21 @@ the top and selected token IDs and texts, and their probabilities on all 20
 inputs. The absolute probability tolerance is `1e-5`. A mismatch exits nonzero.
 These checks do not cover unlisted files, other models, GPU numerics or
 general model quality.
+
+## When the top token changes across devices
+
+For the [recorded English example](evidence/qwen-week.json), the prompt is
+`1 week = ` with a trailing space. Change `model.embed_tokens.weight[23,222]`
+from `0.052978515625` to `0.51171875`. The following measurements use the same
+Qwen2.5-1.5B files with PyTorch 2.16.0 and Transformers 5.27.1.
+
+| Execution | Probability of `8` before | After | Top token before and after |
+| --- | ---: | ---: | --- |
+| CPU, reference FP32 | 0.8481% | 37.7697% | `7` to `8` |
+| Apple GPU, reference FP32 | 0.8481% | 37.7708% | `7` to `8` |
+| Apple GPU, native BF16 | 0.8994% | 35.9590% | `7` to `7` |
+
+The top token on all three comparison inputs stayed the same in each run.
+The target probability rose in every run. Close scores can still change
+order when the precision or kernels change. Use the recorded CPU settings
+to check the published numbers.

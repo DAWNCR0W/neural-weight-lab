@@ -25,7 +25,9 @@ def model_path(tmp_path_factory):
 
 
 @pytest.fixture
-def runtime(model_path):
+def runtime(model_path, request, monkeypatch):
+    if hasattr(request, "param"):
+        monkeypatch.setenv("NWL_DEVICE", request.param)
     with TensorWorkspace(model_path) as workspace:
         runtime = ResearchRuntime(workspace)
         runtime._ensure_model()
@@ -118,6 +120,10 @@ def test_exact_and_monte_carlo_permutation_have_explicit_valid_counting():
     assert "exchangeable" in monte_carlo["assumption"]
 
 
+@pytest.mark.parametrize("runtime", [
+    "cpu",
+    pytest.param("mps", marks=pytest.mark.skipif(not torch.backends.mps.is_available(), reason="Apple GPU required")),
+], indirect=True)
 def test_actual_components_match_independent_source_formula_and_restore(runtime, artifact):
     before, hashes = state(runtime), file_hashes(artifact[0])
     result = run(runtime, artifact)
@@ -136,6 +142,7 @@ def test_actual_components_match_independent_source_formula_and_restore(runtime,
     assert result["counterexamples"]["false_negative_ids"] == [
         row["id"] for row in result["examples"] if row["label"] == 1 and row["predicted_label"] == 0]
     row, source = result["examples"][0], artifact[1]
+    source = {name: tensor.to(runtime._device) for name, tensor in source.items()}
     position = len(runtime._encode(row["prompt"])) - 1
     for mode in ("remove", "inject"):
         def independent_hook(_module, _inputs, output):

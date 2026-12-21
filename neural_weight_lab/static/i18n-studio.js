@@ -9,6 +9,12 @@ window.NWLI18n.register('studio', {
   'Recorded on {model}': ['기록한 모델 {model}', '{model} で記録', '记录模型为 {model}', 'Registrada en {model}'],
   'Only these inputs, the token and the weight will be tested again. Nothing is applied.': ['이 입력과 토큰, 가중치만 다시 측정합니다. 모델에 적용하지 않습니다.', 'この入力、トークン、重みだけを再測定します。変更は適用されません。', '仅重新测量这些输入、词元和权重，不应用更改。', 'Solo se volverán a probar estos textos, el token y el peso. No se aplicarán cambios.'],
   'The open model has a different name. Check the token and coordinate before comparing.': ['열린 모델의 이름이 다릅니다. 비교 전에 토큰과 좌표를 확인하세요.', '開いているモデル名が異なります。比較前にトークンと座標を確認してください。', '当前模型名称不同，请先确认词元和坐标。', 'El modelo abierto tiene otro nombre. Comprueba el token y las coordenadas antes de comparar.'],
+  'Saved with {saved}. Now using {current}. The top token can change.': [
+    '저장할 때는 {saved}, 지금은 {current}로 계산합니다. 1순위 토큰이 달라질 수 있습니다.',
+    '保存時は {saved}、現在は {current} です。最上位のトークンが変わる場合があります。',
+    '保存时使用 {saved}，当前使用 {current}。首选词元可能会变化。',
+    'Se guardó con {saved}. Ahora se usa {current}. El primer token puede cambiar.'
+  ],
   'Test on {model}': ['{model}에서 다시 측정', '{model} で再測定', '在 {model} 上重新测量', 'Probar en {model}'],
   'Cancel': ['취소', 'キャンセル', '取消', 'Cancelar'],
   'Compared with the saved trial': ['저장한 실험과 비교', '保存した試行との比較', '与已保存的试验比较', 'Comparación con la prueba guardada'],
