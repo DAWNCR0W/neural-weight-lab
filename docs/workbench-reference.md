@@ -288,6 +288,12 @@ runtime's supported alias handling for that operation.
 
 ## Research protocols and evidence
 
+The [v0.11 validation record](validation-v0.11.md) covers the five recorded
+walkthroughs, CPU and Apple GPU precision, and the cost of synchronizing
+one edit. [Open a saved trial](why-edit-this-weight.md#open-a-recorded-trial)
+or [verify the examples offline](why-edit-this-weight.md#re-run-the-five-recorded-examples).
+The [v0.10 release](releases/v0.10.0.md) introduced the five language editions.
+
 The published v0.9 release added a layer/expert/component picker, a revision-bound numerical preview,
 atomic application and a direct Undo/Compare flow. Native saved-checkpoint tests
 cover exact layouts, the actual browser edits a small untrained MoE checkpoint,

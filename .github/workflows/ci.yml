@@ -191,27 +191,26 @@ jobs:
               echo "An existing draft or incomplete release needs review; refusing to overwrite it."
               exit 1
             fi
-            python3 scripts/verify_published_release.py --repo "$GITHUB_REPOSITORY" --tag "$tag"
-            echo "Complete published release $tag already exists; leaving it unchanged."
-            exit 0
+            echo "Release $tag already exists. Checking it against this run without overwriting it."
+          else
+            if ! grep -q 'release not found\|HTTP 404\|Not Found' release-query-error.txt; then
+              cat release-query-error.txt
+              exit 1
+            fi
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > existing-tag.json 2> tag-query-error.txt; then
+              echo "Tag $tag already exists without a release; refusing to reuse it."
+              exit 1
+            fi
+            if ! grep -q 'HTTP 404\|Not Found' tag-query-error.txt; then
+              cat tag-query-error.txt
+              exit 1
+            fi
+            gh release create "$tag" \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Neural Weight Lab $tag" --notes-file "$notes" --latest \
+              "dist/neural_weight_lab-$version-py3-none-any.whl" \
+              "dist/neural_weight_lab-$version.tar.gz" \
+              "dist/neural_weight_lab-$version-reference-evidence.zip" "dist/SHA256SUMS.txt"
           fi
-          if ! grep -q 'release not found\|HTTP 404\|Not Found' release-query-error.txt; then
-            cat release-query-error.txt
-            exit 1
-          fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > existing-tag.json 2> tag-query-error.txt; then
-            echo "Tag $tag already exists without a release; refusing to reuse it."
-            exit 1
-          fi
-          if ! grep -q 'HTTP 404\|Not Found' tag-query-error.txt; then
-            cat tag-query-error.txt
-            exit 1
-          fi
-          gh release create "$tag" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Neural Weight Lab $tag" --notes-file "$notes" --latest \
-            "dist/neural_weight_lab-$version-py3-none-any.whl" \
-            "dist/neural_weight_lab-$version.tar.gz" \
-            "dist/neural_weight_lab-$version-reference-evidence.zip" "dist/SHA256SUMS.txt"
           python3 scripts/verify_published_release.py --repo "$GITHUB_REPOSITORY" --tag "$tag" \
             --commit "$GITHUB_SHA" --built dist
