@@ -1,42 +1,44 @@
 # Changelog
 
-## 0.11.0.dev0 — Unreleased
+## 0.11.0 — 2026-12-21
 
-- Fix Apple GPU failures in Weight Studio, influence probes, exact replay and
-  semantic validation. Show device or precision differences before replay and
-  when comparing the new result with the saved trial. Compare the five
-  examples on another device without relaxing the CPU verification criteria.
+### Weight Studio and MCP
 
-- Compare up to eight values at the same coordinate through MCP in one
-  request. Reuse the fresh baseline and any identical stored values. Return
-  one reviewed preview per request value, in order, even after rounding.
+- Compare up to eight values for one weight. Reuse a fresh baseline,
+  measure equal stored values once and stream results to Studio.
+  Show changes on comparison prompts even if the top answer stays the same.
+- Compare the same values through one MCP request and receive a separate
+  reviewed preview per requested value, in order.
+- Open a downloaded trial or one of the five measured examples. Review the
+  prompts, weight, target token, device and precision before measuring again.
+  Compare the new predictions with the saved ones. New downloads omit
+  transient session, trace and edit-preview identifiers.
 
-- Verify all four GitHub assets after publication. Check the tag, commit,
-  sizes and digests against the tested build and recheck the downloaded
-  checksum manifest. Include the verification commands in the source archive.
+### Model execution
 
-- Reopen a downloaded trial or a measured example, review the inputs and
-  compare fresh measurements with the recorded predictions. New downloads
-  omit transient session, trace and edit-preview identifiers.
-- Verify the five recorded examples offline with a local Qwen2.5-1.5B
-  checkpoint. Check the three recorded file hashes before and after replay.
+- Upgrade research, evaluation and independent alignment to Transformers
+  5.27.1. Reinstall these extras with Python 3.11 or later.
+- Exercise 90 small text decoder configurations on CPU, including Qwen3.5,
+  Qwen4 and Gemma 4 text. Preserve generic tokenizer rules, chat token IDs,
+  legacy GPT-2 causal masks and supported OpenLlama checkpoints.
+- Keep split expert projections independently editable after loading packed
+  parameters. Preserve the tested GGUF conversion and check gradients against
+  a separate model.
+- Synchronize up to 4,096 changed values after a single edit, undo or redo
+  on verified independent parameters. Retain a full check for stale, shared,
+  strided or externally modified tensors. Keep token ID order on tied scores.
+- Fix Apple GPU failures in Studio, influence probes, exact replay and
+  semantic validation by transferring bounded observations before FP64 work.
 
-- Synchronize up to 4,096 edited values directly after one transaction,
-  undo or redo on verified independent parameters. Keep full streamed checks
-  for stale, shared, strided or externally changed tensors.
-- Compare up to eight custom values in Weight Studio. Reuse one fresh
-  baseline, collapse identical stored values and stream the measurements.
-  Show probability shifts on comparison prompts even if the winner stays
-  the same. Preserve token-ID order when ranking tied vocabulary scores.
+### Reproduction and downloads
 
-- Run the research, evaluation and independent alignment adapters on
-  Transformers 5.27.1. Reinstall these extras with Python 3.11 or later.
-- Expand the offline CPU checks to 90 decoder configurations including
-  Qwen3.5, Qwen4 and Gemma 4 text models. Keep legacy GPT-2 masks and
-  OpenLlama checkpoints verifiable.
-- Preserve generic tokenizer rules, frozen chat token IDs and native GGUF
-  conversion. Keep split expert weights individually editable after loading
-  packed runtime parameters. Check gradients against a separate model.
+- [Replay the five examples](docs/why-edit-this-weight.md#re-run-the-five-recorded-examples)
+  with a local Qwen2.5-1.5B checkpoint and verify the recorded hashes before
+  and after. Compare other devices and precisions separately from strict
+  CPU verification. See the [measurements](docs/validation-v0.11.md).
+- [Check the published release](docs/releasing.md#publish-and-check)
+  against the tested build, GitHub asset digests and downloaded checksums.
+  Include verification commands in the source distribution.
 
 ## 0.10.0 — 2026-12-14
 

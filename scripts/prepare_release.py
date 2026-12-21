@@ -488,8 +488,8 @@ def main(*, allow_development=False):
     if workbench:
         assets.append(build_evidence(root, version))
     checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in assets]
-    (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
-    (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8")
+    (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8", newline="\n")
+    (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8", newline="\n")
     print(f"Verified wheel/source for v{version}; wrote SHA256SUMS.txt.")
 
 
