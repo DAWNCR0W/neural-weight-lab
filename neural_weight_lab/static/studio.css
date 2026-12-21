@@ -241,3 +241,15 @@
   #ws-root .ws-observation { gap:4px; padding-block:14px }
   #ws-root .ws-fields input { font-size:var(--body-lg) }
 }
+
+/* Review portable inputs before starting a new run on this session. */
+.ws-file-review,.ws-replay {
+  display:grid; gap:10px; padding:18px 20px; border-left:3px solid var(--accent);
+  margin-block:16px; background:var(--panel); border-radius:var(--curve)
+}
+#ws-root .ws-file-review h2 { font-size:var(--heading,var(--body-lg)) }
+.ws-file-review ol { padding-inline-start:26px; margin:0; max-height:35vh; overflow:auto }
+.ws-file-review li { padding:4px 0; font:var(--body)/1.5 var(--mono); white-space:pre-wrap }
+.ws-file-review code { color:var(--accent) }
+.ws-warning,#ws-numbers-error { color:var(--negative) }
+#ws-root .ws-replay p,#ws-root .ws-file-review p { line-height:1.5 }
