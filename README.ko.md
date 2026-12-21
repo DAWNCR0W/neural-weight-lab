@@ -68,7 +68,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 메모리 예산은 크기를 미리 알 수 있는 버퍼를 검사하는 데 쓰입니다. 활성화, 임시 복사본, 운영체제를 위한 여유 용량도 확보하세요. CUDA와 MPS는 각 장치에 대응하는 로컬 PyTorch 설치가 필요합니다. [장치와 정밀도 안내](docs/model-compatibility.md)
 
-**Transformers 아키텍처 70종**에 대해 작은 CPU 실행 테스트 모델을 마련했습니다. GPT-2, Llama, Qwen, Gemma, Mistral, DeepSeek, BLOOM, OLMo, Mamba 등이 포함됩니다. 테스트는 점수 계산, 문장 생성, 가중치 한 개 편집 및 되돌리기를 확인합니다. 내부 가중치 후보 검색과 출력층 수식의 적용 여부는 모델의 실제 구조에 따라 달라집니다. 사전 학습된 실제 크기의 체크포인트에는 추가 요건이 있을 수 있습니다. [모델 계열 검증표](docs/model-families.md) · [MoE 전문가 탐색](docs/expert-workbench.md)
+**Transformers 아키텍처 90종**에 대해 작은 CPU 실행 테스트 모델을 마련했습니다. GPT-2, Llama, Qwen3.5, Qwen4, Gemma 4, Mistral, DeepSeek, BLOOM, OLMo, Mamba 등이 포함됩니다. 테스트는 점수 계산, 문장 생성, 가중치 한 개 편집 및 되돌리기를 확인합니다. 내부 가중치 후보 검색과 출력층 수식의 적용 여부는 모델의 실제 구조에 따라 달라집니다. 사전 학습된 실제 크기의 체크포인트에는 추가 요건이 있을 수 있습니다. [모델 계열 검증표](docs/model-families.md) · [MoE 전문가 탐색](docs/expert-workbench.md)
 
 ## 양자화 가중치 변환하기
 

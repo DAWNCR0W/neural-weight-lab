@@ -58,7 +58,10 @@ def test_demo_output_edit_predicts_independent_forward_and_restores_weights(demo
             direct = _last(demo, trace.token_ids[i])
             shifted = row["logit"] + row["activation"] * (requested - candidate["value"])
             probability = math.exp(-np.logaddexp(0, row["logsumexp_other"] - shifted))
-            assert shifted == pytest.approx(direct[token].item(), abs=4e-6)
+            # Independent FP32 dot products can accumulate in a different
+            # order on ARM and x86. Bound the error by five baseline ULPs.
+            ulp = abs(float(np.spacing(np.float32(row["logit"]))))
+            assert shifted == pytest.approx(direct[token].item(), abs=max(4e-6, 5 * ulp))
             assert probability == pytest.approx(direct.softmax(-1)[token].item(), abs=1e-6)
             if i > 0:
                 side_effects += (direct.argmax().item() == token) != (row["rank"] == 1)

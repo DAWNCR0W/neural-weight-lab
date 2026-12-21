@@ -188,7 +188,7 @@ def _render_loaded(runtime, prompt, spec, template):
             options["enable_thinking"] = spec["enable_thinking"]
         try:
             rendered = runtime.tokenizer.apply_chat_template(messages, tokenize=False, **options)
-            native_ids = runtime.tokenizer.apply_chat_template(messages, tokenize=True, **options)
+            native_ids = runtime.tokenizer.apply_chat_template(messages, tokenize=True, return_dict=False, **options)
         except Exception as exc:
             raise ValueError(f"The local chat template could not format these system/user messages: {str(exc)[:500]}") from exc
         if not isinstance(rendered, str) or not rendered or len(rendered) > 8192:

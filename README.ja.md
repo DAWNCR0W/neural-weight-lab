@@ -68,7 +68,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 メモリー予算の確認対象は、サイズを把握できるバッファーです。活性値、一時的なコピー、OSが使う分のメモリーも残しておいてください。CUDAとMPSには、それぞれに対応したローカルのPyTorch環境が必要です。[デバイスと精度のガイド](docs/model-compatibility.md)
 
-**Transformersの70種類のアーキテクチャー** に対して、小規模なCPU実行用テストモデルを用意しています。GPT-2、Llama、Qwen、Gemma、Mistral、DeepSeek、BLOOM、OLMo、Mambaなどが含まれます。テストでは、スコアの計算、文章生成、単一の重みの編集と取り消しを確認します。内部の候補検索や出力を求める数式は、個々のモデルの構造によって異なります。フルサイズの学習済みチェックポイントには、追加の要件がある場合があります。[モデル系統別の対応表](docs/model-families.md) · [MoEエキスパートの操作ガイド](docs/expert-workbench.md)
+**Transformersの90種類のアーキテクチャー** に対して、小規模なCPU実行用テストモデルを用意しています。GPT-2、Llama、Qwen3.5、Qwen4、Gemma 4、Mistral、DeepSeek、BLOOM、OLMo、Mambaなどが含まれます。テストでは、スコアの計算、文章生成、単一の重みの編集と取り消しを確認します。内部の候補検索や出力を求める数式は、個々のモデルの構造によって異なります。フルサイズの学習済みチェックポイントには、追加の要件がある場合があります。[モデル系統別の対応表](docs/model-families.md) · [MoEエキスパートの操作ガイド](docs/expert-workbench.md)
 
 ## 量子化した重みを変換する
 

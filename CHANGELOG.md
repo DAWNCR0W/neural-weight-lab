@@ -2,6 +2,15 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Run the research, evaluation and independent alignment adapters on
+  Transformers 5.27.1. Reinstall these extras with Python 3.11 or later.
+- Expand the offline CPU checks to 90 decoder configurations including
+  Qwen3.5, Qwen4 and Gemma 4 text models. Keep legacy GPT-2 masks and
+  OpenLlama checkpoints verifiable.
+- Preserve generic tokenizer rules, frozen chat token IDs and native GGUF
+  conversion. Keep split expert weights individually editable after loading
+  packed runtime parameters. Check gradients against a separate model.
+
 ## 0.10.0 — 2026-12-14
 
 - Publish five measured examples with the release and verify their checksums

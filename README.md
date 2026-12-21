@@ -68,7 +68,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 The memory budget checks known buffers. Leave room for activations, temporary copies and the OS. CUDA and MPS require compatible local PyTorch installations. [Device and precision guide](docs/model-compatibility.md)
 
-**70 Transformers architectures** have small CPU execution fixtures. Examples include GPT-2, Llama, Qwen, Gemma, Mistral, DeepSeek, BLOOM, OLMo and Mamba. Fixtures check scores, generation, scalar editing and undo. Internal candidate search and output formulas depend on the actual layout. A full-size pretrained checkpoint can have additional requirements. [Model family matrix](docs/model-families.md) · [MoE expert navigation](docs/expert-workbench.md)
+**90 Transformers architectures** have small CPU execution fixtures. Examples include GPT-2, Llama, Qwen3.5, Qwen4, Gemma 4, Mistral, DeepSeek, BLOOM, OLMo and Mamba. Fixtures check scores, generation, scalar editing and undo. Internal candidate search and output formulas depend on the actual layout. A full-size pretrained checkpoint can have additional requirements. [Model family matrix](docs/model-families.md) · [MoE expert navigation](docs/expert-workbench.md)
 
 ## Convert quantized weights
 
