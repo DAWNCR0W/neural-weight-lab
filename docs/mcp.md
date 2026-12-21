@@ -65,7 +65,7 @@ traces at the updated revision.
 | `studio_inner` | Internal weight candidates tested by Studio for the selected token and optional layer. |
 | `studio_inspect` | Value and available mechanism for one tensor coordinate. |
 | `studio_check` | An immutable scalar preview and the result of a full model replay with that replacement. |
-| `studio_compare` | Separate before-and-after replays for up to four candidate values at the same coordinate. |
+| `studio_compare` | Compare up to eight distinct values at one coordinate against one fresh baseline. The reply keeps each requested value and preview in order. Equal stored values share a measurement. |
 | `inspect_patch` | A page of the in-memory sparse edits with the base checkpoint fingerprint. |
 
 Use `studio_trace` with `prompts` and either `target_id` or `target` to
@@ -89,6 +89,10 @@ client to change the in-memory workspace. The server then lists
 either launch mode.
 
 1. Run `studio_check` or `studio_compare` using the replacement value to review.
+   Start the workbench and MCP bridge from the same version. Comparisons
+   use one model lock for the whole request, including optional continuations.
+   A missing or inconsistent result prevents the bridge from retaining any
+   of the new comparison previews.
 2. Review the effective stored value, measured effect and selected coordinate.
 3. With the user's authorization, call `commit_weight` with that result's
    `preview.preview_id`, `session_id` and `revision`.
