@@ -213,6 +213,7 @@ Qwen2.5-1.5B files with PyTorch 2.16.0 and Transformers 5.27.1.
 | Execution | Probability of `8` before | After | Top token before and after |
 | --- | ---: | ---: | --- |
 | CPU, reference FP32 | 0.8481% | 37.7697% | `7` to `8` |
+| CPU, native BF16 | 0.8195% | 31.0876% | `7` to `7` |
 | Apple GPU, reference FP32 | 0.8481% | 37.7708% | `7` to `8` |
 | Apple GPU, native BF16 | 0.8994% | 35.9590% | `7` to `7` |
 
@@ -220,3 +221,19 @@ The top token on all three comparison inputs stayed the same in each run.
 The target probability rose in every run. Close scores can still change
 order when the precision or kernels change. Use the recorded CPU settings
 to check the published numbers.
+
+To measure these differences, run a separate comparison on a machine with
+enough memory. Choose `cpu`, `mps` or `cuda` and `reference` or `native`.
+
+```sh
+NWL_MAX_RUNTIME_PARAMETERS=1600000000 NWL_MEMORY_BUDGET_MB=15000 \
+  python scripts/verify_workbench_examples.py --model models/Qwen2.5-1.5B \
+    --compare-device mps --precision native
+```
+
+The comparison reports `compared`, the actual device and dtype, each
+changed top token ID and the largest difference in the probability of
+the same target token. Prompt numbers start at 1. A changed winner is an
+observation. File hashes, target identity, coordinates, stored values,
+finite probabilities and restoration still have to match the checks.
+Only the default CPU reference command can report `passed`.

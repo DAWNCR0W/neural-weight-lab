@@ -119,3 +119,55 @@ def test_verify_workbench_compares_observations_and_contexts(kind, verifier):
         replay["contexts"].pop()
     with pytest.raises(ValueError):
         verifier.compare(record, replay)
+
+
+def test_device_comparison_reports_winners_and_common_target_without_weakening_reference(verifier):
+    import copy
+
+    record = EVIDENCE.load_trials(ROOT)[0][3]
+    replay = copy.deepcopy(record)
+    row = replay["contexts"][0]
+    row["after"]["top"] = copy.deepcopy(row["before"]["top"])
+    row["after"]["target"]["probability"] -= 0.018
+    with pytest.raises(ValueError, match="Token differs"):
+        verifier.compare(record, replay)
+    report = verifier.compare(record, replay, diagnostic=True)
+    assert report["max_target_probability_difference"] == pytest.approx(0.018)
+    assert report["different_top_tokens"] == [
+        {"prompt_number": 1, "stage": "after", "recorded_token_id": 23, "observed_token_id": 22}
+    ]
+    assert report["first_prompt"]["after"]["top_token_id"] == 22
+    assert "max_probability_difference" not in report
+
+
+@pytest.mark.parametrize("field", ["token_id", "token", "weight", "negative", "nan", "prompt"])
+def test_device_comparison_still_requires_identical_trial_and_valid_probabilities(verifier, field):
+    import copy
+
+    record = EVIDENCE.load_trials(ROOT)[0][3]
+    replay = copy.deepcopy(record)
+    row = replay["contexts"][1]
+    if field == "token_id":
+        row["before"]["target"]["token_id"] += 1
+    elif field == "token":
+        row["before"]["top"]["token"] = "different"
+    elif field == "weight":
+        replay["value"] += 0.1
+    elif field == "prompt":
+        row["prompt"] = "another prompt"
+    else:
+        row["before"]["top"]["probability"] = -0.1 if field == "negative" else float("nan")
+    with pytest.raises(ValueError):
+        verifier.compare(record, replay, diagnostic=True)
+
+
+def test_device_diagnostics_are_opt_in(verifier, tmp_path, monkeypatch, capsys):
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["verify_workbench_examples.py", "--model", str(tmp_path),
+                                      "--precision", "native"])
+    with pytest.raises(SystemExit) as err:
+        verifier.main()
+    assert err.value.code == 2 and "requires --compare-device" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="--compare-device"):
+        verifier.verify(tmp_path, precision="native")
