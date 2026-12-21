@@ -179,7 +179,7 @@ def _forward_context(forward, torch, ids, owner, column):
 
     handle = owner.register_forward_pre_hook(observe) if owner is not None else None
     try:
-        logits = forward(list(ids), 1, None)[0].to(device="cpu", dtype=torch.float64).numpy()
+        logits = forward(list(ids), 1, None)[0].cpu().double().numpy()
     finally:
         if handle is not None:
             handle.remove()

@@ -163,7 +163,7 @@ def _observe(runtime, forward, torch, prompt, target, generation_tokens, cancel_
         terms = []
         for start in range(0, len(target), 8):
             runtime._cancel(cancel_check)
-            block = logits[start:start + 8].to(device="cpu", dtype=torch.float64)
+            block = logits[start:start + 8].cpu().double()
             wanted = torch.tensor(target[start:start + 8], dtype=torch.long)
             terms.extend(block.log_softmax(-1).gather(-1, wanted[:, None]).flatten().tolist())
         score = math.fsum(terms) / len(terms)
