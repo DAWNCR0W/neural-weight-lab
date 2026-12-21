@@ -378,6 +378,7 @@ def test_release_gate_accepts_matching_source_and_records_both_distribution_hash
     dist = tmp_path / "dist"
     expected = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (
         dist / "neural_weight_lab-0.3.0-py3-none-any.whl", dist / "neural_weight_lab-0.3.0.tar.gz")]
-    assert (dist / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines() == expected
-    assert (dist / "release-version.txt").read_text(encoding="utf-8") == "0.3.0\n"
+    # Both files feed Unix shell tools, even when prepared on Windows.
+    assert (dist / "SHA256SUMS.txt").read_bytes() == ("\n".join(expected) + "\n").encode("ascii")
+    assert (dist / "release-version.txt").read_bytes() == b"0.3.0\n"
     assert "Verified wheel/source" in capsys.readouterr().out

@@ -57,18 +57,21 @@ python scripts/verify_published_release.py \
   --commit FULL_MERGE_SHA --output verified-release
 ```
 
-A fresh local build may have different archive timestamps. Use `--built`
-only with the original CI artifact. Verification of an existing release
-compares the original tag with its published commit and checks the
-downloaded files, without replacing it with a new build.
+Use `--built` with the original CI artifact. A new build can have
+different archive timestamps. A retry checks the existing tag against
+the workflow commit and compares all four downloads with that run's
+Linux artifact. It leaves the existing release and tag untouched.
 
 ## Recovery and back-merge
 
 Publication is serialized. An incomplete release, draft, orphaned tag,
 or failed authentication requires investigation. The workflow never
 overwrites a release or moves a tag. A failed download check may occur
-after the publication is visible. Inspect the published state before
-retrying the workflow.
+after the publication is visible. Inspect the published state and rerun
+only the failed release job with its original build. A different commit,
+changed bytes or a missing artifact cannot pass this recovery check.
+If the original artifact has expired, the public digests can still be
+checked separately, but they cannot prove a match with that build.
 
 Create `sync/vX.Y.Z` from `develop`, merge the published tag and update
 the development versions. Merge that verified PR into `develop` and
