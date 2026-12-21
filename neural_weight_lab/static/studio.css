@@ -146,7 +146,7 @@
 #ws-root .ws-editor [data-disclosure=studio-values] summary { font-family:var(--sans) }
 .ws-points { --columns:1fr 1.3fr 3fr; display:grid; gap:2px; container-type:inline-size }
 .ws-points.with-controls { --columns:1fr 1.2fr 2.8fr 1.3fr 1fr }
-.ws-points :is(button,.ws-point-head) {
+.ws-points :where(button,.ws-point-head) {
   display:grid; grid-template-columns:var(--columns); align-items:center; gap:12px;
   text-align:left; padding:10px 14px; font-variant-numeric:tabular-nums; line-height:1.45;
 }
@@ -155,7 +155,7 @@
 .ws-points button { width:100%; min-height:46px; background:var(--panel); border-color:transparent }
 .ws-points button:hover:not(:disabled) { border-color:var(--accent) }
 .ws-stored { font-family:var(--mono); font-size:var(--caption) }
-.ws-rate { display:grid; grid-template-columns:minmax(32px,1fr) minmax(6.5em,auto); align-items:center; text-align:right; gap:10px }
+.ws-rate { display:grid; grid-template-columns:minmax(32px,1fr) min(8.5em,52%); align-items:center; text-align:right; gap:10px }
 .ws-rate .ws-meter { position:relative; background:var(--line) }
 .ws-start { position:absolute; top:-4px; height:14px; width:2px; background:var(--text); transform:translateX(-50%) }
 .ws-points small span { display:none }

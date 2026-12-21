@@ -472,6 +472,13 @@ def main():
                     page.set_viewport_size({"width": width, "height": 1000})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                     assert points.evaluate_all("nodes => nodes.every(n => n.scrollWidth <= n.clientWidth + 1)")
+                    assert points.evaluate_all("""nodes => {
+                        const bars = nodes.map(n => n.querySelector('.ws-meter').clientWidth);
+                        return Math.min(...bars) > 30 && Math.max(...bars) - Math.min(...bars) <= 1;
+                    }""")
+                    if width <= 390:
+                        assert points.evaluate_all("""nodes => nodes.every(n =>
+                            [...n.querySelectorAll('small')].every(s => s.clientWidth >= n.clientWidth * 0.35))""")
                     if width in (1440, 390):
                         screenshot(f"studio-values-{width}.png")
                 page.set_viewport_size({"width": 1440, "height": 1000})
