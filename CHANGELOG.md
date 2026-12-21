@@ -2,6 +2,14 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Synchronize up to 4,096 edited values directly after one transaction,
+  undo or redo on verified independent parameters. Keep full streamed checks
+  for stale, shared, strided or externally changed tensors.
+- Compare up to eight custom values in Weight Studio. Reuse one fresh
+  baseline, collapse identical stored values and stream the measurements.
+  Show probability shifts on comparison prompts even if the winner stays
+  the same. Preserve token-ID order when ranking tied vocabulary scores.
+
 - Run the research, evaluation and independent alignment adapters on
   Transformers 5.27.1. Reinstall these extras with Python 3.11 or later.
 - Expand the offline CPU checks to 90 decoder configurations including

@@ -91,7 +91,7 @@ async function openWeight(weight) {
   manualEditDraft().scope='cell';
   await setTab('explorer');focusWeightCell();
 }
-const studio = window.NWLStudio({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight,
+const studio = window.NWLStudio({api, streamApi, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight,
   canRun:()=>operationAvailable('inference'),
   requirements:()=>action(ui('Check requirements'),async()=>{await setTab('start');$('[data-action="readiness"]')?.click();}),
   openAssistant:(mode,report,language)=>assistant.open(mode,report,language)});
@@ -133,16 +133,45 @@ function toast(message, error = false) {
   const close = document.createElement('button'); close.className='close-toast';close.setAttribute('aria-label',ui('Dismiss notification'));close.textContent='×';close.onclick=()=>node.remove();node.append(close);
   $('#toast-region').append(node);setTimeout(()=>node.remove(), error?15000:4200);
 }
-async function api(path, data, extraHeaders = {}) {
+function requestApi(path, data, extraHeaders) {
   const options = {headers:{'Accept':'application/json', ...extraHeaders}};
   if (data !== undefined) {options.method='POST';options.headers['Content-Type']='application/json';options.headers['X-NWL-Token']=state.server?.token || '';options.body=JSON.stringify(data);}
-  const response = await fetch('/api'+path, options);
+  return fetch('/api'+path, options);
+}
+async function api(path, data, extraHeaders = {}) {
+  return readJson(await requestApi(path, data, extraHeaders));
+}
+async function readJson(response) {
   let result;try {result=await response.json();} catch {throw new Error(ui('The server returned an unreadable response ({status}).',{status:response.status}));}
   if (!response.ok) {
     const detail = typeof result.detail === 'string' ? result.detail : result.detail ? JSON.stringify(result.detail) : result.error || ui('Request failed ({status})',{status:response.status});
     const error=new Error(detail);error.status=response.status;throw error;
   }
   return result;
+}
+async function* streamApi(path, data) {
+  const response = await requestApi(path, data, {Accept:'application/x-ndjson'});
+  if (!response.ok) return await readJson(response);
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let pending = '';
+  try {
+    while (true) {
+      const {done,value} = await reader.read();
+      pending += decoder.decode(value,{stream:!done});
+      const lines = pending.split('\n');
+      pending = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const item = JSON.parse(line);
+        if (item.error) throw new Error(item.error);
+        yield item;
+      }
+      if (done) break;
+    }
+    if (pending.trim()) throw new Error(ui('The server returned an unreadable response ({status}).',{status:response.status}));
+  } finally {
+    try { await reader.cancel(); } finally { reader.releaseLock(); }
+  }
 }
 async function action(label, fn) {
   if (state.busy) return;
