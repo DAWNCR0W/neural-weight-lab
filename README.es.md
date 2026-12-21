@@ -31,6 +31,8 @@ En Windows PowerShell, activa el entorno con `.venv\Scripts\Activate.ps1`. La in
 2. Mueve el control deslizante o escribe `0.50` en **Valor de prueba**. Observa qué token queda primero y con qué probabilidad. **Comparar texto** genera las continuaciones de ambas versiones.
 3. Revisa **¿A qué otras entradas afecta?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer este cambio** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
 
+En **Introducir valores para comparar**, prueba hasta ocho números como `-1 -0.5 0 0.5 1`. **Descargar resultados** guarda los textos y las mediciones en JSON. Con **Abrir prueba** puedes revisar el archivo y volver a medir el valor seleccionado sin aplicarlo.
+
 El enlace abre la interfaz en español. El menú del globo terráqueo guarda el idioma que elijas en este navegador. **Automático** usa el idioma del navegador. Al cambiar de idioma se conservan tus entradas y los resultados medidos.
 
 Abre **Búsqueda rápida** con `⌘K` o `Ctrl+K`. Busca una herramienta o un tensor por su nombre. En la demo, pega `head.weight[13, 1]` y pulsa Intro para seleccionar esa celda. Elige **Probar en el estudio** para cambiar su valor.

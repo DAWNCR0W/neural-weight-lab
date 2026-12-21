@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-export async function checkStudio({ $, api, click, input, idle, waitUntil, studioResponses }) {
+export async function checkStudio({ $, api, click, input, idle, waitUntil, studioResponses, window }) {
   const baseline = await api('/state');
   const initial = await api('/patch');
   assert.equal(baseline.runtime.demo, true, 'The offline checkpoint is open');
@@ -155,4 +156,62 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.equal(manual.report.contexts[0].prompt, 'hello ');
   assert.equal(manual.report.contexts[0].after.target.token, 'w');
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'Internal and manual checks leave the overlay untouched');
+
+  const trials=window.NWLStudioTrials;
+  for(const suffix of ['', '-ko', '-es', '-ja', '-zh-CN']) {
+    const file=new URL('../../docs/evidence/qwen-week'+suffix+'.json',import.meta.url);
+    const sample=JSON.parse(await readFile(file,'utf8'));
+    const trial=trials.parse(sample);
+    assert.equal(trial.prompts[0],sample.contexts[0].prompt);
+    assert.equal(trial.prompts.length,4);
+    assert.equal(trial.report.target_id,23);
+    assert.equal(trials.compare(trial,sample).matching,8);
+  }
+  const fileData={...manual,model:'<b>older model</b>',execution_dtype:'float32',
+    prompts:manual.report.contexts.map(row=>row.prompt),target:'w',session_id:'expired',trace_id:'expired'};
+  const parsed=trials.parse(fileData);
+  assert.equal(parsed.preview,undefined);
+  assert.equal(parsed.session_id,undefined);
+  assert.equal(parsed.trace_id,undefined);
+  assert.equal(trials.compare(parsed,manual.report).maxDifference,0);
+  for(const change of [{indices:[-1]}, {indices:[1.1]}, {value:Infinity}, {target_id:1.5},
+    {contexts:[]}, {tensor:'a\nb'}, {current:null}]) {
+    assert.throws(()=>trials.parse({...fileData,report:{...manual.report,...change}}));
+  }
+  assert.throws(()=>trials.parse({...fileData,schema:'unsupported'}));
+  assert.throws(()=>trials.parse({...fileData,prompts:['different']}));
+  const openFile=async (content,selector) => {
+    const input=$('#ws-file');
+    Object.defineProperty(input,'files',{configurable:true,value:[new window.File(
+      [JSON.stringify(content)],'previous.json',{type:'application/json'})]});
+    input.dispatchEvent(new window.Event('change',{bubbles:true}));
+    await waitUntil(()=>$(selector),'Trial file review or validation');
+  };
+  const beforeOpen=studioResponses.length;
+  await openFile({invalid:true},'#ws-file-error');
+  await openFile(fileData,'#ws-run-file');
+  assert.ok($('#ws-controls').disabled);
+  assert.equal(studioResponses.length,beforeOpen,'Opening JSON never starts inference');
+  assert.equal($('.ws-file-review li').textContent,'hello ');
+  assert.equal($('.ws-file-review b'),null,'A saved model label is plain text');
+  click('[data-ws=close-file]');
+  assert.equal($('#ws-prompt').value,'hello ');
+  assert.equal(studioResponses.length,beforeOpen);
+  const mismatch=structuredClone(fileData);
+  for (const row of mismatch.report.contexts) {
+    row.before.target.token=row.after.target.token='different-token';
+  }
+  await openFile(mismatch,'#ws-run-file');
+  click('#ws-run-file');
+  await waitUntil(()=>$('#ws-status [role=alert]'),'A token mismatch stops replay');
+  assert.equal(studioResponses.length,beforeOpen+1);
+  assert.ok(!$('#ws-apply'));
+  await openFile({...fileData,schema:trials.schema},'#ws-run-file');
+  click('#ws-run-file');
+  await waitUntil(()=>$('.ws-replay') && !$('#ws-controls').disabled,'Stored value remeasured');
+  assert.ok(!$('.ws-replay .ws-warning'));
+  assert.deepEqual(studioResponses.slice(-3).map(r=>r.path),['/api/studio/trace','/api/studio/inspect','/api/studio/check']);
+  assert.equal(studioResponses.at(-1).result.report.contexts[0].prompt,'hello ');
+  assert.equal(studioResponses.at(-1).result.report.value,manual.report.value);
+  assert.deepEqual((await api('/patch')).edits, initial.edits, 'Opening and replaying a saved trial do not commit it');
 }

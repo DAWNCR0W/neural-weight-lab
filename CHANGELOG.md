@@ -2,6 +2,12 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Reopen a downloaded trial or a measured example, review the inputs and
+  compare fresh measurements with the recorded predictions. New downloads
+  omit transient session, trace and edit-preview identifiers.
+- Verify the five recorded examples offline with a local Qwen2.5-1.5B
+  checkpoint. Check the three recorded file hashes before and after replay.
+
 - Synchronize up to 4,096 edited values directly after one transaction,
   undo or redo on verified independent parameters. Keep full streamed checks
   for stale, shared, strided or externally changed tensors.

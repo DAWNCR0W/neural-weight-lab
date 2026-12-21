@@ -31,6 +31,8 @@ On Windows PowerShell, use `.venv\Scripts\Activate.ps1` for activation. The UI s
 2. Drag the slider or enter `0.50` in **Trial value**. Check the winning token and its probability. **Compare text** generates paired continuations.
 3. Read **Where else does it matter?** before applying. **Apply 1 weight** changes this session. **Undo this edit** restores the previous value. Use **Export** to keep changes.
 
+Open **Enter comparison values** to test up to eight numbers such as `-1 -0.5 0 0.5 1`. **Download results** saves the prompts and measurements in JSON. Choose **Open trial** to review the file and run its selected value again without applying it.
+
 The link opens the workbench in English. The globe menu saves a language on this browser. **Automatic** follows the browser preference. Switching languages keeps your text and measured results intact.
 
 Open **Quick search** with `⌘K` or `Ctrl+K`. Enter a tool or tensor name, or paste `head.weight[13, 1]` in the demo to select that cell. Choose **Try in studio** to test it.

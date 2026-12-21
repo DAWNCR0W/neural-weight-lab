@@ -116,7 +116,9 @@ matched examples to test whether an explanation predicts a new observation.
   is labeled `pp`. A move from 10% to 25% is +15 pp.
 - **Keep in this tab** retains the last 24 pinned trials for the open model
   until refresh. Reopening remeasures the value against the current revision.
-  Download JSON to retain a record. Use **Export** to keep a separate model.
+  **Download results** saves the prompts, weight, target, measurements
+  and any sweep, continuation or extra probes as JSON. Keep the file private
+  if the prompts are private. Use **Export** to keep a separate model.
   Preview, comparison and generation leave the workspace patch untouched.
 
 Every applied value is checked using actual before/after forwards on the
@@ -156,3 +158,42 @@ The earlier internal-weight example is still available in Korean through
 `/#studio-ko-example`. It tests `model.layers.27.mlp.down_proj.weight[752, 6305]`
 on three greetings and a math control. On other models, `#studio-example`
 runs the arithmetic example. No automatic example commits an edit.
+
+## Open a recorded trial
+
+Choose **Open trial** and select a Weight Studio JSON file of up to 8 MiB.
+Downloads from v0.10 and the five JSON examples in the release archive also
+work. Review the prompt text, token ID, model name, tensor coordinate and
+value. Cancel returns to the previous draft without running the model.
+
+**Test on** runs the selected value on the open checkpoint and current
+revision. It keeps spaces in the one-line prompts, checks the text for the
+saved token ID and obtains a fresh preview. Old sessions and edit approvals
+are never restored. Compare the number of matching top token IDs and the
+largest difference in target probability over the before and after predictions.
+Repeated sweeps, continuations and additional probes are optional, separate
+actions. Applying a change still requires **Apply 1 weight**.
+
+Names and matching predictions cannot establish file identity. The five
+published examples provide a separate check of the recorded local files.
+
+## Re-run the five recorded examples
+
+Use Python 3.11 or 3.12 with the research extra installed from this checkout
+or the source distribution. Supply an existing local Qwen2.5-1.5B directory.
+The following example assumes the machine has room for a reference CPU run
+with 1,543,714,304 parameters. The memory budget covers known buffers. Leave
+additional space for activations, loading and the operating system.
+
+```sh
+NWL_MAX_RUNTIME_PARAMETERS=1600000000 NWL_MEMORY_BUDGET_MB=15000 \
+  python scripts/verify_workbench_examples.py --model models/Qwen2.5-1.5B
+```
+
+The command uses four CPU threads by default and never downloads a model.
+It checks SHA-256 for `config.json`, `model.safetensors` and `tokenizer.json`
+before and after replay. It checks both the current and replacement weights,
+the top and selected token IDs and texts, and their probabilities on all 20
+inputs. The absolute probability tolerance is `1e-5`. A mismatch exits nonzero.
+These checks do not cover unlisted files, other models, GPU numerics or
+general model quality.

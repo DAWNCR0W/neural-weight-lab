@@ -3,6 +3,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
   const $ = id => document.getElementById('ws-' + id);
   const t = window.NWLI18n?.translator('studio') ??
     ((key, values = {}) => key.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match));
+  const trials = window.NWLStudioTrials;
   const locale = () => window.NWLI18n?.locale ?? 'en';
   const fmt = n => Number.isFinite(n) ? String(Number(n.toPrecision(5))) : '\u2014';
   const signed = n => (n > 0 ? '+' : '') + fmt(n);
@@ -70,7 +71,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     clearTimeout(current?.timer);
     current = {...ctx(), ...exampleDraft(presets(),index),
       trace:null, mode:'output', weight:null, layer:null, checked:null, flight:null, seq:0,
-      error:'', status:'', pending:false, started:false, custom:false, historyFilter:'',
+      error:'', status:'', pending:false, started:false, custom:false, historyFilter:'', fileRead:0,
       history:current?.session_id === ctx().session_id ? current.history : []};
     return current;
   }
@@ -104,8 +105,11 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     const intro = !s.trace && !s.receipt;
     const demoGoal=isDemo() && s.preset===0 && !s.receipt;
     return `<div class="ws-title"><h1>${t('Weight studio')}</h1>
-      <div class="ws-row">${button('ai-plan',icon('flask')+t('Plan with AI'),'','small ghost')}
+      <div class="ws-row">${button('open-file',icon('folder')+t('Open trial'),'id="ws-open-file"','small ghost')}
+      <span hidden><input type="file" id="ws-file" accept=".json,application/json" aria-label="${esc(t('Open trial'))}"></span>
+      ${button('ai-plan',icon('flask')+t('Plan with AI'),'','small ghost')}
       ${s.history.length ? button('history',t('Saved trials ({count})',{count:s.history.length}), '', 'small') : ''}</div></div>
+      ${s.fileError?`<p class="ws-problem" role="alert" id="ws-file-error">${esc(t(s.fileError))}</p>`:''}
       ${s.showHistory ? historyView(s) : ''}
       ${!s.pending && demoGoal?`<p class="ws-goal">${icon('target')}${t('Try changing 4 to 6. The model stays unchanged until you apply.')}</p>`:''}
       <form id="ws-form" class="ws-prompt">
@@ -380,7 +384,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
       <span>${pct(row.before.target.probability)} \u2192 ${pct(row.after.target.probability)}</span>
       <strong class="${sign(row.target_change)}">${points(row.target_change)}</strong>
     </div>`;
-    return `${generationView(r.generation)}
+    return `${replayView(s,r)}${generationView(r.generation)}
       <section class="ws-proof" id="ws-comparisons-report" tabindex="-1">
         <div class="ws-title"><h3>${t('Where else does it matter?')}</h3>
           <div class="ws-row">${button('compare',t('Edit prompts'),'','small ghost')}
@@ -418,6 +422,60 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
         <button data-action="tab" data-tab="history" type="button">${icon('down')}${t('Review and export')}</button>
       </div></div>`;
   }
+  function fileView(s) {
+    const saved=s.fileTrial, r=saved.report;
+    const before=r.contexts[0].before.target;
+    return `<section class="ws-file-review" aria-labelledby="ws-review-heading">
+      <h2 id="ws-review-heading" tabindex="-1">${t('Review the saved trial')}</h2>
+      <p>${t('Recorded on {model}',{model:esc(saved.model)})} <code>${esc(saved.execution_dtype)}</code></p>
+      <div class="ws-row"><code>${esc(coordinate(r))}</code><span>${r.current} \u2192 ${r.value}</span>
+        <strong>${token(before)} #${r.target_id}</strong></div>
+      <ol>${saved.prompts.map(p=>`<li><bdi>${esc(p)}</bdi></li>`).join('')}</ol>
+      <p class="ws-note">${t('Only these inputs, the token and the weight will be tested again. Nothing is applied.')}</p>
+      ${saved.model!==state.server.model.name?`<p class="ws-warning">${t('The open model has a different name. Check the token and coordinate before comparing.')}</p>`:''}
+      <div class="ws-row">
+        ${button('run-file',t('Test on {model}',{model:esc(state.server.model.name)}),'id="ws-run-file"','primary')}
+        ${button('close-file',t('Cancel'),'','ghost')}
+      </div></section>`;
+  }
+  function replayView(s,report) {
+    if(!s.replayed)return '';
+    const result=trials.compare(s.replayed,report);
+    if(!result)return '';
+    const {matching,total,maxDifference,differentWeight}=result;
+    return `<section class="ws-replay" role="status">
+      <h3>${t('Compared with the saved trial')}</h3>
+      <p>${t('Top token IDs matched in {matching} of {total} predictions before and after the edit.',{matching,total})}</p>
+      <p>${t('Target probability differed by up to {delta}.',{delta:points(maxDifference).replace(/^\+/,'')})}</p>
+      ${differentWeight?`<p class="ws-warning">${t('The starting or stored weight differs from the saved trial.')}</p>`:''}
+      <p class="ws-note">${t('Matching predictions do not verify identical model files.')}</p>
+    </section>`;
+  }
+  async function readTrial(s,file) {
+    if(!file || s.pending || !same(s))return;
+    const seq=++s.fileRead;
+    let trial=null, error='';
+    if(file.size>trials.maxBytes) error='Choose a trial JSON file up to 8 MiB.';
+    else {
+      try {
+        const body=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        trial=trials.parse(JSON.parse(body));
+      } catch {error='Choose a Weight Studio results file or a measured example in JSON format.';}
+    }
+    if(current!==s || !same(s) || s.fileRead!==seq || s.pending || state.busy || state.tab!=='studio')return;
+    s.fileError=error;
+    s.fileTrial=trial;
+    paint(s);
+    reveal(s,trial?'review-heading':'open-file','center');
+  }
+  async function reopen(s,entry) {
+    if(s.flight) await s.flight;
+    if(current!==s || !same(s) || state.tab!=='studio' || s.pending)return;
+    const draft=reset();
+    Object.assign(draft,{prompt:entry.prompts[0],target:entry.target,comparisons:entry.prompts.slice(1).join('\n'),
+      coord:coordinate(entry.report),preset:null});
+    await run(entry);
+  }
   function historyView(s) {
     return `<section class="ws-history"><label>${t('Find a saved trial in this tab')}<input type="search" id="ws-filter" placeholder="${esc(t('Token, sentence or coordinate'))}" value="${esc(s.historyFilter)}"></label>
       <p class="ws-note">${t('Last 24 pinned trials. Choose one to test its value on the current revision. Download before refreshing.')}</p>
@@ -449,6 +507,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
         ${s.sweep.map((item,i)=>{
           const report=item.report, row=report.contexts[0], other=report.contexts.slice(1);
           const p=row.after.target.probability, flips=other.filter(x=>x.top_changed).length;
+          const shortProbability=p>0 && p<0.00001?(p*100).toExponential(2)+'%':pct(p);
           const tv=controls?Math.max(...other.map(x=>x.tv_distance)):0;
           const label=[t('Trial value'),report.value,t('Top token'),row.after.top.token||'#'+row.after.top.token_id,
             t('Target probability'),pct(p)];
@@ -456,7 +515,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
           return button('point',`<span class="ws-stored">${fmt(report.value)}</span>
             <strong>${token(row.after.top)}</strong>
             <span class="ws-rate"><span class="ws-meter"><i style="width:${100*p}%"></i>
-              <span class="ws-start" style="left:${100*first.probability}%"></span></span>${pct(p)}</span>
+              <span class="ws-start" style="left:${100*first.probability}%"></span></span>${shortProbability}</span>
             ${controls?`<small><span>${t('Other answers changed')} </span>${flips}/${other.length}</small>
               <small><span>${t('Max TV')} </span>${pct(tv)}</small>`:''}`,
             `data-index="${i}" title="${report.value}" aria-label="${esc(label.join(' '))}" aria-pressed="${s.checked?.report.value===report.value}"`);
@@ -538,7 +597,8 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     return `<div id="ws-root" lang="${esc(locale())}">
       ${s.receipt?receipt(s):''}
       ${s.sweeping?button('stop',t('Stop after this value'),'','small'):''}
-      <fieldset id="ws-controls"  ${s.pending?'disabled':''}>${inputs(s)}
+      ${s.fileTrial?fileView(s):''}
+      <fieldset id="ws-controls"  ${s.pending||s.fileTrial?'disabled':''}>${inputs(s)}
         <div id="ws-panel">${panel(s)}</div>
       </fieldset></div>`;
   }
@@ -577,6 +637,9 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     if (current===s && state.tab==='studio') {
       const focus = document.activeElement?.id;
       render();
+      // HTML parsing removes an initial newline immediately after a textarea tag.
+      const controls=$('comparisons');
+      if(controls && controls.value!==s.comparisons)controls.value=s.comparisons;
       if(focus?.startsWith('ws-')) document.getElementById(focus)?.focus({preventScroll:true});
     }
   }
@@ -596,6 +659,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     s.checked=null;
     s.probes=null;
     s.retryTokens=null;
+    s.replayed=null;
     s.error='';
   }
   async function check(s,tokens=0) {
@@ -690,8 +754,14 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
       if (prompts.length>8) throw Error('Choose at most seven comparison prompts.');
       const coord=s.coord.trim()?parseCoordinate(s.coord):null;
       if(stored) s.targetId=stored.report.target_id;
+      if(stored?.report.contexts)s.replayed=stored;
       const selection = s.targetId!=null ? {target_id:s.targetId} : {target:s.target};
       s.trace=await api('/studio/trace',{...ctx(),prompts,...selection});
+      if(s.replayed && s.trace.options.selected.token!==s.replayed.report.contexts[0].before.target.token) {
+        s.trace=null;
+        s.targetId=null;
+        throw Error('The saved token ID has different text on this model. Open the original model or choose a new target.');
+      }
       if (coord) {
         s.mode='manual';
         const info=await api('/studio/inspect',{...traceRef(s),...coord});
@@ -699,6 +769,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
           s.trace.options=(await api('/studio/select',{...traceRef(s),target_id:info.mechanism.token_id})).options;
         }
         selectWeight(s,{...info,value:info.current},stored?.report.value);
+        if(stored?.report.contexts)s.replayed=stored;
       } else selectWeight(s,s.trace.options.candidates[0]);
     });
   }
@@ -726,8 +797,10 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     });
   }
   function snapshot(s) {
-    return {...traceRef(s),model:state.server.model.name,execution_dtype:s.trace.options.execution_dtype,
-      prompts:s.trace.prompts, target:s.target, sweep:s.sweep?.map(x=>x.report)||[], probes:s.probes||null, ...s.checked};
+    return {schema:trials.schema,version:state.server.version,revision:s.revision,model:state.server.model.name,
+      execution_dtype:s.trace.options.execution_dtype,storage_dtype:s.checked.preview.dtype,
+      requested_value:s.checked.preview.value,prompts:s.trace.prompts,target:s.target,
+      sweep:s.sweep?.map(x=>x.report)||[], probes:s.probes||null, report:s.checked.report};
   }
   function download(s) {
     const a=document.createElement('a');
@@ -763,6 +836,10 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     if(key==='requirements') return requirements();
     if(key==='stop' && s.pending) {s.cancel=true;b.disabled=true;return;}
     if (!same(s) || s.pending || state.busy) return;
+    if(key==='open-file')return $('file').click();
+    if(key==='close-file') {s.fileTrial=null;paint(s);return reveal(s,'open-file');}
+    if(key==='run-file' && s.fileTrial)return reopen(s,s.fileTrial);
+    if(s.fileTrial)return;
     if(key==='ai-plan') return openAssistant('plan',null,locale());
     if(key==='ai-explain' && s.checked) return openAssistant('explain',s.checked.report,locale());
     if(key==='sweep') return sweep(s);
@@ -794,7 +871,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
       return;
     }
     if(key==='retry') {
-      if(s.retryTokens==null)return run();
+      if(s.retryTokens==null)return run(s.replayed);
       const tokens=s.retryTokens;
       await check(s,tokens);
       return reveal(s,s.error?'status':tokens?'generation':'desk');
@@ -844,14 +921,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
       paint(s);
       toast(t('Saved in this tab until refresh.'));
     }
-    if(key==='reopen') {
-      const entry=s.history[i];
-      if(s.flight) await s.flight;
-      const draft=reset();
-      Object.assign(draft,{prompt:entry.prompts[0],target:entry.target,comparisons:entry.prompts.slice(1).join('\n'),
-        coord:coordinate(entry.report),preset:null});
-      await run(entry);
-    }
+    if(key==='reopen')return reopen(s,s.history[i]);
     if(key==='history') {s.showHistory=!s.showHistory;paint(s);reveal(s,s.showHistory?'filter':'prompt');}
   }
   document.addEventListener('click',e=>{
@@ -877,6 +947,11 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     if(!current.pending && !state.busy) run();
   });
   document.addEventListener('change',e=>{
+    if(e.target.id==='ws-file') {
+      const file=e.target.files[0];
+      e.target.value='';
+      return readTrial(current,file);
+    }
     if(e.target.id==='ws-layer') {
       current.layer=Number(e.target.value);
       findInner(current);
