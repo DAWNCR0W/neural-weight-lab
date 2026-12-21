@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.12.0.dev0 — Unreleased
+
 ## 0.11.0 — 2026-12-21
 
 ### Weight Studio and MCP
