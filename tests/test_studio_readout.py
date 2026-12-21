@@ -197,3 +197,14 @@ def test_suggestions_surface_a_bounded_low_spillover_alternative(demo, monkeypat
     assert [candidate["indices"][1] for candidate in selected[:3]] == [2, 0, 1]
     assert selected[0]["priority"] == "small_change"
     assert all(candidate["priority"] != "low_spillover" for candidate in selected)
+
+
+def test_partial_ranking_matches_stable_sort_on_boundary_ties():
+    from neural_weight_lab.studio_readout import _top_indices
+
+    rng = np.random.default_rng(42)
+    for n in (2, 8, 13, 151936):
+        for values in (np.zeros(n), rng.integers(-3, 4, size=n).astype(float), rng.standard_normal(n)):
+            expected = np.argsort(-values, kind="stable")
+            for k in (1, 5, 6, 8):
+                assert np.array_equal(_top_indices(values, k), expected[:k])

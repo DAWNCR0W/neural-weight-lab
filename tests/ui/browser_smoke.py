@@ -457,6 +457,37 @@ def main():
                 assert not page.locator("#nwl-assistant").is_visible()
                 assert api("/patch")["edits"] == []
                 checks.append("Local library, offline converter, Studio trace and assistant preview leave the model intact")
+                disclosure("studio-values")
+                numbers = page.locator("#ws-numbers")
+                numbers.fill("bad input")
+                numbers.press("Enter")
+                expect(numbers).to_have_attribute("aria-invalid", "true")
+                numbers.fill("-1 -0.5 0 0.5 0.50000000001 1")
+                numbers.press("Enter")
+                points = page.locator("[data-ws=point]")
+                expect(points).to_have_count(5)
+                expect(points.first).to_be_enabled()
+                expect(page.locator(".ws-points.with-controls .ws-start")).to_have_count(5)
+                for width in [1440, 768, 390, 320]:
+                    page.set_viewport_size({"width": width, "height": 1000})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                    assert points.evaluate_all("nodes => nodes.every(n => n.scrollWidth <= n.clientWidth + 1)")
+                    assert points.evaluate_all("""nodes => {
+                        const bars = nodes.map(n => n.querySelector('.ws-meter').clientWidth);
+                        return Math.min(...bars) > 30 && Math.max(...bars) - Math.min(...bars) <= 1;
+                    }""")
+                    if width <= 390:
+                        assert points.evaluate_all("""nodes => nodes.every(n =>
+                            [...n.querySelectorAll('small')].every(s => s.clientWidth >= n.clientWidth * 0.35))""")
+                    if width in (1440, 390):
+                        screenshot(f"studio-values-{width}.png")
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                points.nth(3).press("Enter")
+                expect(page.locator("#ws-value")).to_have_value("0.5")
+                expect(page.locator("#ws-desk")).to_be_focused()
+                expect(points.nth(3)).to_have_attribute("aria-pressed", "true")
+                assert not api("/patch")["edits"]
+                checks.append("Custom values stream in storage precision, fit 320px and remain keyboard selectable")
                 navigate("explorer")
                 assert page.locator("#expert-choice").count() == 0
                 assert "Dense model" in page.locator("#expert-browser").inner_text()

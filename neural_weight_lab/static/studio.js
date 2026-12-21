@@ -1,5 +1,5 @@
 /* Trace an input once. Commit only a draft that has been run through the full model. */
-window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant, canRun, requirements}) {
+window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, action, refreshAfterEdit, openWeight, openAssistant, canRun, requirements}) {
   const $ = id => document.getElementById('ws-' + id);
   const t = window.NWLI18n?.translator('studio') ??
     ((key, values = {}) => key.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match));
@@ -236,6 +236,16 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
         ${button('reset',t('Reset'),'','small ghost')}
         ${button('sweep',icon('graph')+t('Compare values'),'id="ws-sweep"','small')}
       </div>
+      <details class="ws-tech" data-disclosure="studio-values"><summary>${t('Enter comparison values')}</summary>
+        <form class="ws-custom" id="ws-custom">
+          <label>${t('Enter 1 to 8 numbers separated by spaces.')}
+            <input id="ws-numbers" dir="ltr" maxlength="256" autocomplete="off" spellcheck="false"
+              value="${esc(s.sweepText||'')}" placeholder="-1 -0.5 0 0.5 1" aria-describedby="ws-numbers-error">
+          </label>
+          <button type="submit" class="small">${t('Compare these values')}</button>
+          <span id="ws-numbers-error" role="alert"></span>
+        </form>
+      </details>
       <details class="ws-tech" data-disclosure="studio-formula"><summary>${t('Calculation and source matrix')}</summary>
         <p>${w.original!=null?t('Original file')+' '+fmt(w.original)+' \xb7 ':''}${t('Selected token')} #${s.trace.options.selected.token_id}</p>
         ${Number.isFinite(w.activation)?`<p>${t('Input signal \xd7 weight')}<br>${fmt(w.activation)} \xd7 ${fmt(w.value)} = ${signed(w.contribution)}</p>`:''}
@@ -426,25 +436,38 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   }
   function sweepView(s) {
     if(!s.sweep?.length) return '';
-    return `<section class="ws-values"><h3>${t('One weight at different values')}</h3>
+    const controls=s.trace.prompts.length>1;
+    const first=s.sweep[0].report.contexts[0].before.target;
+    return `<section class="ws-values" aria-labelledby="ws-sweep-title">
+      <h3 id="ws-sweep-title">${t('One weight at different values')}</h3>
       <p class="ws-note">${t('Choose a measured result. Each bar shows the probability of {token}.',{token:token(s.trace.options.selected)})}
-        ${t('Other prompts show next-token flips.')}</p>
-      <div class="ws-points">${s.sweep.map((item,i)=>{
-        const report=item.report, row=report.contexts[0], other=report.contexts.slice(1);
-        const p=row.after.target.probability;
-        return button('point',`<span>${fmt(report.value)}</span>
-          <strong>${token(row.after.top)}</strong><span>${pct(p)}</span>
-          <span class="ws-meter"><i style="width:${100*p}%"></i></span>
-          <small>${t('Flips {changed}/{total}',{changed:other.filter(x=>x.top_changed).length,total:other.length})}</small>`,
-          `data-index="${i}" title="${report.value}" aria-pressed="${s.checked?.report.value===report.value}"`);
-      }).join('')}</div></section>`;
+        ${t('The mark shows the starting probability of {probability}.',{probability:pct(first.probability)})}
+        ${controls?t('Max TV is the largest shift in the next-token distribution across the other prompts.'):''}</p>
+      <div class="ws-points ${controls?'with-controls':''}">
+        <div class="ws-point-head" aria-hidden="true"><span>${t('Trial value')}</span><span>${t('Top token')}</span>
+          <span>${t('Target probability')}</span>${controls?`<span>${t('Other answers changed')}</span><span>${t('Max TV')}</span>`:''}</div>
+        ${s.sweep.map((item,i)=>{
+          const report=item.report, row=report.contexts[0], other=report.contexts.slice(1);
+          const p=row.after.target.probability, flips=other.filter(x=>x.top_changed).length;
+          const tv=controls?Math.max(...other.map(x=>x.tv_distance)):0;
+          const label=[t('Trial value'),report.value,t('Top token'),row.after.top.token||'#'+row.after.top.token_id,
+            t('Target probability'),pct(p)];
+          if(controls) label.push(t('Other answers changed'),flips+'/'+other.length,t('Max TV'),pct(tv));
+          return button('point',`<span class="ws-stored">${fmt(report.value)}</span>
+            <strong>${token(row.after.top)}</strong>
+            <span class="ws-rate"><span class="ws-meter"><i style="width:${100*p}%"></i>
+              <span class="ws-start" style="left:${100*first.probability}%"></span></span>${pct(p)}</span>
+            ${controls?`<small><span>${t('Other answers changed')} </span>${flips}/${other.length}</small>
+              <small><span>${t('Max TV')} </span>${pct(tv)}</small>`:''}`,
+            `data-index="${i}" title="${report.value}" aria-label="${esc(label.join(' '))}" aria-pressed="${s.checked?.report.value===report.value}"`);
+        }).join('')}</div></section>`;
   }
-  async function sweep(s) {
+  async function sweep(s, custom) {
     const ref=traceTarget(s), w=s.weight;
     const proposed=numberValue(s);
     const span=Math.max(Math.abs(w.value),Math.abs(w.suggested_value??0),Number.isFinite(proposed)?Math.abs(proposed):0,1e-4);
-    const values=[-span,0,w.value,span/2,span,span*1.5];
-    if (Number.isFinite(proposed)) values.push(proposed);
+    const values=custom||[-span,0,w.value,span/2,span,span*1.5];
+    if (!custom && Number.isFinite(proposed)) values.push(proposed);
     const trials=[...new Set(values)].sort((a,b)=>a-b);
     s.pending=true;
     s.error='';
@@ -453,25 +476,32 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     s.status='Running one weight at several values';
     paint(s);
     clearTimeout(s.timer);
+    const stopped=()=>s!==current || !same(s) || state.tab!=='studio' || s.cancel;
     try {
       if(s.flight) await s.flight;
-      for(const [i,value] of trials.entries()) {
-        if(s!==current || !same(s) || state.tab!=='studio' || s.cancel) break;
+      if(stopped())return;
+      let expected;
+      for await(const {preview,report,total} of streamApi('/studio/sweep',{...ref,...address(w),values:trials})) {
+        if(s!==current || !same(s))break;
+        expected=total;
+        s.sweep.push({preview,report});
+        if(stopped())break;
         s.status='Running one weight at several values {current} / {total}';
-        s.statusValues={current:i+1,total:trials.length};
-        paint(s);
-        const item=s.checked?.preview.value===value?s.checked:
-          await api('/studio/check',{...ref,...address(w),value,tokens:0});
-        if(!s.sweep.some(x=>x.report.value===item.report.value))s.sweep.push(item);
+        s.statusValues={current:s.sweep.length,total};
+        update(s);
       }
-    } catch(e) {s.error=e.message;}
+      if(!stopped() && expected!==s.sweep.length) throw new Error(t('The comparison stopped early. Run it again.'));
+    } catch(e) {if(!stopped())s.error=e.message;}
     finally {
       s.status='';
       s.pending=false;
       s.cancel=false;
       s.sweeping=false;
       paint(s);
-      if(current===s) document.querySelector('.ws-values')?.scrollIntoView?.({block:'nearest'});
+      if(current===s && state.tab==='studio') {
+        if(s.error) reveal(s,'status');
+        else document.querySelector('.ws-values')?.scrollIntoView?.({block:'nearest'});
+      }
     }
   }
   function statusView(s) {
@@ -595,6 +625,7 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     invalidate(s);
     s.weight=w;
     s.sweep=null;
+    s.sweepText='';
     if (!w) return;
     const proposed=initial??w.suggested_value??0;
     s.value=String(proposed);
@@ -828,6 +859,19 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
     if(b && !b.disabled) dispatch(b).catch(err=>toast(errorLabel(err.message),true));
   });
   document.addEventListener('submit',e=>{
+    if(e.target.id==='ws-custom') {
+      e.preventDefault();
+      if(current.pending || state.busy || !same(current))return;
+      const input=$('numbers'), entries=input.value.trim().split(/\s+/);
+      if(entries.length>8 || entries.some(x=>!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(x) || !Number.isFinite(Number(x)))) {
+        input.setAttribute('aria-invalid','true');
+        $('numbers-error').textContent=t('Use spaces between numbers and a decimal point. Enter up to 8 values.');
+        input.focus();
+        return;
+      }
+      sweep(current,entries.map(Number));
+      return;
+    }
     if(e.target.id!=='ws-form')return;
     e.preventDefault();
     if(!current.pending && !state.busy) run();
@@ -857,7 +901,11 @@ window.NWLStudio = function ({api, state, esc, icon, render, toast, action, refr
   document.addEventListener('input',e=>{
     if(!e.target.closest('#ws-root') || !same(current)) return;
     const s=current, key=e.target.id.slice(3), v=e.target.value;
-    if(key==='filter') {
+    if(key==='numbers') {
+      s.sweepText=v;
+      e.target.removeAttribute('aria-invalid');
+      $('numbers-error').textContent='';
+    } else if(key==='filter') {
       s.historyFilter=v;
       $('no-trials').hidden=s.history.some(entry=>matchesTrial(entry,v));
       document.querySelectorAll('[data-ws=reopen]').forEach(b=>{b.hidden=!matchesTrial(s.history[Number(b.dataset.index)],v);});

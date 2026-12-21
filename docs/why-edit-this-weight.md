@@ -94,9 +94,18 @@ matched examples to test whether an explanation predicts a new observation.
   The local signal at a position and the effect of changing a shared parameter
   throughout the network are different measurements.
 - **Compare values** runs a small grid including zero, the original active
-  value, a negative value, and the trial. It collapses identical stored
-  values. Select a measured point to load its evidence without another pass.
-  **Compare text** runs up to eight greedy steps on the main prompt. Check
+  value, a negative value and the trial. For your own grid, open **Enter
+  comparison values**, type up to eight space-separated numbers such as
+  `-1 -0.5 0 0.25 0.5` and press Enter. Values that round to the same stored
+  number share a row. Each prompt runs once at the current weight, then
+  once per distinct replacement. Stop between values to keep the finished
+  rows. Choose any row to review its evidence without another forward.
+  The vertical mark shows the starting target probability. **Max TV** is
+  the largest total variation distance on the other prompts, expressed as
+  a percentage. It is half the sum of absolute probability changes over
+  the vocabulary. A top answer can stay the same while this value grows.
+  There is no control statistic when only the main prompt is provided.
+- **Compare text** runs up to eight greedy steps on the main prompt. Check
   the first differing token and any repetition even when the first token
   changed as intended. The JSON download includes stop reasons and token IDs.
 - **Test eight more contexts** uses fixed examples and sorts by total

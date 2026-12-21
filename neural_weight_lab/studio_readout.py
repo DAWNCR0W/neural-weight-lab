@@ -96,6 +96,16 @@ def _winner(logit, token_id, other_logit, other_id):
     return logit > other_logit or (logit == other_logit and token_id < other_id)
 
 
+def _top_indices(values, limit):
+    """Top finite scores in descending order, with ties resolved by token ID."""
+    if len(values) <= limit:
+        return np.argsort(-values, kind="stable")
+    cutoff = np.partition(values, len(values) - limit)[-limit]
+    higher = np.flatnonzero(values > cutoff)
+    tied = np.flatnonzero(values == cutoff)[:limit - len(higher)]
+    return np.concatenate((higher[np.argsort(-values[higher], kind="stable")], tied))
+
+
 def _sum_without(values, target):
     other = np.concatenate((values[:target], values[target + 1:]))
     peak = float(other.max())
@@ -164,7 +174,7 @@ class Trace:
         if type(target_id) is not int or not 0 <= target_id < len(values):
             raise ValueError("Target token ID is out of range.")
         logit = float(values[target_id])
-        ranking = np.argsort(-values, kind="stable")[:OTHER_COUNT + 1]
+        ranking = _top_indices(values, OTHER_COUNT + 1)
         other_ids = [index for index in ranking if index != target_id][:OTHER_COUNT]
         logsumexp_other = _sum_without(values, target_id)
         rank = 1 + int(np.count_nonzero(values > logit) + np.count_nonzero(values[:target_id] == logit))
@@ -298,7 +308,7 @@ class Trace:
         self.check()
         target_id, remainder = self.resolve_target(target_id, target)
         primary = self.logits[0]
-        leading = np.argsort(-primary, kind="stable")[:CHOICE_COUNT]
+        leading = _top_indices(primary, CHOICE_COUNT)
         logsumexp = float(np.logaddexp.reduce(primary))
         choices = [
             {**self._token(index, primary[index]), "rank": rank,

@@ -158,7 +158,10 @@ try {
       ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
     if (response.ok && endpoint.pathname.startsWith('/api/studio/')) {
-      studioResponses.push({ path: endpoint.pathname, result: await response.clone().json() });
+      const result=endpoint.pathname==='/api/studio/sweep'
+        ?(await response.clone().text()).trim().split('\n').map(line=>JSON.parse(line))
+        :await response.clone().json();
+      studioResponses.push({ path: endpoint.pathname, result });
     }
     if (response.ok && (!options.method || options.method === 'GET')) atlasReadConflicts.delete(endpoint.pathname + endpoint.search);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());

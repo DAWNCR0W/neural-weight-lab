@@ -110,12 +110,32 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
 
   click('#ws-sweep');
   await waitUntil(() => $('[data-ws=point]') && !$('#ws-controls').disabled, 'Value comparison finished');
+  const measured=studioResponses.at(-1);
+  assert.equal(measured.path, '/api/studio/sweep');
+  assert.equal(measured.result.length,measured.result[0].total);
+  assert.ok(measured.result.length>=4);
+  assert.ok($('.ws-rate .ws-start'));
   const point = $('[data-ws=point]');
   const requests = studioResponses.length;
   click('[data-ws=point]');
   assert.equal(studioResponses.length, requests, 'Selecting a measured point needs no new forward pass');
   assert.equal(Number($('#ws-value').value), Number(point.title));
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'The value sweep leaves the overlay untouched');
+
+  $('[data-disclosure=studio-values]').open=true;
+  input('#ws-numbers','0 nonsense 1');
+  click('#ws-custom button');
+  assert.equal($('#ws-numbers').getAttribute('aria-invalid'),'true');
+  assert.equal(studioResponses.length,requests);
+  input('#ws-numbers','0.25 -1e-1 0 0.250000000001');
+  click('#ws-custom button');
+  await waitUntil(()=>studioResponses.length>requests && !$('#ws-controls').disabled,'Custom measurements complete');
+  const custom=studioResponses.at(-1);
+  assert.equal(custom.path,'/api/studio/sweep');
+  assert.deepEqual(custom.result.map(item=>item.report.value),[Math.fround(-0.1),0,0.25]);
+  assert.ok(custom.result.every(item=>item.total===3));
+  assert.equal($('#ws-numbers').value,'0.25 -1e-1 0 0.250000000001');
+  assert.deepEqual((await api('/patch')).edits, initial.edits);
 
   input('#ws-prompt', 'hello ');
   assert.notEqual($('#ws-apply')?.disabled, false, 'A changed prompt cannot reuse an approved proposal');

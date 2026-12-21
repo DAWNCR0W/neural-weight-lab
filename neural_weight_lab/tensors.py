@@ -373,6 +373,7 @@ class TensorWorkspace:
         self._overlay: dict[str, dict[int, float]] = {}
         self._transactions: list[dict] = []
         self._cursor = 0
+        self._last_transition: tuple[list[dict], str] | None = None
         self._shards: dict[str, _Shard] = {}
         self._specs: dict[str, TensorSpec] = {}
         self._fingerprint_cache: dict | None = None
@@ -553,6 +554,7 @@ class TensorWorkspace:
         self._cursor += 1
         for change in changes:
             self._set(change["tensor"], change["flat"], change["after"])
+        self._last_transition = changes, "after"
         self.revision += 1
         return {"revision": self.revision, "changes": len(changes), "edits": sum(map(len, self._overlay.values()))}
 
@@ -638,6 +640,7 @@ class TensorWorkspace:
         for entry in item["entries"]:
             self._set(entry["tensor"], entry["flat"], entry["before"])
         self._cursor -= 1
+        self._last_transition = item["entries"], "before"
         self.revision += 1
         return {"revision": self.revision, "changes": len(item["entries"]), "label": item["label"]}
 
@@ -649,8 +652,29 @@ class TensorWorkspace:
         for entry in item["entries"]:
             self._set(entry["tensor"], entry["flat"], entry["after"])
         self._cursor += 1
+        self._last_transition = item["entries"], "after"
         self.revision += 1
         return {"revision": self.revision, "changes": len(item["entries"]), "label": item["label"]}
+
+    def _changes_since(self, revision: int | None, limit: int):
+        """Return bounded final values for one transition, or require a full read.
+
+        The cursor alone is insufficient after undo, redo or branching history.
+        Keep only a reference to the latest transaction, never a second overlay.
+        """
+        self._ensure_unchanged()
+        if self._last_transition is None or revision != self.revision - 1:
+            return None
+        entries, field = self._last_transition
+        if len(entries) > limit:
+            return None
+        result = {}
+        for entry in entries:
+            value = entry[field]
+            if not math.isfinite(value):
+                return None
+            result.setdefault(entry["tensor"], []).append((entry["flat"], value))
+        return result
 
     def history(self) -> list[dict]:
         self._ensure_unchanged()

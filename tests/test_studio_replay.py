@@ -157,3 +157,20 @@ def test_replay_measures_tied_input_row_when_prompt_uses_the_token(tmp_path):
         for context in result["contexts"]:
             assert context["tv_distance"] > 0.0
         assert workspace.revision == 0
+
+
+def test_sweep_never_yields_with_an_intervention_and_stops_on_revision_change(runtime):
+    from neural_weight_lab.studio_replay import verify_many
+
+    trace = _trace(runtime, ("hello ", "world"))
+    original = runtime.model.mlp.weight.clone()
+    before = torch.random.get_rng_state()
+    steps = verify_many(runtime, trace, "mlp.weight", [0, 0], [-1.0, 0.0, 1.0], 1)
+    next(steps)
+    assert torch.equal(runtime.model.mlp.weight, original)
+    assert torch.equal(before, torch.random.get_rng_state())
+    assert torch.is_grad_enabled() and not runtime.model.mlp._forward_pre_hooks
+    runtime.workspace.edit("mlp.weight", [0, 0], 0.5)
+    with pytest.raises(ValueError, match="Stale"):
+        next(steps)
+    assert torch.equal(runtime.model.mlp.weight, original)
