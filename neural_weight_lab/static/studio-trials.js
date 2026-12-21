@@ -21,6 +21,7 @@ window.NWLStudioTrials = (() => {
     const source = data.report === undefined && data.schema === undefined ? data : data.report;
     require(line(data.model,1024) && data.model.trim() && line(data.execution_dtype,64) &&
       data.execution_dtype && source?.method === 'full_model_replay');
+    require(data.device === undefined || line(data.device,64));
     const {tensor, indices, target_id, current, value} = source;
     require(line(tensor,2048) && tensor && tensor.trim() === tensor && Array.isArray(indices) &&
       indices.length <= 32 && indices.every(index) && index(target_id) && Number.isFinite(value) && Number.isFinite(current));
@@ -38,8 +39,24 @@ window.NWLStudioTrials = (() => {
     }
     // Copy the allowed fields explicitly. Historical previews, session and
     // trace identifiers, paths, extra measurements and actions stay in the file.
-    return {model:data.model, execution_dtype:data.execution_dtype, prompts,
+    return {model:data.model, execution_dtype:data.execution_dtype, device:data.device, prompts,
       target:line(target,2048)?target:'', report:{tensor,indices:[...indices],target_id,current,value,contexts}};
+  }
+  function settings(saved, runtime) {
+    // Earlier measured examples record the precision policy, while Studio
+    // downloads record the resolved compute dtype. Compare like with like.
+    const policy = ['reference','native'].includes(saved.execution_dtype);
+    const precision = policy ? runtime.execution_precision : runtime.compute_dtype;
+    const device = value => value?.toLowerCase().replace(/^(mps|cuda):0$/,'$1');
+    const previous = device(saved.device);
+    const current = device(runtime.compatibility?.device);
+    const describe = (dtype, name) => [dtype,name].filter(Boolean).join(' \xb7 ');
+    return {
+      saved:describe(saved.execution_dtype,previous),
+      current:describe(runtime.compute_dtype || precision,current),
+      changed:Boolean((precision && saved.execution_dtype !== precision) ||
+        (previous && previous !== 'auto' && current && previous !== current))
+    };
   }
   function compare(saved, report) {
     const old = saved.report;
@@ -58,5 +75,5 @@ window.NWLStudioTrials = (() => {
     return {matching, total:old.contexts.length*2, maxDifference,
       differentWeight:old.current!==report.current || old.value!==report.value};
   }
-  return {schema,maxBytes,parse,compare};
+  return {schema,maxBytes,parse,settings,compare};
 })();

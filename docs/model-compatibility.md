@@ -264,6 +264,13 @@ on a single device and requires unquantized SafeTensors weights. MPS bfloat16
 requires macOS 14 or newer. Run the actual forward check and begin with short
 inputs on the target hardware.
 
+On Apple silicon, select `--device mps` explicitly. With `auto` the runtime
+selects CUDA if available and otherwise CPU. Studio, influence probes, exact
+replay and semantic intervention checks move bounded observations to CPU
+before computing FP64 diagnostics on Metal. An F64 model still needs another
+device. See the [FP32 and BF16 comparison](why-edit-this-weight.md#when-the-top-token-changes-across-devices)
+for a real example where the top prediction changes.
+
 The readiness report includes actual configured limits and a known-buffer
 estimate. Known synchronization staging includes bounded source conversion,
 transfer and strided indexing arrays, with an approximate allowance for sorting

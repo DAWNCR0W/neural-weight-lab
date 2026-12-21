@@ -422,14 +422,21 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
         <button data-action="tab" data-tab="history" type="button">${icon('down')}${t('Review and export')}</button>
       </div></div>`;
   }
+  function executionWarning(settings) {
+    if(!settings.changed)return '';
+    return `<p class="ws-warning ws-execution">${t('Saved with {saved}. Now using {current}. The top token can change.',{
+      saved:esc(settings.saved),current:esc(settings.current)})}</p>`;
+  }
   function fileView(s) {
     const saved=s.fileTrial, r=saved.report;
     const before=r.contexts[0].before.target;
+    const settings=trials.settings(saved,state.server.runtime);
     return `<section class="ws-file-review" aria-labelledby="ws-review-heading">
       <h2 id="ws-review-heading" tabindex="-1">${t('Review the saved trial')}</h2>
-      <p>${t('Recorded on {model}',{model:esc(saved.model)})} <code>${esc(saved.execution_dtype)}</code></p>
+      <p>${t('Recorded on {model}',{model:esc(saved.model)})} ${settings.changed?'':`<code>${esc(settings.saved)}</code>`}</p>
+      ${executionWarning(settings)}
       <div class="ws-row"><code>${esc(coordinate(r))}</code><span>${r.current} \u2192 ${r.value}</span>
-        <strong>${token(before)} #${r.target_id}</strong></div>
+        <strong>${t('Selected token')} ${token(before)} #${r.target_id}</strong></div>
       <ol>${saved.prompts.map(p=>`<li><bdi>${esc(p)}</bdi></li>`).join('')}</ol>
       <p class="ws-note">${t('Only these inputs, the token and the weight will be tested again. Nothing is applied.')}</p>
       ${saved.model!==state.server.model.name?`<p class="ws-warning">${t('The open model has a different name. Check the token and coordinate before comparing.')}</p>`:''}
@@ -445,6 +452,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     const {matching,total,maxDifference,differentWeight}=result;
     return `<section class="ws-replay" role="status">
       <h3>${t('Compared with the saved trial')}</h3>
+      ${executionWarning(trials.settings(s.replayed,state.server.runtime))}
       <p>${t('Top token IDs matched in {matching} of {total} predictions before and after the edit.',{matching,total})}</p>
       <p>${t('Target probability differed by up to {delta}.',{delta:points(maxDifference).replace(/^\+/,'')})}</p>
       ${differentWeight?`<p class="ws-warning">${t('The starting or stored weight differs from the saved trial.')}</p>`:''}
@@ -798,6 +806,7 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
   }
   function snapshot(s) {
     return {schema:trials.schema,version:state.server.version,revision:s.revision,model:state.server.model.name,
+      device:state.server.runtime?.compatibility?.device || undefined,
       execution_dtype:s.trace.options.execution_dtype,storage_dtype:s.checked.preview.dtype,
       requested_value:s.checked.preview.value,prompts:s.trace.prompts,target:s.target,
       sweep:s.sweep?.map(x=>x.report)||[], probes:s.probes||null, report:s.checked.report};

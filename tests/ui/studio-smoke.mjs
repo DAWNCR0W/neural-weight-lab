@@ -165,6 +165,8 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
     assert.equal(trial.prompts[0],sample.contexts[0].prompt);
     assert.equal(trial.prompts.length,4);
     assert.equal(trial.report.target_id,23);
+    assert.equal(trials.settings(trial,baseline.runtime).changed,false);
+    assert.equal(trials.settings(trial,{...baseline.runtime,execution_precision:'native'}).changed,true);
     assert.equal(trials.compare(trial,sample).matching,8);
   }
   const fileData={...manual,model:'<b>older model</b>',execution_dtype:'float32',
@@ -173,6 +175,13 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.equal(parsed.preview,undefined);
   assert.equal(parsed.session_id,undefined);
   assert.equal(parsed.trace_id,undefined);
+  assert.equal(trials.settings(parsed,baseline.runtime).changed,false);
+  assert.equal(trials.settings({...parsed,device:'mps'},baseline.runtime).changed,true);
+  const metal={...baseline.runtime,compatibility:{device:'mps:0'}};
+  assert.equal(trials.settings({...parsed,device:'mps'},metal).changed,false);
+  assert.equal(trials.settings({...parsed,device:'cpu'},metal).changed,true);
+  assert.throws(()=>trials.parse({...fileData,device:[]}));
+  assert.throws(()=>trials.parse({...fileData,device:'test\nvalue'}));
   assert.equal(trials.compare(parsed,manual.report).maxDifference,0);
   for(const change of [{indices:[-1]}, {indices:[1.1]}, {value:Infinity}, {target_id:1.5},
     {contexts:[]}, {tensor:'a\nb'}, {current:null}]) {
@@ -194,6 +203,10 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.equal(studioResponses.length,beforeOpen,'Opening JSON never starts inference');
   assert.equal($('.ws-file-review li').textContent,'hello ');
   assert.equal($('.ws-file-review b'),null,'A saved model label is plain text');
+  assert.equal($('.ws-file-review .ws-execution'),null,'v0.10 files can omit the device');
+  click('[data-ws=close-file]');
+  await openFile({...fileData,execution_dtype:'bfloat16',device:'mps'},'#ws-run-file');
+  assert.match($('.ws-execution').textContent,/bfloat16 .* mps.*float32 .* cpu/);
   click('[data-ws=close-file]');
   assert.equal($('#ws-prompt').value,'hello ');
   assert.equal(studioResponses.length,beforeOpen);

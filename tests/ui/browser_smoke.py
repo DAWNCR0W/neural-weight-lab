@@ -502,12 +502,29 @@ def main():
                 trial = json.loads(trial_file.read_bytes())
                 assert trial["schema"] == "nwl-studio-trial-v1" and trial["report"]["value"] == 0.5
                 assert len(trial["sweep"]) == 5
+                assert trial["device"] == "cpu" and trial["execution_dtype"] == "float32"
+                previous = dict(trial, execution_dtype="bfloat16", device="mps")
+                page.locator("#ws-file").set_input_files({
+                    "name": "previous.json", "mimeType": "application/json",
+                    "buffer": json.dumps(previous).encode(),
+                })
+                warning = page.locator(".ws-file-review .ws-execution")
+                expect(warning).to_contain_text("bfloat16")
+                expect(warning).to_contain_text("float32")
+                expect(page.locator("#ws-apply")).to_be_disabled()
+                page.set_viewport_size({"width": 320, "height": 1000})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                screenshot("studio-precision-320.png")
+                page.locator("[data-ws=close-file]").click()
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                checks.append("Replay flags different compute precision and devices before the first forward")
                 assert not {"preview", "trace_id", "session_id"}.intersection(trial)
                 page.locator("#ws-file").set_input_files(trial_file)
                 expect(page.locator("#ws-review-heading")).to_be_focused()
                 expect(page.locator("#ws-controls")).to_have_attribute("disabled", "")
                 expect(page.locator("#ws-apply")).to_be_disabled()
                 expect(page.locator(".ws-file-review li")).to_have_count(len(trial["prompts"]))
+                expect(warning).to_have_count(0)
                 screenshot("studio-open-trial.png")
                 with page.expect_response("**/api/studio/check") as fresh:
                     page.locator("#ws-run-file").click()

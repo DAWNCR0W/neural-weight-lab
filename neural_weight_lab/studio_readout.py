@@ -83,9 +83,10 @@ def _read_prompt(runtime, torch, forward, head, ids):
     if len(records) == 1:
         hidden, raw = records[0]
         if torch.equal(raw.to(logits.dtype), logits) and torch.isfinite(hidden).all():
-            activation = hidden.to(device="cpu", dtype=torch.float64).numpy()
+            # On Metal a combined transfer and cast can try float64 on the GPU.
+            activation = hidden.cpu().double().numpy()
             activation.setflags(write=False)
-    vector = logits.to(device="cpu", dtype=torch.float64).numpy()
+    vector = logits.cpu().double().numpy()
     if vector.ndim != 1 or vector.size < 2:
         raise ValueError("Expected causal next-token logits with at least two vocabulary entries.")
     vector.setflags(write=False)
@@ -244,7 +245,7 @@ class Trace:
         if self.tensor is None or self.activations[0] is None:
             return []
         parameter = self.runtime._params[self.tensor]
-        current = parameter[target_id].detach().to(device="cpu", dtype=_torch().float64).numpy()
+        current = parameter[target_id].detach().cpu().double().numpy()
         activation = self.activations[0]
         contributions = current * activation
         if not np.isfinite(contributions).all():
