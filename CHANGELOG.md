@@ -2,6 +2,10 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Compare up to eight values at the same coordinate through MCP in one
+  request. Reuse the fresh baseline and any identical stored values. Return
+  one reviewed preview per request value, in order, even after rounding.
+
 - Verify all four GitHub assets after publication. Check the tag, commit,
   sizes and digests against the tested build and recheck the downloaded
   checksum manifest. Include the verification commands in the source archive.

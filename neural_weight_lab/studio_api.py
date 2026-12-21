@@ -67,11 +67,29 @@ class StudioSweepInput(StudioInspectInput):
     target_id: StudioIndex
 
 
+class StudioCompareInput(StudioSweepInput):
+    tokens: int = Field(default=0, ge=0, le=16, strict=True)
+
+
 def _preview(runtime, data, value):
     request = {"session_id": data.session_id, "revision": data.revision,
                "tensor": data.tensor, "indices": data.indices, "scope": "cell",
                "operation": "set", "value": value}
     return preview_weight_change(runtime.workspace, request, session_id=data.session_id)
+
+
+def _comparison(runtime, trace, data, tokens=0):
+    # A full model run is shared only for the same stored bit pattern.
+    # Preserve the first preview per effective value for the streamed UI.
+    requested, distinct = [], {}
+    for value in data.values:
+        preview = _preview(runtime, data, value)
+        key = preview["samples"][0]["after"].hex()
+        requested.append((key, preview))
+        distinct.setdefault(key, preview)
+    values = [item["samples"][0]["after"] for item in distinct.values()]
+    reports = studio_replay.verify_many(runtime, trace, data.tensor, data.indices, values, data.target_id, tokens)
+    return requested, distinct, reports
 
 
 def register_studio_routes(app, lab, manual_metadata_guard):
@@ -146,20 +164,21 @@ def register_studio_routes(app, lab, manual_metadata_guard):
             check_source()
             return {"preview": preview, "report": report}
 
+    @app.post("/api/studio/compare")
+    def compare_candidates(data: StudioCompareInput):
+        """One preview per requested value, in order, for non-streaming clients."""
+        with active_model(data) as (runtime, check_source):
+            requests, distinct, reports = _comparison(runtime, current_trace(data), data, data.tokens)
+            measured = dict(zip(distinct, reports, strict=True))
+            check_source()
+            return {"candidates": [{"preview": preview, "report": measured[key]} for key, preview in requests]}
+
     @app.post("/api/studio/sweep")
     def compare_replacements(data: StudioSweepInput):
         with active_model(data) as (runtime, check_source):
             trace = current_trace(data)
-            # Coalesce storage-rounded duplicates before any forwards. Keep
-            # the first reviewed request, including the sign of a stored zero.
-            distinct = {}
-            for value in data.values:
-                preview = _preview(runtime, data, value)
-                effective = preview["samples"][0]["after"]
-                distinct.setdefault(effective.hex(), preview)
+            _, distinct, reports = _comparison(runtime, trace, data)
             previews = list(distinct.values())
-            values = [item["samples"][0]["after"] for item in previews]
-            reports = studio_replay.verify_many(runtime, trace, data.tensor, data.indices, values, data.target_id)
             first = next(reports)
             check_source()
 

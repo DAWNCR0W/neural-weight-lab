@@ -160,8 +160,13 @@ def test_mcp_stdio_roundtrip_and_reviewed_edits(live_workbench):
                                error="Check this exact replacement")
                     await call(editable, "undo_weight", **context, error="most recent edit")
                     comparison = await call(editable, "studio_compare", **trace_info, **coordinate, target_id=4,
-                                            values=[1.25, -0.25])
-                    assert [item["report"]["value"] for item in comparison["candidates"]] == [1.25, -0.25]
+                                            values=[1.25, -0.25, 1.2500000001, 0.5, 0, -1, -0.5, 1], tokens=2)
+                    assert [row["report"]["value"] for row in comparison["candidates"]] == [
+                        1.25, -0.25, 1.25, 0.5, 0, -1.0, -0.5, 1.0]
+                    assert len({row["preview"]["preview_id"] for row in comparison["candidates"]}) == 8
+                    assert comparison["candidates"][0]["report"] == comparison["candidates"][2]["report"]
+                    assert comparison["candidates"][0]["report"] == draft["report"]
+                    assert all(row["report"]["generation"]["max_tokens"] == 2 for row in comparison["candidates"])
                     assert all(item["report"]["current"] == original for item in comparison["candidates"])
                     preview_id = comparison["candidates"][0]["preview"]["preview_id"]
                     result = await call(editable, "commit_weight", **context, preview_id=preview_id)
@@ -180,3 +185,38 @@ def test_mcp_stdio_roundtrip_and_reviewed_edits(live_workbench):
 
     asyncio.run(exercise())
     assert weights.read_bytes() == source
+
+
+@pytest.mark.parametrize("failure", ["partial", "reordered", "inconsistent", "duplicate", "target", "invalid"])
+def test_mcp_comparison_registers_previews_only_after_all_rows_match(monkeypatch, failure):
+    from neural_weight_lab.mcp_server import _Preview
+
+    bridge = Workbench(8765, allow_edits=True)
+    context = {"session_id": "a" * 32, "revision": 5}
+    requested = [0.5, 0.25]
+    rows = []
+    for i, value in enumerate(requested):
+        preview = _Preview(str(i) * 64, context["session_id"], 5, "head.weight", (4, 0), value)
+        rows.append({
+            "preview": {"request": preview.request(), "preview_id": preview.identifier,
+                        "samples": [{"indices": [4, 0], "before": 1.0, "after": value}]},
+            "report": {"contexts": [{"prompt": "a"}], "tensor": "head.weight", "indices": [4, 0],
+                       "target_id": 4, "method": "full_model_replay", "current": 1.0, "value": value},
+        })
+    if failure == "partial":
+        rows.pop()
+    elif failure == "reordered":
+        rows.reverse()
+    elif failure == "inconsistent":
+        rows[-1]["report"]["value"] = 2
+    elif failure == "duplicate":
+        rows[-1]["preview"]["preview_id"] = rows[0]["preview"]["preview_id"]
+    elif failure == "target":
+        rows[-1]["report"]["target_id"] = 5
+    elif failure == "invalid":
+        rows[-1] = None
+    monkeypatch.setattr(bridge, "studio", lambda *args, **kwargs: {"candidates": rows})
+    with pytest.raises(RuntimeError):
+        bridge.compare(context, trace_id="b"*32, tensor="head.weight", indices=[4, 0],
+                       values=requested, target_id=4, tokens=0)
+    assert not bridge._previews

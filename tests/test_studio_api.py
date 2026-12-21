@@ -206,3 +206,31 @@ def test_sweep_failure_after_an_item_restores_runtime_and_reports_partial_status
     assert rows[1] == {"error": "Interrupted sweep"}
     assert not runtime.model.head._forward_pre_hooks and torch.equal(original, runtime.model.head.weight)
     assert client.get("/api/state").json()["model"]["edits"] == 0
+
+
+def test_comparison_keeps_requested_order_and_distinct_previews_after_rounding(studio, monkeypatch):
+    client, context, _ = studio
+    request = sweep_request(client, context, [0.5, -0.5, 0.5000000001])
+    runtime = client.app.state.lab.runtime
+    calls = []
+    forward = runtime._logits
+
+    def count(ids):
+        calls.append(ids.tolist())
+        return forward(ids)
+
+    monkeypatch.setattr(runtime, "_logits", count)
+    rows = post(client, "/api/studio/compare", request)["candidates"]
+    assert len(calls) == 2 * (1 + 2)
+    assert [row["preview"]["value"] for row in rows] == request["values"]
+    assert len({row["preview"]["preview_id"] for row in rows}) == 3
+    assert rows[0]["report"] == rows[2]["report"] != rows[1]["report"]
+    assert runtime.workspace.history() == []
+    assert client.post("/api/studio/compare", json={**request, "tokens": 17}).status_code == 422
+    assert client.post("/api/studio/compare", json={**request, "values": [0.5] * 9}).status_code == 422
+    # Apply the reviewed request that rounded to an earlier candidate's value.
+    draft = rows[2]["preview"]
+    accepted = post(client, "/api/weight-apply", {**draft["request"], "preview_id": draft["preview_id"]})
+    assert accepted["changes"] == 1
+    assert runtime.workspace.view("head.weight", row=4, rows=1, cols=1)["values"] == [[0.5]]
+    assert client.post("/api/studio/compare", json=request).status_code == 409
