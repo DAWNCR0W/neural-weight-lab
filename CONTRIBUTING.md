@@ -39,7 +39,8 @@ branch and package version check runs again when the PR base changes.
 3. Merge the verified PR into `main`. The push workflow builds and checks
    the distributions again, creates the tag at the merge commit and
    publishes the wheel, source archive, example evidence and SHA-256 sums.
-   Leave tag creation to CI. Check the published tag and downloaded assets.
+   Leave tag creation to CI. [Check the tag and downloaded assets](docs/releasing.md#publish-and-check)
+   against the original workflow build.
 4. Create `sync/vX.Y.Z` from the latest `develop`, merge the published tag,
    and keep or advance the development version (`X.Y.Z.dev0` in Python and
    `X.Y.Z-dev.0` for the UI). Open a PR back to `develop`. Include all
