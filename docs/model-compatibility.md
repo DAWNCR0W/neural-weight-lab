@@ -87,19 +87,20 @@ Transformers version, local tokenizer files, and complete floating-point
 SafeTensors weights. **Convert models** reconstructs compatible packed weights
 in a separate checkpoint. [Conversion formats and requirements](conversions.md)
 
-The research and evaluation extras require Transformers **4.57.6 or later
-within the 4.x series**. The current validation environment uses 4.57.6.
-The optional independent TransformerLens comparison continues to pin its own
-specific dependency set. Transformers 5, custom remote model code, multimodal
-and encoder-decoder execution are outside this release's verified scope.
+Install the research and evaluation extras with **Python 3.11 or later**.
+This release uses Transformers 5.27.1 and PyTorch 2.6 or later in the 2.x series.
+The independent TransformerLens comparison pins a compatible environment.
+When upgrading from 0.10, reinstall the extras in a fresh environment to avoid
+carrying over the old Hub and tokenizer constraints. Keep earlier scientific
+references in their original, separately recorded environments.
 
 The native registry and the application's text-causal eligibility list both
-must recognize a family. Eligibility is deliberately distinct from successful
+must recognize a family. The legacy OpenLlama adapter uses native Llama blocks. Eligibility is deliberately distinct from successful
 load validation. Families with no dedicated test have an explicit warning;
 a recognized name does not establish that arbitrary checkpoints, revisions or
 optional kernels are supported.
 
-The current offline matrix covers 70 native model types. Small native
+The current offline matrix covers 90 model types. Small
 checkpoints verify model loading, scoring, generation, scalar edits and undo.
 Some families also exercise Studio output-weight formulas or internal MLP
 search. [Expanded architecture coverage](model-families.md)
@@ -148,6 +149,11 @@ checkpoints or expert routing across arbitrary inputs. See the release's
 public-model validation records for separate pretrained evidence.
 
 ## Explicit tokenizer data and portable exports
+
+With a generic serialized tokenizer, the runtime preserves its declared
+preprocessing even when AutoTokenizer would substitute a family-specific one.
+Native chat templates return the token sequence explicitly. Rendering checks
+that these IDs match raw encoding of the frozen prompt.
 
 The native tokenizer configuration can declare `tokenizer_file`, `vocab_file`,
 `merges_file`, or versioned `fast_tokenizer_files`. These declarations affect
@@ -274,14 +280,12 @@ revision, memory and artifact requirements.
 
 ## Primary implementation references
 
-- [Transformers Auto classes](https://huggingface.co/docs/transformers/v4.57.1/model_doc/auto): native configuration dispatch, local loading and remote-code controls.
-- [Transformers model loading](https://huggingface.co/docs/transformers/v4.57.1/main_classes/model): SafeTensors, local files and loading diagnostics.
-- [Qwen3 native implementation](https://huggingface.co/docs/transformers/v4.57.1/model_doc/qwen3): causal forward arguments and outputs.
-- [Gemma 2 implementation](https://huggingface.co/docs/transformers/v4.57.1/model_doc/gemma2): native causal architecture and configuration.
-- [Qwen3 MoE native implementation](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_moe/modeling_qwen3_moe.py): explicit conditional expert routing and causal outputs.
-- [Mixtral native implementation](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/mixtral/modeling_mixtral.py): expert projections and router output contract.
-- [Native tokenizer loading](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/tokenization_utils_base.py): configuration and explicit keyword precedence, versioned tokenizer selection, and resolved vocabulary files.
+- [Transformers Auto classes](https://huggingface.co/docs/transformers/v5.27.0/model_doc/auto): native configuration dispatch, local loading and remote-code controls.
+- [Transformers model loading](https://huggingface.co/docs/transformers/v5.27.0/main_classes/model): SafeTensors, local files and loading diagnostics.
+- [Qwen3 native implementation](https://huggingface.co/docs/transformers/v5.27.0/model_doc/qwen3): causal forward arguments and outputs.
+- [Gemma 2 implementation](https://huggingface.co/docs/transformers/v5.27.0/model_doc/gemma2): native causal architecture and configuration.
+- [Qwen3 MoE native implementation](https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/models/qwen3_moe/modeling_qwen3_moe.py): explicit conditional expert routing and causal outputs.
+- [Mixtral native implementation](https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/models/mixtral/modeling_mixtral.py): expert projections and router output contract.
+- [Native tokenizer loading](https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/tokenization_utils_base.py): configuration and explicit keyword precedence, versioned tokenizer selection, and resolved vocabulary files.
 
-The installed 4.57.6 implementations and actual execution tests are the
-implementation authority for this release; documentation URLs are supporting
-references, not substitutes for those tests.
+The installed 5.27.1 implementations and the execution tests define the verified scope.

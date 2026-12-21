@@ -210,7 +210,7 @@ def test_cli_completed_report_survives_output_failure(models, tmp_path, monkeypa
     assert "Could not confirm the report file" in error
 
 
-def test_cli_reports_actual_native_constructor_type_error(tmp_path, monkeypatch, capsys):
+def test_cli_reports_actual_native_config_validation_error(tmp_path, monkeypatch, capsys):
     transformers = pytest.importorskip("transformers")
     tokenizers = pytest.importorskip("tokenizers")
     path = tmp_path / "malformed-llama"
@@ -234,6 +234,6 @@ def test_cli_reports_actual_native_constructor_type_error(tmp_path, monkeypatch,
     captured = capsys.readouterr()
     report = json.loads(captured.out)
     assert report["execution_check"]["status"] == "failed"
-    assert report["execution_check"]["error_type"] == "TypeError"
+    assert report["execution_check"]["error_type"] == "StrictDataclassFieldValidationError"
     assert "Traceback" not in captured.err
     assert before == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in path.iterdir()}

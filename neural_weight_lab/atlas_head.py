@@ -14,6 +14,21 @@ from .runtime import _NonFiniteScoreError, _torch
 # These installed causal classes use the final projection as their logits.
 # Fixed casts are listed separately so a cast from FP64 fails closed.
 _LINEAR_HEAD_CLASSES = {
+    "apertus1p5_text": "Apertus1p5TextForCausalLM",
+    "cwm": "CwmForCausalLM",
+    "doge": "DogeForCausalLM",
+    "exaone": "LlamaForCausalLM",
+    "helium": "HeliumForCausalLM",
+    "internlm3": "LlamaForCausalLM",
+    "jais2": "Jais2ForCausalLM",
+    "lfm3": "Lfm3ForCausalLM",
+    "ministral3": "Ministral3ForCausalLM",
+    "persimmon": "PersimmonForCausalLM",
+    "qwen3_5_text": "Qwen3_5ForCausalLM",
+    "qwen3_5_moe_text": "Qwen3_5MoeForCausalLM",
+    "qwen4_text": "Qwen4ForCausalLM",
+    "qwen4_moe_text": "Qwen4MoeForCausalLM",
+    "seed_oss": "SeedOssForCausalLM",
     "apertus": "ApertusForCausalLM",
     "arcee": "ArceeForCausalLM",
     "bamba": "BambaForCausalLM",
@@ -75,6 +90,9 @@ _LINEAR_HEAD_CLASSES = {
     "zamba2": "Zamba2ForCausalLM",
 }
 _NATIVE_MODULE_NAMES = {
+    "apertus1p5_text": "apertus1p5", "exaone": "llama", "internlm3": "llama",
+    "qwen3_5_text": "qwen3_5", "qwen3_5_moe_text": "qwen3_5_moe",
+    "qwen4_text": "qwen4", "qwen4_moe_text": "qwen4_moe",
     "code_llama": "llama", "gpt-sw3": "gpt2", "llama4_text": "llama4",
     "modernbert-decoder": "modernbert_decoder", "openai-gpt": "openai",
 }
@@ -100,11 +118,12 @@ def _native_linear_head(model, torch):
 
 def _lookup_embedding(embedding, torch):
     cls = type(embedding)
-    # XGLM scales the result of the same lookup. A row absent from its
-    # token indices cannot affect the captured prefix through that lookup.
-    return cls is torch.nn.Embedding or (cls.__module__, cls.__name__) == (
-        "transformers.models.xglm.modeling_xglm", "XGLMScaledWordEmbedding"
-    )
+    # These native layers scale each looked-up vector independently.
+    # An absent row cannot affect the prefix through the lookup.
+    return cls is torch.nn.Embedding or (cls.__module__, cls.__name__) in {
+        ("transformers.models.xglm.modeling_xglm", "XGLMScaledWordEmbedding"),
+        ("transformers.models.gemma.modeling_gemma", "GemmaTextScaledWordEmbedding"),
+    }
 
 
 def _fallback(reason):

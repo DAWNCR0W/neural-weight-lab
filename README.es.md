@@ -68,7 +68,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 El presupuesto de memoria comprueba los búferes conocidos. Reserva memoria adicional para las activaciones, las copias temporales y el sistema operativo. CUDA y MPS requieren instalaciones locales compatibles de PyTorch. [Guía de dispositivos y precisión](docs/model-compatibility.md)
 
-Las pruebas en CPU incluyen modelos pequeños de **70 arquitecturas de Transformers**, entre ellas GPT-2, Llama, Qwen, Gemma, Mistral, DeepSeek, BLOOM, OLMo y Mamba. Las pruebas comprueban las puntuaciones, la generación y la edición y restauración de un solo peso. La búsqueda de candidatos internos y las fórmulas de la capa de salida dependen de la estructura del modelo. Un modelo preentrenado de tamaño completo puede tener requisitos adicionales. [Matriz de familias de modelos](docs/model-families.md) · [Navegación de expertos en modelos MoE](docs/expert-workbench.md)
+Las pruebas en CPU incluyen modelos pequeños de **90 arquitecturas de Transformers**, entre ellas GPT-2, Llama, Qwen3.5, Qwen4, Gemma 4, Mistral, DeepSeek, BLOOM, OLMo y Mamba. Las pruebas comprueban las puntuaciones, la generación y la edición y restauración de un solo peso. La búsqueda de candidatos internos y las fórmulas de la capa de salida dependen de la estructura del modelo. Un modelo preentrenado de tamaño completo puede tener requisitos adicionales. [Matriz de familias de modelos](docs/model-families.md) · [Navegación de expertos en modelos MoE](docs/expert-workbench.md)
 
 ## Convertir pesos cuantizados
 

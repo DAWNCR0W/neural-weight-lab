@@ -1,7 +1,7 @@
 """Conservative expert navigation from checkpoint names, shapes and config only.
 
-The separate projections match native Transformers 4.57.6 Mixtral, Qwen2-MoE,
-Qwen3-MoE and Qwen3-Next checkpoints. Catalog support describes storage, not execution,
+The separate projections match native Mixtral, Qwen2-MoE,
+Qwen3-MoE, Qwen3-Next and the Qwen3.5/4 MoE text decoders. Catalog support describes storage, not execution,
 token routing, expert meanings or model quality. No weight values are read.
 """
 from __future__ import annotations
@@ -16,8 +16,8 @@ from .tensors import EDITABLE_DTYPES, _json, _stat_signature
 
 
 SCHEMA = "nwl-expert-catalog-v1"
-SUPPORTED_FAMILIES = {"mixtral", "qwen2_moe", "qwen3_moe", "qwen3_next"}
-SHARED_FAMILIES = {"qwen2_moe", "qwen3_next"}
+SUPPORTED_FAMILIES = {"mixtral", "qwen2_moe", "qwen3_moe", "qwen3_next", "qwen3_5_moe_text", "qwen4_moe_text"}
+SHARED_FAMILIES = {"qwen2_moe", "qwen3_next", "qwen3_5_moe_text", "qwen4_moe_text"}
 DENSE_FAMILIES = {"gpt2", "llama", "qwen2", "qwen3", "gemma2", "opt", "gpt_neox", "phi3"}
 MAX_CATALOG_COMPONENTS = 131_072
 MAX_CATALOG_TENSORS = 200_000
@@ -98,6 +98,11 @@ def _layout(config, model_type, metadata, related, selected_layer):
     layer_count = _integer(config, "num_hidden_layers", maximum=4096)
     hidden = _integer(config, "hidden_size")
     count_key = "num_local_experts" if model_type == "mixtral" else "num_experts"
+    if model_type == "qwen3_moe" and "num_local_experts" in config:
+        # Transformers 5 serializes this alias even when num_experts was supplied.
+        count_key = "num_local_experts"
+        if "num_experts" in config and _integer(config, "num_experts", minimum=0) != config[count_key]:
+            _problem("ambiguous", "invalid_configuration", "The expert counts in config.json disagree.")
     count = _integer(config, count_key, minimum=1 if model_type == "mixtral" else 0, maximum=65_536)
     if model_type == "mixtral":
         layers, block = list(range(layer_count)), "block_sparse_moe"
@@ -214,7 +219,7 @@ def inspect_expert_catalog(runtime, layer=None):
             result.update(model_layer_count=configured_layers if type(configured_layers) is int and configured_layers > 0 else None,
                           layer_count=0, routed_expert_count=0, shared_expert_count=0, component_count=0)
         elif model_type not in SUPPORTED_FAMILIES:
-            _problem("unsupported", "unsupported_family", "Expert navigation currently supports native Mixtral, Qwen2-MoE, Qwen3-MoE, and Qwen3-Next separate projection weights. Use the tensor browser for this model.")
+            _problem("unsupported", "unsupported_family", "This model has no supported expert layout. Choose a weight in the tensor browser.")
         else:
             details = _layout(config, model_type, metadata, related, layer)
             result.update(details)

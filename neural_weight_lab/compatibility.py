@@ -25,29 +25,33 @@ INTEGER_DTYPES = {"BOOL", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64",
 # installed AutoModel mapping must also contain the family. It is not a claim
 # that every pretrained checkpoint or every optional kernel was validated.
 TEXT_CAUSAL_TYPES = frozenset({
-    "apertus", "arcee", "aria_text", "bamba", "biogpt", "bitnet", "bloom", "code_llama", "codegen",
-    "cohere", "cohere2", "cpmant", "ctrl", "dbrx", "deepseek_v2", "deepseek_v3", "diffllama",
-    "doge", "dots1", "ernie4_5", "ernie4_5_moe", "exaone4", "falcon", "falcon_h1", "falcon_mamba",
-    "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text", "glm", "glm4", "glm4_moe",
-    "gpt-sw3", "gpt2", "gpt_bigcode", "gpt_neo", "gpt_neox", "gpt_neox_japanese", "gpt_oss", "gptj",
-    "granite", "granitemoe", "granitemoehybrid", "granitemoeshared", "helium", "hunyuan_v1_dense",
-    "hunyuan_v1_moe", "jamba", "jetmoe", "lfm2", "llama", "llama4_text", "longcat_flash", "mamba",
-    "mamba2", "minimax", "ministral", "mistral", "mixtral", "modernbert-decoder", "mpt", "nemotron",
-    "olmo", "olmo2", "olmo3", "olmoe", "open-llama", "openai-gpt", "opt", "persimmon", "phi", "phi3",
-    "phimoe", "qwen2", "qwen2_moe", "qwen3", "qwen3_moe", "qwen3_next", "recurrent_gemma",
-    "rwkv", "seed_oss", "smollm3", "stablelm", "starcoder2", "transfo-xl", "vaultgemma", "xglm",
-    "xlstm", "zamba", "zamba2",
+    "apertus", "apertus1p5_text", "arcee", "aria_text", "bamba", "biogpt", "bitnet", "bloom", "code_llama",
+    "codegen", "cohere", "cohere2", "cpmant", "ctrl", "cwm", "dbrx", "deepseek_v2", "deepseek_v3",
+    "diffllama", "doge", "dots1", "ernie4_5", "ernie4_5_moe", "exaone", "exaone4", "falcon", "falcon_h1",
+    "falcon_mamba", "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text", "gemma4_text",
+    "gemma4_unified_text", "glm", "glm4", "glm4_moe", "gpt-sw3", "gpt2", "gpt_bigcode", "gpt_neo",
+    "gpt_neox", "gpt_neox_japanese", "gpt_oss", "gptj", "granite", "granite_swa", "granitemoe",
+    "granitemoehybrid", "granitemoeshared", "helium", "hunyuan_v1_dense", "hunyuan_v1_moe", "hyperclovax",
+    "internlm3", "jais2", "jamba", "jetmoe", "lfm2", "lfm3", "llama", "llama4_text", "longcat_flash",
+    "mamba", "mamba2", "minimax", "ministral", "ministral3", "mistral", "mixtral", "modernbert-decoder",
+    "mpt", "nanochat", "nemotron", "olmo", "olmo2", "olmo3", "olmoe", "open-llama", "openai-gpt", "opt",
+    "persimmon", "phi", "phi3", "phimoe", "qwen2", "qwen2_moe", "qwen3", "qwen3_5_moe_text",
+    "qwen3_5_text", "qwen3_moe", "qwen3_next", "qwen4_moe_text", "qwen4_text", "recurrent_gemma", "rwkv",
+    "seed_oss", "smollm3", "stablelm", "starcoder2", "transfo-xl", "vaultgemma", "xglm", "xlstm", "zamba",
+    "zamba2",
 })
 SYNTHETICALLY_TESTED_FAMILIES = frozenset({
-    "apertus", "arcee", "bamba", "bitnet", "bloom", "codegen", "cohere", "cohere2",
-    "ctrl", "deepseek_v2", "deepseek_v3", "diffllama", "ernie4_5", "exaone4", "falcon",
-    "falcon_h1", "falcon_mamba", "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text",
-    "glm", "glm4", "glm4_moe", "gpt2", "gpt_bigcode", "gpt_neo", "gpt_neox", "gpt_neox_japanese",
-    "gpt_oss", "gptj", "granite", "granitemoe", "granitemoehybrid", "granitemoeshared",
-    "jamba", "lfm2", "llama", "llama4_text", "mamba", "mamba2", "ministral", "mistral", "mixtral",
-    "modernbert-decoder", "mpt", "nemotron", "olmo", "olmo2", "olmo3", "olmoe", "open-llama",
-    "openai-gpt", "opt", "phi", "phi3", "qwen2", "qwen2_moe", "qwen3", "qwen3_moe", "qwen3_next",
-    "recurrent_gemma", "smollm3", "stablelm", "starcoder2", "vaultgemma", "xglm", "zamba", "zamba2",
+    "apertus", "apertus1p5_text", "arcee", "bamba", "bitnet", "bloom", "codegen", "cohere", "cohere2",
+    "ctrl", "cwm", "deepseek_v2", "deepseek_v3", "diffllama", "doge", "ernie4_5", "exaone", "exaone4",
+    "falcon", "falcon_h1", "falcon_mamba", "flex_olmo", "gemma", "gemma2", "gemma3_text", "gemma3n_text",
+    "gemma4_text", "gemma4_unified_text", "glm", "glm4", "glm4_moe", "gpt2", "gpt_bigcode", "gpt_neo",
+    "gpt_neox", "gpt_neox_japanese", "gpt_oss", "gptj", "granite", "granite_swa", "granitemoe",
+    "granitemoehybrid", "granitemoeshared", "helium", "hyperclovax", "internlm3", "jais2", "jamba", "lfm2",
+    "lfm3", "llama", "llama4_text", "mamba", "mamba2", "ministral", "ministral3", "mistral", "mixtral",
+    "modernbert-decoder", "mpt", "nanochat", "nemotron", "olmo", "olmo2", "olmo3", "olmoe", "open-llama",
+    "openai-gpt", "opt", "persimmon", "phi", "phi3", "qwen2", "qwen2_moe", "qwen3", "qwen3_5_moe_text",
+    "qwen3_5_text", "qwen3_moe", "qwen3_next", "qwen4_moe_text", "qwen4_text", "recurrent_gemma",
+    "seed_oss", "smollm3", "stablelm", "starcoder2", "vaultgemma", "xglm", "zamba", "zamba2",
 })
 EXECUTION_CAPABILITIES = [
     "predict", "evaluate", "sensitivity", "rank", "ablate", "activations", "decompose", "optimize",
@@ -73,7 +77,10 @@ def _dependency(module, distribution=None):
 def _native_causal_types():
     # The registry contains class names, not allocated models or Hub content.
     from transformers.models.auto.modeling_auto import MODEL_FOR_CAUSAL_LM_MAPPING_NAMES
-    return frozenset(MODEL_FOR_CAUSAL_LM_MAPPING_NAMES)
+    supported = set(MODEL_FOR_CAUSAL_LM_MAPPING_NAMES)
+    if "llama" in supported:
+        supported.add("open-llama")  # local compatibility adapter
+    return frozenset(supported)
 
 
 def read_config(path):
@@ -202,6 +209,14 @@ def inspect_compatibility(runtime, *, max_tokens=512):
             block("unsupported_architecture", "This runtime requires a text-only decoder checkpoint.", "Use a supported text causal model; encoder-decoder and multimodal checkpoints remain inspection-only.")
         elif not isinstance(family, str) or family not in TEXT_CAUSAL_TYPES:
             block("unsupported_architecture", "The checkpoint is not a recognized native text-only causal architecture.", "Use a supported native Transformers causal model. Custom remote model code is disabled.")
+        if config.get("use_bidirectional_attention") == "all" or config.get("is_causal") is False:
+            block("noncausal_attention", "This decoder is configured for bidirectional attention.",
+                  "Use a causal decoder so future target tokens cannot affect earlier predictions.")
+        if family == "open-llama":
+            if config.get("rope_scaling") is not None or config.get("rope_parameters") is not None:
+                block("unsupported_rotary_positions", "OpenLlama execution requires standard rotary positions.",
+                      "Use a checkpoint with standard rotary positions or inspect its weights without execution.")
+            warn("legacy_decoder", "This OpenLlama checkpoint uses the local compatibility adapter based on native Llama blocks.")
         if config.get("quantization_config") is not None or config.get("load_in_4bit") or config.get("load_in_8bit"):
             block("quantized_execution", "Packed or configured quantized model execution is unsupported.", "Open Convert models to check support for this packing, or use a standalone floating-point checkpoint.")
         integer_weights = [name for name, meta in runtime._tensor_meta.items()

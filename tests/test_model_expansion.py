@@ -27,7 +27,38 @@ _DEEPSEEK = {"first_k_dense_replace": 1, "num_key_value_heads": 2, "kv_lora_rank
              "n_group": 1, "topk_group": 1, "n_routed_experts": 4, "n_shared_experts": 1,
              "num_experts_per_tok": 2, "moe_intermediate_size": 16}
 
+_QWEN_HYBRID = {"head_dim": 8, "linear_key_head_dim": 4, "linear_value_head_dim": 4,
+                "linear_num_key_heads": 2, "linear_num_value_heads": 2,
+                "layer_types": ["linear_attention", "full_attention"]}
+_QWEN_EXPERTS = {"num_experts": 4, "num_experts_per_tok": 2, "moe_intermediate_size": 16,
+                 "shared_expert_intermediate_size": 16}
+_QWEN4 = {**_QWEN_HYBRID, "hc_lowrank": 8, "indexer_n_heads": 2, "indexer_head_dim": 8,
+          "indexer_budget": 16}
+_WINDOW = {"layer_types": ["sliding_attention", "full_attention"], "sliding_window": 16}
+_GEMMA4 = {**_WINDOW, "head_dim": 8, "global_head_dim": 8, "vocab_size_per_layer_input": len(VOCAB),
+           "hidden_size_per_layer_input": 4, "num_kv_shared_layers": 0, "final_logit_softcapping": 30.0}
+
 FAMILY_CASES = {
+    "apertus1p5_text": {"head_dim": 8},
+    "cwm": {**_WINDOW, "head_dim": 8},
+    "doge": {"head_dim": 8},
+    "exaone": {"head_dim": 8},
+    "gemma4_text": _GEMMA4,
+    "gemma4_unified_text": _GEMMA4,
+    "granite_swa": {**_WINDOW, "logits_scaling": 2.0},
+    "helium": {"head_dim": 8},
+    "hyperclovax": {"head_dim": 8, "logits_scaling": 0.5},
+    "internlm3": {"head_dim": 8},
+    "jais2": {"head_dim": 8},
+    "lfm3": {"head_dim": 8, "layer_types": ["conv", "full_attention"]},
+    "ministral3": {"head_dim": 8},
+    "nanochat": {"head_dim": 8},
+    "persimmon": {"head_dim": 8},
+    "qwen3_5_text": _QWEN_HYBRID,
+    "qwen3_5_moe_text": {**_QWEN_HYBRID, **_QWEN_EXPERTS},
+    "qwen4_text": _QWEN4,
+    "qwen4_moe_text": {**_QWEN4, **_QWEN_EXPERTS, "ple_layer_ids": []},
+    "seed_oss": {"head_dim": 8},
     "apertus": {},
     "arcee": {},
     "bamba": {**_MAMBA_HYBRID, "attn_layer_indices": [1]},
@@ -39,7 +70,7 @@ FAMILY_CASES = {
     "ctrl": {**_GPT, "dff": 32},
     "deepseek_v2": _DEEPSEEK,
     "deepseek_v3": _DEEPSEEK,
-    "diffllama": {"lambda_std_dev": 0.1},
+    "diffllama": {"lambda_std_dev": 0.1, "num_key_value_heads": 2},
     "ernie4_5": {"head_dim": 8},
     "exaone4": {"sliding_window": 16},
     "falcon": {"ffn_hidden_size": 32},
@@ -72,7 +103,7 @@ FAMILY_CASES = {
               "use_mamba_kernels": False, "mamba_d_state": 4},
     "lfm2": {"block_multiple_of": 8, "layer_types": ["conv", "full_attention"]},
     "llama4_text": {"head_dim": 8, "intermediate_size_mlp": 32, "num_local_experts": 4,
-                    "attention_chunk_size": 8, "no_rope_layers": [True, False],
+                    "attention_chunk_size": 8, "no_rope_layers": [1, 0],
                     "moe_layers": [1], "attn_temperature_tuning": False},
     "mamba": {"state_size": 4},
     "mamba2": {"state_size": 4, "num_heads": 4, "head_dim": 8, "n_groups": 1, "chunk_size": 4},
@@ -100,7 +131,7 @@ FAMILY_CASES = {
     "starcoder2": {},
     "vaultgemma": {"head_dim": 8, "sliding_window": 16},
     "xglm": {"d_model": 16, "attention_heads": 2, "ffn_dim": 32, "num_layers": 2},
-    "zamba": {"num_hidden_layers": 3, "num_key_value_heads": 2, "attention_hidden_size": 32, "attention_head_dim": 16, "n_mamba_heads": 2,
+    "zamba": {"num_hidden_layers": 5, "num_key_value_heads": 2, "attention_hidden_size": 32, "attention_head_dim": 16, "n_mamba_heads": 2,
               "attn_layer_period": 2, "attn_layer_offset": 1, "mamba_d_state": 4,
               "use_mamba_kernels": False},
     "zamba2": {"layers_block_type": ["mamba", "hybrid"], "mamba_d_state": 4,
@@ -110,11 +141,15 @@ FAMILY_CASES = {
 
 # These layouts scale, clip or functionally compute the final output.
 _REPLAY_ONLY_HEADS = {
+    "gemma4_text", "gemma4_unified_text", "granite_swa", "hyperclovax", "nanochat",
     "cohere", "cohere2", "falcon_h1", "gemma3_text", "gemma3n_text", "granite",
     "granitemoe", "granitemoehybrid", "granitemoeshared", "open-llama",
     "recurrent_gemma", "vaultgemma",
 }
 _INNER_CASES = {
+    "apertus1p5_text", "cwm", "doge", "exaone", "gemma4_text", "gemma4_unified_text",
+    "granite_swa", "helium", "hyperclovax", "internlm3", "jais2", "lfm3", "ministral3",
+    "qwen3_5_text", "qwen4_text", "seed_oss",
     "apertus", "arcee", "bamba", "bitnet", "bloom", "codegen", "cohere", "cohere2",
     "deepseek_v2", "deepseek_v3", "diffllama", "ernie4_5", "exaone4", "falcon_h1",
     "gemma", "gemma3_text", "gemma3n_text", "glm", "glm4", "glm4_moe", "gpt_bigcode",
@@ -150,11 +185,25 @@ def _tiny(family, directory):
             del common["hidden_size"]
         if family == "mpt":
             del common["max_position_embeddings"]
-    config = CONFIG_MAPPING[family](**{**common, **FAMILY_CASES[family]})
+    if family == "open-llama":
+        # Construct an independent reference for the historical decoder:
+        # full K/V heads, embedding LayerNorm, tied vocabulary projection.
+        common.update(num_key_value_heads=2, tie_word_embeddings=True, rms_norm_eps=1e-6)
+    config = CONFIG_MAPPING["llama" if family == "open-llama" else family](**{**common, **FAMILY_CASES[family]})
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(5129)
         model = transformers.AutoModelForCausalLM.from_config(config).eval()
+    if family == "open-llama":
+        model.model.embed_layer_norm = torch.nn.LayerNorm(config.hidden_size)
+        model.model.embed_tokens.register_forward_hook(lambda _, args, out: model.model.embed_layer_norm(out))
     model.save_pretrained(directory, safe_serialization=True)
+    if family == "open-llama":
+        config_path = directory / "config.json"
+        saved = json.loads(config_path.read_text(encoding="utf-8"))
+        saved.pop("rope_parameters", None)
+        saved.update(model_type=family, architectures=["OpenLlamaForCausalLM"], num_key_value_heads=1,
+                     use_stable_embedding=True, shared_input_output_embedding=True, tie_word_embeddings=False)
+        config_path.write_text(json.dumps(saved), encoding="utf-8")
     tokenizer = Tokenizer(WordLevel(VOCAB, unk_token="[UNK]"))
     tokenizer.pre_tokenizer = Whitespace()
     transformers.PreTrainedTokenizerFast(

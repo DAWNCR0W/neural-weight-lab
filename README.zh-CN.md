@@ -68,7 +68,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 内存预算会检查已知的缓冲区。请为激活值、临时副本和操作系统留出空间。使用 CUDA 和 MPS 需要在本机安装兼容的 PyTorch。[设备与精度指南](docs/model-compatibility.md)
 
-**70 种 Transformers 架构**配有用于 CPU 实测的小型测试模型，包括 GPT-2、Llama、Qwen、Gemma、Mistral、DeepSeek、BLOOM、OLMo 和 Mamba。测试覆盖评分、生成、单个标量的修改和撤销。模型内部的候选权重搜索和输出计算公式取决于实际布局。完整的预训练检查点可能有额外要求。[模型架构支持表](docs/model-families.md) · [MoE 专家浏览](docs/expert-workbench.md)
+**90 种 Transformers 架构**配有用于 CPU 实测的小型测试模型，包括 GPT-2、Llama、Qwen3.5、Qwen4、Gemma 4、Mistral、DeepSeek、BLOOM、OLMo 和 Mamba。测试覆盖评分、生成、单个标量的修改和撤销。模型内部的候选权重搜索和输出计算公式取决于实际布局。完整的预训练检查点可能有额外要求。[模型架构支持表](docs/model-families.md) · [MoE 专家浏览](docs/expert-workbench.md)
 
 ## 转换量化权重
 

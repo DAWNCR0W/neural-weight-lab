@@ -57,6 +57,9 @@ def _coordinate(runtime, trace, tensor, indices):
 
 def _mechanism(runtime, tensor, parameter, index, owner):
     name = runtime._checkpoint_name_map.get(tensor, tensor)
+    if ".parametrizations." in name:
+        # Keep the original expert, layer and projection visible in Studio.
+        name = tensor
     layer = _LAYER.search(name)
     expert = _EXPERT.search(name)
     input_weight, output_weight, output_bias = _embedding_weights(runtime)

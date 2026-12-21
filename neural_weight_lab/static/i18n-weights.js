@@ -1601,11 +1601,11 @@ window.NWLI18n.register('weights',{
     "稠密模型类型与专家元数据冲突。请先使用张量浏览器。",
     "El tipo de modelo denso no coincide con los metadatos de expertos. Usa el explorador de tensores hasta comprobar la estructura del punto de control."
   ],
-  "Expert navigation currently supports native Mixtral, Qwen2-MoE, Qwen3-MoE, and Qwen3-Next separate projection weights. Use the tensor browser for this model.": [
-    "전문가 탐색은 네이티브 Mixtral, Qwen2-MoE, Qwen3-MoE, Qwen3-Next의 분리된 투영 가중치를 지원합니다. 이 모델에는 텐서 탐색을 사용하세요.",
-    "専門家の移動は、ネイティブの Mixtral、Qwen2-MoE、Qwen3-MoE、Qwen3-Next の独立した射影の重みに対応しています。このモデルはテンソル一覧で確認してください。",
-    "专家导航目前支持原生 Mixtral、Qwen2-MoE、Qwen3-MoE 和 Qwen3-Next 中分离的投影权重。此模型请使用张量浏览器。",
-    "La navegación por expertos admite pesos de proyección separados en Mixtral, Qwen2-MoE, Qwen3-MoE y Qwen3-Next nativos. Para este modelo, usa el explorador de tensores."
+  "This model has no supported expert layout. Choose a weight in the tensor browser.": [
+    "이 모델의 전문가 구조는 지원하지 않습니다. 텐서 탐색기에서 가중치를 선택하세요.",
+    "このモデルのエキスパート構造には対応していません。テンソル一覧から重みを選択してください。",
+    "暂不支持此模型的专家结构。请在张量浏览器中选择权重。",
+    "La estructura de expertos de este modelo no es compatible. Elige un peso en el explorador de tensores."
   ],
   "Model configuration changed while identifying experts. Reopen the checkpoint.": [
     "전문가를 찾는 중에 모델 설정이 변경됐습니다. 체크포인트를 다시 여세요.",

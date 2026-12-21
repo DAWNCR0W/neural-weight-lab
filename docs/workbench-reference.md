@@ -176,7 +176,7 @@ A measured effect applies to the inputs and settings used. Read the
 
 ## Quick start
 
-Python 3.10 or later. Python 3.11 or 3.12 is recommended.
+Use Python 3.11 or 3.12 for the complete workbench. Python 3.10 supports the base package for inspection and editing.
 
 ```bash
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git

@@ -184,7 +184,8 @@ def _extract_tensors(reader, signature, quant_types, dtype):
 
 
 def _snapshot_metadata(reader, architecture, names):
-    from transformers.integrations import GGUF_CONFIG_MAPPING, GGUF_TOKENIZER_MAPPING
+    from transformers.integrations import GGUF_CONFIG_MAPPING
+    from transformers.integrations.gguf import GGUF_TOKENIZER_MAPPING
 
     config = {}
     for prefix in (architecture, "tokenizer"):
@@ -258,7 +259,7 @@ def _sentencepiece_merges(tokens, scores):
 
 def _tokenizer(reader, architecture, config, metadata):
     from transformers import PreTrainedTokenizerFast
-    from transformers.integrations.ggml import convert_gguf_tokenizer
+    from transformers.integrations.gguf import convert_gguf_tokenizer
 
     backend, kwargs = convert_gguf_tokenizer(architecture, metadata)
     kwargs["model_max_length"] = config["max_position_embeddings"]
@@ -284,7 +285,7 @@ def _native_layout(reader, architecture, tensors, dtype):
     # weights or calling the all-tensors GGUF loader.
     import torch
     from transformers import AutoConfig, AutoModelForCausalLM
-    from transformers.modeling_gguf_pytorch_utils import get_gguf_hf_weights_map
+    from transformers.modeling_gguf_pytorch_utils import TensorProcessor, get_gguf_hf_weights_map
 
     names = {tensor.source.name: tensor for tensor in tensors}
     parameters, token_metadata = _snapshot_metadata(reader, architecture, names)
@@ -292,7 +293,7 @@ def _native_layout(reader, architecture, tensors, dtype):
     with torch.device("meta"):
         model = AutoModelForCausalLM.from_config(config, trust_remote_code=False)
     expected = dict(model.state_dict())
-    mapping = get_gguf_hf_weights_map(model)
+    mapping = get_gguf_hf_weights_map(model, TensorProcessor(parameters))
     relevant = {}
     for tensor in tensors:
         name = mapping.get(tensor.source.name)
