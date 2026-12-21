@@ -170,7 +170,7 @@ For causal models, context and continuation are tokenized jointly, with trailing
 
 The adapter is bound to the revision and patch identity at creation. Create a new adapter after editing. Use separate cache paths for each model version and patch so different weights do not share the same harness cache.
 
-The validation environment used `lm-eval 0.4.13`, `datasets 3.6.0`, `transformers 4.57.6` and `huggingface-hub 0.36.2` to check actual `LM` construction and execution of `evaluator.evaluate(...)` on a local in-memory dataset. Optional dependencies also constrain datasets/hub ranges compatible with Transformers 4.x. This validation did not download and run an online benchmark.
+The validation environment used `lm-eval 0.4.13`, `datasets 5.2.0`, `transformers 5.27.1` and `huggingface-hub 2.8.0` to check actual `LM` construction and execution of `evaluator.evaluate(...)` on a local in-memory dataset. This validation did not download and run an online benchmark.
 
 ## Evaluations not yet included
 

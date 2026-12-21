@@ -74,6 +74,14 @@ def check_multilingual(browser, origin, report, errors):
                     {"width": 320, "tab": "studio", "locale": locale, "page_overflow": False}
                 )
                 localized.set_viewport_size({"width": 1440, "height": 1000})
+            localized.locator("#ws-file").set_input_files(ROOT / "docs/evidence" / f"qwen-week-{locale}.json")
+            expect(localized.locator(".ws-file-review .ws-warning")).to_be_visible()
+            expect(localized.locator("#ws-controls")).to_have_attribute("disabled", "")
+            expect(localized.locator("#ws-run")).to_be_disabled()
+            expect(localized.locator(".ws-file-review li")).to_have_count(4)
+            localized.locator("[data-ws=close-file]").click()
+            expect(prompt).to_have_value(literal_prompt)
+            assert comparisons.input_value() == literal_comparisons
 
         language.select_option("es")
         expect_locale("es", "es")
@@ -457,6 +465,75 @@ def main():
                 assert not page.locator("#nwl-assistant").is_visible()
                 assert api("/patch")["edits"] == []
                 checks.append("Local library, offline converter, Studio trace and assistant preview leave the model intact")
+                disclosure("studio-values")
+                numbers = page.locator("#ws-numbers")
+                numbers.fill("bad input")
+                numbers.press("Enter")
+                expect(numbers).to_have_attribute("aria-invalid", "true")
+                numbers.fill("-1 -0.5 0 0.5 0.50000000001 1")
+                numbers.press("Enter")
+                points = page.locator("[data-ws=point]")
+                expect(points).to_have_count(5)
+                expect(points.first).to_be_enabled()
+                expect(page.locator(".ws-points.with-controls .ws-start")).to_have_count(5)
+                for width in [1440, 768, 390, 320]:
+                    page.set_viewport_size({"width": width, "height": 1000})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                    assert points.evaluate_all("nodes => nodes.every(n => n.scrollWidth <= n.clientWidth + 1)")
+                    assert points.evaluate_all("""nodes => {
+                        const bars = nodes.map(n => n.querySelector('.ws-meter').clientWidth);
+                        return Math.min(...bars) > 30 && Math.max(...bars) - Math.min(...bars) <= 1;
+                    }""")
+                    if width <= 390:
+                        assert points.evaluate_all("""nodes => nodes.every(n =>
+                            [...n.querySelectorAll('small')].every(s => s.clientWidth >= n.clientWidth * 0.35))""")
+                    if width in (1440, 390):
+                        screenshot(f"studio-values-{width}.png")
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                points.nth(3).press("Enter")
+                expect(page.locator("#ws-value")).to_have_value("0.5")
+                expect(page.locator("#ws-desk")).to_be_focused()
+                expect(points.nth(3)).to_have_attribute("aria-pressed", "true")
+                assert not api("/patch")["edits"]
+                checks.append("Custom values stream in storage precision, fit 320px and remain keyboard selectable")
+                with page.expect_download() as download:
+                    page.locator("[data-ws=download]").click()
+                trial_file = download.value.path()
+                trial = json.loads(trial_file.read_bytes())
+                assert trial["schema"] == "nwl-studio-trial-v1" and trial["report"]["value"] == 0.5
+                assert len(trial["sweep"]) == 5
+                assert trial["device"] == "cpu" and trial["execution_dtype"] == "float32"
+                previous = dict(trial, execution_dtype="bfloat16", device="mps")
+                page.locator("#ws-file").set_input_files({
+                    "name": "previous.json", "mimeType": "application/json",
+                    "buffer": json.dumps(previous).encode(),
+                })
+                warning = page.locator(".ws-file-review .ws-execution")
+                expect(warning).to_contain_text("bfloat16")
+                expect(warning).to_contain_text("float32")
+                expect(page.locator("#ws-apply")).to_be_disabled()
+                page.set_viewport_size({"width": 320, "height": 1000})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                screenshot("studio-precision-320.png")
+                page.locator("[data-ws=close-file]").click()
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                checks.append("Replay flags different compute precision and devices before the first forward")
+                assert not {"preview", "trace_id", "session_id"}.intersection(trial)
+                page.locator("#ws-file").set_input_files(trial_file)
+                expect(page.locator("#ws-review-heading")).to_be_focused()
+                expect(page.locator("#ws-controls")).to_have_attribute("disabled", "")
+                expect(page.locator("#ws-apply")).to_be_disabled()
+                expect(page.locator(".ws-file-review li")).to_have_count(len(trial["prompts"]))
+                expect(warning).to_have_count(0)
+                screenshot("studio-open-trial.png")
+                with page.expect_response("**/api/studio/check") as fresh:
+                    page.locator("#ws-run-file").click()
+                assert fresh.value.ok
+                expect(page.locator(".ws-replay")).to_be_visible()
+                expect(page.locator("#ws-value")).to_have_value("0.5")
+                expect(page.locator("#ws-prompt")).to_have_value(trial["prompts"][0])
+                assert not api("/patch")["edits"]
+                checks.append("Downloaded trial inputs are reviewed and measured again without restoring an edit preview")
                 navigate("explorer")
                 assert page.locator("#expert-choice").count() == 0
                 assert "Dense model" in page.locator("#expert-browser").inner_text()

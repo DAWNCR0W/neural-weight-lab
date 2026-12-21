@@ -158,7 +158,10 @@ try {
       ...(endpoint.pathname==='/api/transform'?{payload:JSON.parse(options.body)}:{}) });
     const response = await fetch(endpoint, options);
     if (response.ok && endpoint.pathname.startsWith('/api/studio/')) {
-      studioResponses.push({ path: endpoint.pathname, result: await response.clone().json() });
+      const result=endpoint.pathname==='/api/studio/sweep'
+        ?(await response.clone().text()).trim().split('\n').map(line=>JSON.parse(line))
+        :await response.clone().json();
+      studioResponses.push({ path: endpoint.pathname, result });
     }
     if (response.ok && (!options.method || options.method === 'GET')) atlasReadConflicts.delete(endpoint.pathname + endpoint.search);
     if(response.ok&&endpoint.pathname==='/api/jobs'&&(!options.method||options.method==='GET'))jobSnapshots.push(await response.clone().json());
@@ -209,6 +212,7 @@ try {
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas-analysis.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'exact.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'atlas.js'), 'utf8'));
+  window.eval(await fs.readFile(path.join(staticRoot, 'studio-trials.js'), 'utf8'));
   window.eval(await fs.readFile(path.join(staticRoot, 'studio.js'), 'utf8'));
   for (const script of ['library.js','convert.js','assistant.js','routes.js','finder.js','app.js']) window.eval(await fs.readFile(path.join(staticRoot, script), 'utf8'));
   await waitUntil(() => $('.task-grid'), 'task-oriented workspace start');
@@ -1263,7 +1267,7 @@ try {
   checks.push('Atlas full demo coverage, behavior search, coordinate lookup, direct intervention, and persistence');
   assert.equal(atlasReadConflicts.size, 0, `Atlas read locks did not resolve: ${[...atlasReadConflicts].join(', ')}`);
 
-  await checkStudio({ $, api, click, input, idle, waitUntil, studioResponses });
+  await checkStudio({ $, api, click, input, idle, waitUntil, studioResponses, window });
   await checkAssistant({ $, api, click, input, idle, waitUntil, window });
   checks.push('AI drafts and explanations require an explicit request after preview');
   checks.push('Studio links a prompt and competing tokens to a scalar, runs both model states, applies the checked value, and reverts it');

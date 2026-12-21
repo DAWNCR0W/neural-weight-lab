@@ -22,7 +22,7 @@ _RUNTIME = ("available", "backend", "model_type", "parameters", "capabilities", 
             "compute_dtype", "execution_precision", "demo", "status", "score_name")
 _READ = {"/api/models", "/api/state", "/api/session", "/api/tensors", "/api/tensor", "/api/patch"}
 _POST = {"/api/predict", "/api/studio/trace", "/api/studio/select", "/api/studio/inner",
-         "/api/studio/inspect", "/api/studio/check", "/api/weight-apply", "/api/undo"}
+         "/api/studio/inspect", "/api/studio/check", "/api/studio/compare", "/api/weight-apply", "/api/undo"}
 _ERRORS = {
     400: "The workbench rejected this input or the model context changed. Check the tool arguments and model summary.",
     403: "The workbench rejected the local request. Check that the running service is Neural Weight Lab.",
@@ -44,7 +44,7 @@ Prompts = Annotated[list[Prompt], Field(min_length=1, max_length=8)]
 Target = Annotated[str, Field(strict=True, max_length=2048)]
 ReplayTokens = Annotated[int, Field(strict=True, ge=0, le=16)]
 PredictionTokens = Annotated[int, Field(strict=True, ge=1, le=32)]
-CandidateValues = Annotated[list[Annotated[FiniteFloat, Field(strict=True)]], Field(min_length=1, max_length=4)]
+CandidateValues = Annotated[list[Annotated[FiniteFloat, Field(strict=True)]], Field(min_length=1, max_length=8)]
 
 
 def _select(data, fields):
@@ -160,22 +160,51 @@ class Workbench:
     def check(self, context, *, trace_id, tensor, indices, value, target_id, tokens):
         result = self.studio("check", context, trace_id=trace_id, tensor=tensor, indices=indices,
                              value=value, target_id=target_id, tokens=tokens)
-        report = result.get("report", {})
-        response = result.get("preview", {})
-        if (report.get("method") != "full_model_replay" or not report.get("contexts")
-                or not isinstance(response.get("preview_id"), str)):
+        self._remember([self._verified(result, context, tensor, indices, value, target_id)])
+        return _select(result, ("preview", "report"))
+
+    def compare(self, context, *, trace_id, tensor, indices, values, target_id, tokens):
+        result = self.studio("compare", context, trace_id=trace_id, tensor=tensor, indices=indices,
+                             values=values, target_id=target_id, tokens=tokens)
+        rows = result.get("candidates")
+        if not isinstance(rows, list) or len(rows) != len(values):
+            raise RuntimeError("The workbench returned an incomplete comparison.")
+        # A partial or reordered response cannot register any editable draft.
+        drafts = [self._verified(row, context, tensor, indices, value, target_id)
+                  for row, value in zip(rows, values, strict=True)]
+        if len({draft.identifier for draft in drafts}) != len(drafts):
+            raise RuntimeError("The workbench returned duplicate comparison previews.")
+        self._remember(drafts)
+        return {"tensor": tensor, "indices": indices, **context,
+                "candidates": [_select(row, ("preview", "report")) for row in rows]}
+
+    @staticmethod
+    def _verified(result, context, tensor, indices, value, target_id):
+        if not isinstance(result, dict):
+            raise RuntimeError("The workbench returned an invalid result.")
+        report, response = result.get("report"), result.get("preview")
+        if (not isinstance(report, dict) or not isinstance(response, dict)
+                or report.get("method") != "full_model_replay" or not report.get("contexts")
+                or report.get("target_id") != target_id or report.get("tensor") != tensor
+                or report.get("indices") != indices or not isinstance(response.get("preview_id"), str)):
             raise RuntimeError("The workbench did not return a verified full-model replay.")
         draft = _Preview(response["preview_id"], context["session_id"], context["revision"],
                          tensor, tuple(indices), value)
-        if response.get("request") != draft.request():
+        samples = response.get("samples")
+        if (response.get("request") != draft.request() or not isinstance(samples, list) or len(samples) != 1
+                or not isinstance(samples[0], dict) or samples[0].get("indices") != indices
+                or samples[0].get("before") != report.get("current") or samples[0].get("after") != report.get("value")):
             raise RuntimeError("The checked preview did not match this exact scalar replacement.")
+        return draft
+
+    def _remember(self, drafts):
         if self.allow_edits:
             with self._lock:
-                self._previews[draft.identifier] = draft
-                self._previews.move_to_end(draft.identifier)
+                for draft in drafts:
+                    self._previews[draft.identifier] = draft
+                    self._previews.move_to_end(draft.identifier)
                 while len(self._previews) > _HISTORY_LIMIT:
                     self._previews.popitem(last=False)
-        return {"preview": response, "report": report}
 
     def commit(self, preview_id, session_id, revision):
         if not self.allow_edits:
@@ -305,13 +334,11 @@ def create_server(port: int = 8765, *, allow_edits: bool = False, timeout: int =
     def studio_compare(session_id: SessionId, revision: Index, trace_id: TraceId, tensor: TensorName,
                        indices: Indices, values: CandidateValues, target_id: Index,
                        tokens: ReplayTokens = 0) -> dict[str, Any]:
-        """Replay up to four distinct replacements independently for the same stored weight."""
+        """Compare up to eight replacements against one fresh baseline, with a preview for each."""
         if len(set(values)) != len(values):
             raise ValueError("Use distinct candidate values.")
-        context = _context(session_id, revision)
-        return {"tensor": tensor, "indices": indices, **context,
-                "candidates": [workbench.check(context, trace_id=trace_id, tensor=tensor, indices=indices,
-                                               value=value, target_id=target_id, tokens=tokens) for value in values]}
+        return workbench.compare(_context(session_id, revision), trace_id=trace_id, tensor=tensor, indices=indices,
+                                 values=values, target_id=target_id, tokens=tokens)
 
     @server.tool(annotations=read)
     def inspect_patch(session_id: SessionId, revision: Index, offset: Index = 0,

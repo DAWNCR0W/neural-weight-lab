@@ -185,6 +185,11 @@ def _intervention(runtime, layer, local_weights, example, feature, mode, injecti
     position = len(ip._prompt_ids(runtime, example["prompt"])) - 1
     observations = []
 
+    def measured(vector):
+        # Keep the forward on its device. Metal cannot promote the single
+        # activation row or its realized change to float64 for the norm.
+        return (vector.cpu() if vector.device.type == "mps" else vector).double()
+
     def transform(value):
         local = local_weights(value)
         original = value[0, position]
@@ -194,13 +199,13 @@ def _intervention(runtime, layer, local_weights, example, feature, mode, injecti
                        else injection if mode in ("inject", "random_inject") else 0.0)
         delta = coefficient * decoder
         if mode.startswith("random_"):
-            magnitude = torch.linalg.vector_norm(delta.double())
+            magnitude = torch.linalg.vector_norm(measured(delta))
             delta = torch.as_tensor(control, device=value.device, dtype=value.dtype) * magnitude.to(value.dtype)
         if not torch.isfinite(delta).all():
             raise ValueError("Semantic intervention produced a non-finite delta")
         changed = value.clone()
         changed[0, position] = original + delta
-        realized = changed[0, position].double() - original.double()
+        realized = measured(changed[0, position]) - measured(original)
         norm = float(torch.linalg.vector_norm(realized))
         if not math.isfinite(norm) or norm > max_delta_l2:
             raise ValueError("Semantic intervention exceeds the declared realized L2 limit; the run is not completed")
@@ -210,7 +215,7 @@ def _intervention(runtime, layer, local_weights, example, feature, mode, injecti
         observations.append({"original_encoded_activation": float(features[feature]),
                              "reencoded_activation": float(updated_features[feature]),
                              "max_other_encoded_feature_change": float(other.max()),
-                             "requested_delta_l2": float(torch.linalg.vector_norm(delta.double())),
+                             "requested_delta_l2": float(torch.linalg.vector_norm(measured(delta))),
                              "actual_delta_l2": norm})
         return None if mode == "sham" else changed
 

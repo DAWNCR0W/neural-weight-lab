@@ -4,7 +4,7 @@ This test evaluates the shipped JavaScript in **happy-dom** and drives its actua
 
 ## Run from the repository root
 
-Requires Python 3.10+ with the application's research dependencies and Node.js 20+:
+Requires Python 3.11+ with the application's research dependencies and Node.js 20+:
 
 ```bash
 python -m pip install -e ".[research,dev]"

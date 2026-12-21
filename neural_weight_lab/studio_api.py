@@ -1,10 +1,12 @@
 """Short-lived prompt traces and reversible scalar experiments for Weight Studio."""
 
 from contextlib import contextmanager
+import json
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import Field, FiniteFloat
 
 from .app import Input, SessionId
@@ -56,6 +58,38 @@ class StudioCheckInput(StudioInspectInput):
     value: FiniteFloat = Field(strict=True)
     target_id: StudioIndex
     tokens: int = Field(default=0, ge=0, le=16, strict=True)
+
+
+class StudioSweepInput(StudioInspectInput):
+    values: list[Annotated[FiniteFloat, Field(strict=True)]] = Field(
+        min_length=1, max_length=studio_replay.MAX_SWEEP_VALUES
+    )
+    target_id: StudioIndex
+
+
+class StudioCompareInput(StudioSweepInput):
+    tokens: int = Field(default=0, ge=0, le=16, strict=True)
+
+
+def _preview(runtime, data, value):
+    request = {"session_id": data.session_id, "revision": data.revision,
+               "tensor": data.tensor, "indices": data.indices, "scope": "cell",
+               "operation": "set", "value": value}
+    return preview_weight_change(runtime.workspace, request, session_id=data.session_id)
+
+
+def _comparison(runtime, trace, data, tokens=0):
+    # A full model run is shared only for the same stored bit pattern.
+    # Preserve the first preview per effective value for the streamed UI.
+    requested, distinct = [], {}
+    for value in data.values:
+        preview = _preview(runtime, data, value)
+        key = preview["samples"][0]["after"].hex()
+        requested.append((key, preview))
+        distinct.setdefault(key, preview)
+    values = [item["samples"][0]["after"] for item in distinct.values()]
+    reports = studio_replay.verify_many(runtime, trace, data.tensor, data.indices, values, data.target_id, tokens)
+    return requested, distinct, reports
 
 
 def register_studio_routes(app, lab, manual_metadata_guard):
@@ -123,12 +157,50 @@ def register_studio_routes(app, lab, manual_metadata_guard):
     def check_replacement(data: StudioCheckInput):
         with active_model(data) as (runtime, check_source):
             trace = current_trace(data)
-            request = {"session_id": data.session_id, "revision": data.revision,
-                       "tensor": data.tensor, "indices": data.indices, "scope": "cell",
-                       "operation": "set", "value": data.value}
-            preview = preview_weight_change(runtime.workspace, request, session_id=data.session_id)
+            preview = _preview(runtime, data, data.value)
             effective = preview["samples"][0]["after"]
             report = studio_replay.verify(runtime, trace, data.tensor, data.indices, effective, data.target_id,
                                           tokens=data.tokens)
             check_source()
             return {"preview": preview, "report": report}
+
+    @app.post("/api/studio/compare")
+    def compare_candidates(data: StudioCompareInput):
+        """One preview per requested value, in order, for non-streaming clients."""
+        with active_model(data) as (runtime, check_source):
+            requests, distinct, reports = _comparison(runtime, current_trace(data), data, data.tokens)
+            measured = dict(zip(distinct, reports, strict=True))
+            check_source()
+            return {"candidates": [{"preview": preview, "report": measured[key]} for key, preview in requests]}
+
+    @app.post("/api/studio/sweep")
+    def compare_replacements(data: StudioSweepInput):
+        with active_model(data) as (runtime, check_source):
+            trace = current_trace(data)
+            _, distinct, reports = _comparison(runtime, trace, data)
+            previews = list(distinct.values())
+            first = next(reports)
+            check_source()
+
+        def line(item):
+            return json.dumps(item, allow_nan=False, separators=(",", ":")) + "\n"
+
+        def results():
+            # A stream can resume on another worker thread. Acquire and
+            # release the model lock in the same step, before yielding bytes.
+            for i, preview in enumerate(previews):
+                try:
+                    if i == 0:
+                        report = first
+                    else:
+                        with active_model(data) as (_, check_source):
+                            if current_trace(data) is not trace:
+                                raise HTTPException(409, "The prompt trace expired. Analyze the prompts again.")
+                            report = next(reports)
+                            check_source()
+                    yield line({"preview": preview, "report": report, "total": len(previews)})
+                except (HTTPException, ValueError, RuntimeError, OSError) as exc:
+                    yield line({"error": exc.detail if isinstance(exc, HTTPException) else str(exc)})
+                    return
+
+        return StreamingResponse(results(), media_type="application/x-ndjson")

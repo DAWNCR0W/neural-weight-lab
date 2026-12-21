@@ -160,12 +160,12 @@ def test_tokenizer_change_during_loading_discards_executable_state(tmp_path, mon
     make_model(path)
     asset = alternate_tokenizer(path)
     declare(path, tokenizer_file=asset.name)
-    original = transformers.AutoTokenizer.from_pretrained
+    original = transformers.PreTrainedTokenizerFast.from_pretrained
     def changing_loader(*args, **kwargs):
         result = original(*args, **kwargs)
         asset.write_text(asset.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         return result
-    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", changing_loader)
+    monkeypatch.setattr(transformers.PreTrainedTokenizerFast, "from_pretrained", changing_loader)
     with TensorWorkspace(path) as workspace:
         runtime = ResearchRuntime(workspace)
         with pytest.raises(ValueError, match="changed"):

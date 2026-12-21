@@ -80,12 +80,13 @@ weight values, allocate a model, or execute a tokenizer.
 | `qwen2_moe` | Separate gate/up/down projections plus a shared expert | Native saved-checkpoint catalog tests; existing bounded inference/edit fixtures |
 | `qwen3_moe` | Separate gate/up/down projections per routed expert | Native saved-checkpoint catalog tests, real-browser edit/compare flow and existing bounded inference/edit fixtures |
 | `qwen3_next` | Separate gate/up/down projections plus a shared expert | Native saved-checkpoint catalog tests and a separate CPU fixture for generation, editing an output weight, and undo |
+| `qwen3_5_moe_text` and `qwen4_moe_text` | Separate gate/up/down projections plus a shared expert | Stored coordinates, all three projection gradients, edited scores and undo compared with native packed parameters |
 
-These layouts follow the installed native Transformers 4.57.6 implementations:
-[Mixtral](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/mixtral/modeling_mixtral.py),
-[Qwen2-MoE](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen2_moe/modeling_qwen2_moe.py),
-[Qwen3-MoE](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_moe/modeling_qwen3_moe.py),
-and [Qwen3-Next](https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/qwen3_next/modeling_qwen3_next.py).
+Transformers 5.27.1 can combine several files' projections in memory.
+The workbench keeps each stored coordinate editable through its own view of
+the native parameter. The [upstream conversion rules](https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/conversion_mapping.py)
+specify the order of the projections. The [binding tests](../tests/test_native_bindings.py)
+check edited predictions and gradients against a separate model.
 The catalog uses the actual stored tensor layout. Execution, output-weight
 formulas and internal search each have separate model requirements.
 [Model families and verification](model-families.md)

@@ -182,7 +182,7 @@ class ReplayEvaluator:
             raise _NonFiniteScoreError("Zeroing a weight produced non-finite logits.")
         for start in range(0, self.keep, 8):
             self.runtime._cancel(self.cancel_check)
-            block = logits[:, start:start + 8, :].to(device="cpu", dtype=torch.float64)
+            block = logits[:, start:start + 8, :].cpu().double()
             wanted = self.target[start:start + 8].view(1, -1, 1).expand(len(terms), -1, 1)
             selected = block.log_softmax(-1).gather(-1, wanted).squeeze(-1).tolist()
             for row, values in zip(terms, selected):

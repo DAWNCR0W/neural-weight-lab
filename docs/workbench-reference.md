@@ -176,7 +176,7 @@ A measured effect applies to the inputs and settings used. Read the
 
 ## Quick start
 
-Python 3.10 or later. Python 3.11 or 3.12 is recommended.
+Use Python 3.11 or 3.12 for the complete workbench. Python 3.10 supports the base package for inspection and editing.
 
 ```bash
 git clone https://github.com/DAWNCR0W/neural-weight-lab.git
@@ -287,6 +287,12 @@ Interventions on multiple stored names sharing one parameter require the
 runtime's supported alias handling for that operation.
 
 ## Research protocols and evidence
+
+The [v0.11 validation record](validation-v0.11.md) covers the five recorded
+walkthroughs, CPU and Apple GPU precision, and the cost of synchronizing
+one edit. [Open a saved trial](why-edit-this-weight.md#open-a-recorded-trial)
+or [verify the examples offline](why-edit-this-weight.md#re-run-the-five-recorded-examples).
+The [v0.10 release](releases/v0.10.0.md) introduced the five language editions.
 
 The published v0.9 release added a layer/expert/component picker, a revision-bound numerical preview,
 atomic application and a direct Undo/Compare flow. Native saved-checkpoint tests

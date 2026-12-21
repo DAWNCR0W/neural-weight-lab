@@ -21,6 +21,15 @@ FAMILIES = ("mixtral", "qwen2_moe", "qwen3_moe", "qwen3_next")
 SHARED = {"qwen2_moe", "qwen3_next"}
 
 
+def test_qwen3_conflicting_expert_count_alias_is_ambiguous(tmp_path):
+    path = write_expert_checkpoint(tmp_path, "qwen3_moe")
+    change_config(path, num_local_experts=3)
+    with TensorWorkspace(path) as workspace:
+        result = inspect_expert_catalog(ResearchRuntime(workspace))
+        assert result["status"] == "ambiguous"
+        assert result["layers"] == []
+
+
 def change_config(path, **changes):
     config = json.loads((path / "config.json").read_text(encoding="utf-8"))
     config.update(changes)

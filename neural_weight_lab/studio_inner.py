@@ -20,6 +20,9 @@ _CHUNK_ELEMENTS = 524_288
 # Only named standalone projections are eligible. These paths leave expert,
 # fused and transposed implementations for individual coordinate replay.
 _DOWN_PROJECTION_FAMILIES = {
+    "apertus1p5_text", "cwm", "doge", "exaone", "gemma4_text", "gemma4_unified_text",
+    "granite_swa", "helium", "hyperclovax", "internlm3", "jais2", "ministral3",
+    "qwen3_5_text", "qwen4_text", "seed_oss",
     "apertus", "arcee", "bitnet", "cohere", "cohere2", "deepseek_v2", "deepseek_v3",
     "diffllama", "ernie4_5", "exaone4", "gemma", "gemma2", "gemma3_text", "gemma3n_text",
     "glm", "glm4", "glm4_moe", "granite", "llama", "ministral", "mistral", "nemotron",
@@ -39,6 +42,7 @@ _MLP_WRITES.update({
     "gptj": ("transformer.h", "mlp.fc_out"),
     "jamba": ("model.layers", "feed_forward.down_proj"),
     "lfm2": ("model.layers", "feed_forward.w2"),
+    "lfm3": ("model.layers", "feed_forward.w2"),
     "llama4_text": ("model.layers", "feed_forward.down_proj"),
     "modernbert-decoder": ("model.layers", "mlp.Wo"),
     "mpt": ("transformer.blocks", "ffn.down_proj"),

@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.11.0 — 2026-12-21
+
+### Weight Studio and MCP
+
+- Compare up to eight values for one weight. Reuse a fresh baseline,
+  measure equal stored values once and stream results to Studio.
+  Show changes on comparison prompts even if the top answer stays the same.
+- Compare the same values through one MCP request and receive a separate
+  reviewed preview per requested value, in order.
+- Open a downloaded trial or one of the five measured examples. Review the
+  prompts, weight, target token, device and precision before measuring again.
+  Compare the new predictions with the saved ones. New downloads omit
+  transient session, trace and edit-preview identifiers.
+
+### Model execution
+
+- Upgrade research, evaluation and independent alignment to Transformers
+  5.27.1. Reinstall these extras with Python 3.11 or later.
+- Exercise 90 small text decoder configurations on CPU, including Qwen3.5,
+  Qwen4 and Gemma 4 text. Preserve generic tokenizer rules, chat token IDs,
+  legacy GPT-2 causal masks and supported OpenLlama checkpoints.
+- Keep split expert projections independently editable after loading packed
+  parameters. Preserve the tested GGUF conversion and check gradients against
+  a separate model.
+- Synchronize up to 4,096 changed values after a single edit, undo or redo
+  on verified independent parameters. Retain a full check for stale, shared,
+  strided or externally modified tensors. Keep token ID order on tied scores.
+- Fix Apple GPU failures in Studio, influence probes, exact replay and
+  semantic validation by transferring bounded observations before FP64 work.
+
+### Reproduction and downloads
+
+- [Replay the five examples](docs/why-edit-this-weight.md#re-run-the-five-recorded-examples)
+  with a local Qwen2.5-1.5B checkpoint and verify the recorded hashes before
+  and after. Compare other devices and precisions separately from strict
+  CPU verification. See the [measurements](docs/validation-v0.11.md).
+- [Check the published release](docs/releasing.md#publish-and-check)
+  against the tested build, GitHub asset digests and downloaded checksums.
+  Include verification commands in the source distribution.
+
 ## 0.10.0 — 2026-12-14
 
 - Publish five measured examples with the release and verify their checksums

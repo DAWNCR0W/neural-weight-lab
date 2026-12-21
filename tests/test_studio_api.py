@@ -134,3 +134,103 @@ def test_busy_studio_replay_blocks_simultaneous_edit(studio, monkeypatch):
             proceed.set()
         assert result.result(timeout=5)["report"]["method"] == "full_model_replay"
     assert client.get("/api/state").json()["model"]["edits"] == 0
+
+
+def sweep_request(client, context, values):
+    return {**context, "trace_id": capture(client, context)["trace_id"], "target_id": 4,
+            "tensor": "head.weight", "indices": [4, 0], "values": values}
+
+
+def test_sweep_streams_one_fresh_baseline_and_only_distinct_stored_values(studio, monkeypatch):
+    client, context, weights = studio
+    source = weights.read_bytes()
+    request = sweep_request(client, context, [0.5, 0.5000000001, -1.0, -0.0, 0.0])
+    runtime = client.app.state.lab.runtime
+    original = runtime.model.head.weight.detach().clone()
+    forward = runtime._logits
+    calls = []
+
+    def count(ids):
+        calls.append(ids.tolist())
+        return forward(ids)
+
+    monkeypatch.setattr(runtime, "_logits", count)
+    response = client.post("/api/studio/sweep", json=request)
+    assert response.status_code == 200 and response.headers["content-type"].startswith("application/x-ndjson")
+    rows = [json.loads(line) for line in response.iter_lines()]
+    assert len(rows) == 4 and {r["total"] for r in rows} == {4}
+    assert [r["report"]["value"].hex() for r in rows] == [x.hex() for x in (0.5, -1.0, -0.0, 0.0)]
+    assert len(calls) == 2 * (1 + 4)
+    assert runtime.workspace.history() == [] and runtime.revision == 0
+    assert torch.equal(original, runtime.model.head.weight)
+    assert not runtime.model.head._forward_pre_hooks
+    for row in rows:
+        single = {key: value for key, value in request.items() if key != "values"}
+        replay = post(client, "/api/studio/check", {**single, "value": row["preview"]["value"]})
+        assert replay == {"report": row["report"], "preview": row["preview"]}
+    preview = rows[1]["preview"]
+    applied = post(client, "/api/weight-apply", {**preview["request"], "preview_id": preview["preview_id"]})
+    assert applied["changes"] == 1
+    assert client.post("/api/studio/sweep", json=request).status_code == 409
+    assert weights.read_bytes() == source
+
+
+def test_sweep_rejects_invalid_values_before_replay(studio, monkeypatch):
+    client, context, _ = studio
+    request = sweep_request(client, context, [1.0, 1e50])
+    runtime = client.app.state.lab.runtime
+    monkeypatch.setattr(runtime, "_logits", lambda *_: pytest.fail("Invalid plans must not run a forward"))
+    assert client.post("/api/studio/sweep", json=request).status_code == 400
+    for values in ([], [2] * 9, [3, True], ["2"], [None]):
+        assert client.post("/api/studio/sweep", json={**request, "values": values}).status_code == 422
+    assert client.post("/api/studio/sweep", json={**request, "trace_id": "a"*32}).status_code == 409
+
+
+def test_sweep_failure_after_an_item_restores_runtime_and_reports_partial_status(studio, monkeypatch):
+    client, context, _ = studio
+    request = sweep_request(client, context, [0.5, -1.0, 1.0])
+    runtime = client.app.state.lab.runtime
+    original = runtime.model.head.weight.detach().clone()
+    forward = runtime._logits
+
+    def fail_on_second_value(ids):
+        if runtime.model.head.weight[4, 0].item() == -1.0:
+            raise RuntimeError("Interrupted sweep")
+        return forward(ids)
+
+    monkeypatch.setattr(runtime, "_logits", fail_on_second_value)
+    response = client.post("/api/studio/sweep", json=request)
+    rows = [json.loads(line) for line in response.iter_lines()]
+    assert len(rows) == 2
+    assert rows[0]["total"] == 3 and rows[0]["report"]["value"] == 0.5
+    assert rows[1] == {"error": "Interrupted sweep"}
+    assert not runtime.model.head._forward_pre_hooks and torch.equal(original, runtime.model.head.weight)
+    assert client.get("/api/state").json()["model"]["edits"] == 0
+
+
+def test_comparison_keeps_requested_order_and_distinct_previews_after_rounding(studio, monkeypatch):
+    client, context, _ = studio
+    request = sweep_request(client, context, [0.5, -0.5, 0.5000000001])
+    runtime = client.app.state.lab.runtime
+    calls = []
+    forward = runtime._logits
+
+    def count(ids):
+        calls.append(ids.tolist())
+        return forward(ids)
+
+    monkeypatch.setattr(runtime, "_logits", count)
+    rows = post(client, "/api/studio/compare", request)["candidates"]
+    assert len(calls) == 2 * (1 + 2)
+    assert [row["preview"]["value"] for row in rows] == request["values"]
+    assert len({row["preview"]["preview_id"] for row in rows}) == 3
+    assert rows[0]["report"] == rows[2]["report"] != rows[1]["report"]
+    assert runtime.workspace.history() == []
+    assert client.post("/api/studio/compare", json={**request, "tokens": 17}).status_code == 422
+    assert client.post("/api/studio/compare", json={**request, "values": [0.5] * 9}).status_code == 422
+    # Apply the reviewed request that rounded to an earlier candidate's value.
+    draft = rows[2]["preview"]
+    accepted = post(client, "/api/weight-apply", {**draft["request"], "preview_id": draft["preview_id"]})
+    assert accepted["changes"] == 1
+    assert runtime.workspace.view("head.weight", row=4, rows=1, cols=1)["values"] == [[0.5]]
+    assert client.post("/api/studio/compare", json=request).status_code == 409

@@ -31,6 +31,8 @@ En Windows PowerShell, activa el entorno con `.venv\Scripts\Activate.ps1`. La in
 2. Mueve el control deslizante o escribe `0.50` en **Valor de prueba**. Observa qué token queda primero y con qué probabilidad. **Comparar texto** genera las continuaciones de ambas versiones.
 3. Revisa **¿A qué otras entradas afecta?** antes de aplicar la edición. **Aplicar un peso** cambia el valor en la sesión actual. **Deshacer este cambio** recupera el valor anterior. Usa **Exportar** para conservar tus cambios.
 
+En **Introducir valores para comparar**, prueba hasta ocho números como `-1 -0.5 0 0.5 1`. **Descargar resultados** guarda los textos y las mediciones en JSON. Con **Abrir prueba** puedes revisar el archivo y volver a medir el valor seleccionado sin aplicarlo.
+
 El enlace abre la interfaz en español. El menú del globo terráqueo guarda el idioma que elijas en este navegador. **Automático** usa el idioma del navegador. Al cambiar de idioma se conservan tus entradas y los resultados medidos.
 
 Abre **Búsqueda rápida** con `⌘K` o `Ctrl+K`. Busca una herramienta o un tensor por su nombre. En la demo, pega `head.weight[13, 1]` y pulsa Intro para seleccionar esa celda. Elige **Probar en el estudio** para cambiar su valor.
@@ -68,7 +70,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 El presupuesto de memoria comprueba los búferes conocidos. Reserva memoria adicional para las activaciones, las copias temporales y el sistema operativo. CUDA y MPS requieren instalaciones locales compatibles de PyTorch. [Guía de dispositivos y precisión](docs/model-compatibility.md)
 
-Las pruebas en CPU incluyen modelos pequeños de **70 arquitecturas de Transformers**, entre ellas GPT-2, Llama, Qwen, Gemma, Mistral, DeepSeek, BLOOM, OLMo y Mamba. Las pruebas comprueban las puntuaciones, la generación y la edición y restauración de un solo peso. La búsqueda de candidatos internos y las fórmulas de la capa de salida dependen de la estructura del modelo. Un modelo preentrenado de tamaño completo puede tener requisitos adicionales. [Matriz de familias de modelos](docs/model-families.md) · [Navegación de expertos en modelos MoE](docs/expert-workbench.md)
+Las pruebas en CPU incluyen modelos pequeños de **90 arquitecturas de Transformers**, entre ellas GPT-2, Llama, Qwen3.5, Qwen4, Gemma 4, Mistral, DeepSeek, BLOOM, OLMo y Mamba. Las pruebas comprueban las puntuaciones, la generación y la edición y restauración de un solo peso. La búsqueda de candidatos internos y las fórmulas de la capa de salida dependen de la estructura del modelo. Un modelo preentrenado de tamaño completo puede tener requisitos adicionales. [Matriz de familias de modelos](docs/model-families.md) · [Navegación de expertos en modelos MoE](docs/expert-workbench.md)
 
 ## Convertir pesos cuantizados
 

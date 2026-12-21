@@ -102,7 +102,7 @@ def native_input(tokenizer, prompt):
     messages = [{"role": "user", "content": prompt}]
     rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     ids = tokenizer.encode(rendered, add_special_tokens=False)
-    native = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
+    native = tokenizer.apply_chat_template(messages, tokenize=True, return_dict=False, add_generation_prompt=True)
     if ids != native:
         raise ValueError("Native rendering does not reproduce the exact executable token sequence")
     return {"rendered_prompt": rendered, "input_ids": ids,

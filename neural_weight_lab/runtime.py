@@ -14,6 +14,7 @@ import os
 import random
 import re
 import unicodedata
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -33,6 +34,7 @@ MAX_SVD_ELEMENTS = 262_144
 MAX_ANALYSIS_PARAMETERS = 4_194_304
 MAX_DIRECTION_COORDINATES = 4096
 MAX_SYNC_CHUNK_ELEMENTS = 1_048_576
+MAX_SPARSE_SYNC_CELLS = 4_096
 
 # Legacy text-only Gemma 3n saves a language-model prefix also used in the
 # multimodal checkpoint. Bind this exact prefix on the installed text class.
@@ -174,10 +176,13 @@ class ResearchRuntime:
         self.model = None
         self.tokenizer = None
         self._loaded_revision = None
+        self._sync_bindings = {}
+        self._sync_versions = {}
         self._config = None
         self._backend = None
         self._params = {}
         self._checkpoint_name_map = {}
+        self._native_aliases = {}
         self._derived_buffers = set()
         self._execution_check = None
         self._last_load_error = None
@@ -221,6 +226,7 @@ class ResearchRuntime:
             self.model, self.tokenizer, self._params = None, None, {}
             self._loaded_revision, self._backend = None, None
             self._checkpoint_name_map, self._derived_buffers = {}, set()
+            self._native_aliases = {}
             self._execution_check = None
         return alternate
 
@@ -295,7 +301,7 @@ class ResearchRuntime:
                 "forward_policy": "Native causal execution uses structured outputs, no KV cache, and no optional attention/hidden-state outputs. Runtime configuration overrides return_dict=True without changing source files.",
                 "checkpoint_binding": {"renamed_parameters": sum(a != b for a, b in self._checkpoint_name_map.items() if a not in self._derived_buffers),
                                        "validated_derived_buffers": sorted(self._derived_buffers),
-                                       "rule": "Exact names or an unambiguous native prefix mapping. Legacy GPT-2 causal masks must match the architecture exactly."}}
+                                       "rule": "Exact names, verified native aliases or disjoint expert projections. Legacy GPT-2 causal masks must match the architecture exactly."}}
 
     @property
     def revision(self):
@@ -387,6 +393,7 @@ class ResearchRuntime:
             self.model, self.tokenizer, self._params = None, None, {}
             self._loaded_revision, self._backend = None, None
             self._checkpoint_name_map, self._derived_buffers = {}, set()
+            self._native_aliases = {}
             if isinstance(exc, (MemoryError, torch.OutOfMemoryError)):
                 raise ValueError("Model loading ran out of memory; the executable runtime was discarded and workspace edits were retained. Use a smaller model or a larger memory budget.") from exc
             raise
@@ -406,23 +413,42 @@ class ResearchRuntime:
                 self._config = json.loads((self.directory / "nwl_model.json").read_text(encoding="utf-8"))
                 self.model = _tiny_model(self._config).to(device=device, dtype=execution_dtype)
             else:
-                from transformers import AutoModelForCausalLM, AutoTokenizer
+                from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedTokenizerFast
+                from .compatibility import read_config
+                from .native_bindings import bind_native
+
                 _assets, declared = _declared_tokenizer_assets(self.directory)
                 tokenizer_files = {key: str(self.directory / name) for key, name in declared.items()}
-                self.tokenizer = AutoTokenizer.from_pretrained(str(self.directory), local_files_only=True,
-                                                              trust_remote_code=False, **tokenizer_files)
+                # v5 AutoTokenizer can override an explicitly generic backend with
+                # family-specific preprocessing, even for a complete tokenizer.json.
+                token_config = self.directory / "tokenizer_config.json"
+                declared_class = read_config(token_config).get("tokenizer_class") if token_config.is_file() else None
+                serialized = "tokenizer_file" in declared or (self.directory / "tokenizer.json").is_file()
+                if serialized and declared_class in ("PreTrainedTokenizerFast", "TokenizersBackend"):
+                    self.tokenizer = PreTrainedTokenizerFast.from_pretrained(
+                        str(self.directory), local_files_only=True, **tokenizer_files
+                    )
+                else:
+                    self.tokenizer = AutoTokenizer.from_pretrained(
+                        str(self.directory), local_files_only=True, trust_remote_code=False, **tokenizer_files
+                    )
                 self._check_provenance()
                 adapter_path = self.directory / "adapter_config.json"
                 if adapter_path.exists() or adapter_path.is_symlink():
                     raise ValueError("Automatic adapter and base-model resolution are disabled.")
-                model, loading = AutoModelForCausalLM.from_pretrained(
-                    str(self.directory), local_files_only=True, trust_remote_code=False,
+                if info["model_type"] == "open-llama":
+                    from .open_llama import load_open_llama as load_model
+                else:
+                    load_model = AutoModelForCausalLM.from_pretrained
+                model, loading = load_model(
+                    self.directory, local_files_only=True, trust_remote_code=False,
                     use_safetensors=True, weights_only=True, use_kernels=False,
                     dtype=execution_dtype, output_loading_info=True, return_dict=True,
                 )
                 if loading.get("missing_keys") or loading.get("mismatched_keys") or loading.get("error_msgs"):
                     raise ValueError("Local checkpoint is incomplete or incompatible with its model architecture; randomly initialized replacements are not allowed")
                 self.model = model.to(device)
+                self._native_aliases = bind_native(self.model, self._tensor_meta)
                 if getattr(self.model.config, "is_encoder_decoder", False):
                     self.model = None
                     raise ValueError("This runtime supports causal language models, not encoder-decoder checkpoints")
@@ -438,6 +464,8 @@ class ResearchRuntime:
             self._params.update({source: parameters[target] for source, target in self._checkpoint_name_map.items()
                                  if target in parameters})
             for name, meta in self._tensor_meta.items():
+                if name in self._derived_buffers and name not in state:
+                    continue
                 if tuple(meta["shape"]) != tuple(state[name].shape):
                     raise ValueError(f"Model shape mismatch for {name}")
                 if meta["dtype"] not in FLOAT_DTYPES and name in self._params and self._params[name].is_floating_point():
@@ -452,29 +480,70 @@ class ResearchRuntime:
             # Every executable parameter must be sourced from this workspace,
             # not from a neighboring checkpoint that HF happened to load.
             # Tied aliases may legitimately be deduplicated by SafeTensors.
-            def storage_key(tensor):
-                return (tensor.untyped_storage().data_ptr(), tensor.storage_offset(), tuple(tensor.shape), tuple(tensor.stride()), tensor.dtype)
-            covered = {storage_key(state[name]) for name in self._tensor_meta}
-            uncovered = [name for name, parameter in self._params.items() if storage_key(parameter) not in covered]
+            bindings = {name: self._storage_key(value) for name, value in state.items()}
+            covered = set(bindings.values())
+            uncovered = [name for name, parameter in self._params.items() if self._storage_key(parameter) not in covered]
             if uncovered:
                 raise ValueError(f"Workspace does not cover all executable model parameters: {', '.join(uncovered[:5])}. Open the complete checkpoint directory.")
-            aliases = {}
             sync_revision = self.revision
             with torch.no_grad():
-                for name in self._tensor_meta:
-                    target = state[name]
-                    ptr = (target.untyped_storage().data_ptr(), target.storage_offset(), tuple(target.shape))
-                    previous_alias = aliases.get(ptr)
-                    self._sync_checkpoint_tensor(name, target, sync_revision, previous_alias, cancel_check)
-                    aliases[ptr] = name
+                if not self._sync_changes(state, bindings, cancel_check):
+                    aliases = {}
+                    for name in self._tensor_meta:
+                        if name not in state and name in self._derived_buffers:
+                            self._validate_mask(name, sync_revision, cancel_check)
+                            continue
+                        target = state[name]
+                        ptr = (target.untyped_storage().data_ptr(), target.storage_offset(), tuple(target.shape))
+                        previous_alias = aliases.get(ptr)
+                        self._sync_checkpoint_tensor(name, target, sync_revision, previous_alias, cancel_check)
+                        aliases[ptr] = name
             self._cancel(cancel_check)
+            self._check_provenance()
             if self.revision != sync_revision:
                 raise ValueError("Workspace revision changed during executable model synchronization")
-            self._check_provenance()
-            self._loaded_revision = self.revision
+            self._sync_bindings = bindings
+            self._sync_versions = self._versions(state, bindings)
+            self._loaded_revision = sync_revision
             self._execution_check = None
             self._last_load_error = None
         return self.model
+
+    @staticmethod
+    def _storage_key(tensor):
+        return (tensor.untyped_storage().data_ptr(), tensor.storage_offset(), tuple(tensor.shape),
+                tuple(tensor.stride()), tensor.dtype, tensor.device)
+
+    @staticmethod
+    def _versions(state, bindings):
+        try:
+            return {bindings[name]: tensor._version for name, tensor in state.items()}
+        except (AttributeError, RuntimeError):
+            # Inference tensors have no mutation counter. Never guess.
+            return {}
+
+    def _sync_changes(self, state, bindings, cancel_check):
+        """Apply one small revision only to a previously verified, unmodified model."""
+        if not self._sync_versions or bindings != self._sync_bindings:
+            return False
+        changes = self.workspace._changes_since(self._loaded_revision, MAX_SPARSE_SYNC_CELLS)
+        if not changes or self._versions(state, bindings) != self._sync_versions:
+            return False
+        # Multiple source tensors backed by one allocation (including tied
+        # weights and packed expert views) need the full alias checks.
+        counts = Counter(key[0] for key in bindings.values())
+        if any(name not in self._params or name in self._derived_buffers or
+               counts[bindings[name][0]] != 1 or not state[name].is_contiguous()
+               or not state[name].is_floating_point() for name in changes):
+            return False
+        torch = _torch()
+        for name, edits in changes.items():
+            self._cancel(cancel_check)
+            target = state[name]
+            positions, values = zip(*edits)
+            indices = torch.tensor(positions, dtype=torch.long, device=target.device)
+            target.view(-1).index_copy_(0, indices, torch.tensor(values, dtype=target.dtype, device=target.device))
+        return True
 
     @staticmethod
     def _flat_indices(parameter, start, count):
@@ -486,6 +555,16 @@ class ResearchRuntime:
             indices.append(remaining.remainder(dimension))
             remaining = torch.div(remaining, dimension, rounding_mode="floor")
         return tuple(reversed(indices))
+
+    def _validate_mask(self, name, revision, cancel_check):
+        width = self.model.config.max_position_embeddings
+        for start, values in self.workspace.iter_tensor_chunks(name, chunk_elements=MAX_SYNC_CHUNK_ELEMENTS):
+            self._cancel(cancel_check)
+            if self.revision != revision:
+                raise ValueError("Workspace revision changed during executable model synchronization")
+            positions = np.arange(start, start + len(values))
+            if not np.array_equal(values, positions % width <= positions // width):
+                raise ValueError(f"Legacy GPT-2 causal mask {name} differs from the architecture; edited derived buffers cannot be executed")
 
     def _sync_checkpoint_tensor(self, name, target, revision, previous_alias, cancel_check):
         """Copy one source tensor using bounded, dtype-preserving transfers."""
@@ -547,7 +626,7 @@ class ResearchRuntime:
         rename = _CHECKPOINT_PREFIX_ALIASES.get((cls.__module__, cls.__name__))
         gpt2 = (cls.__module__, cls.__name__) == ("transformers.models.gpt2.modeling_gpt2", "GPT2LMHeadModel")
         for source in self._tensor_meta:
-            candidates = [source]
+            candidates = [self._native_aliases.get(source, source)]
             if prefix and not source.startswith(prefix + "."):
                 candidates.append(prefix + "." + source)
             if rename and source.startswith(rename[0] + "."):
@@ -558,6 +637,21 @@ class ResearchRuntime:
                 and name in buffers and buffers[name].dtype == _torch().bool
                 and buffers[name].ndim == 4 and tuple(buffers[name].shape[:2]) == (1, 1)
                 and buffers[name].shape[-1] == buffers[name].shape[-2])]
+            if gpt2 and not matches:
+                # Transformers 5 computes its causal mask on demand. Check the
+                # legacy buffer directly in chunks without allocating a square
+                # tensor or registering a fictitious parameter on the model.
+                match = re.fullmatch(r"(?:transformer\.)?h\.(0|[1-9]\d*)\.attn\.bias", source)
+                size = self.model.config.max_position_embeddings
+                if (match and int(match[1]) < len(self.model.transformer.h)
+                        and self._tensor_meta[source]["shape"] == [1, 1, size, size]):
+                    target = f"transformer.h.{match[1]}.attn.bias"
+                    if target in assigned:
+                        raise ValueError(f"Multiple checkpoint tensors map to the executable tensor {target}")
+                    assigned.add(target)
+                    derived.add(source)
+                    names[source] = target
+                    continue
             if not matches:
                 raise ValueError(f"Checkpoint contains tensors not present in the executable model: {source}")
             if len(matches) != 1:
@@ -858,6 +952,12 @@ class ResearchRuntime:
         finally:
             with torch.no_grad():
                 parameter[key] = saved
+                # A successful temporary write and restore advance the shared
+                # version twice. Any other mutation still forces a full read.
+                storage = self._storage_key(parameter)
+                version = self._sync_versions.get(storage)
+                if version is not None and parameter._version == version + 2:
+                    self._sync_versions[storage] = version + 2
 
     @staticmethod
     def _cancel(cancel_check):

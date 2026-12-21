@@ -144,7 +144,7 @@ def test_native_chat_has_exact_ids_no_duplicate_special_tokens_or_forward(runtim
     result = render_prompt(runtime, "hello", {"mode": "chat", "system": "blue"})
     expected = runtime.tokenizer.apply_chat_template(
         [{"role": "system", "content": "blue"}, {"role": "user", "content": "hello"}],
-        tokenize=True, add_generation_prompt=True)
+        tokenize=True, return_dict=False, add_generation_prompt=True)
     assert result["input_ids"] == expected == runtime._encode(result["rendered_prompt"])
     assert result["input_ids"].count(1) == 1
     assert runtime.tokenizer.encode(result["rendered_prompt"], add_special_tokens=True) != expected

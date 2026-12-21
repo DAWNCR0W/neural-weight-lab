@@ -287,6 +287,10 @@ def main(*, allow_development=False):
         metadata = BytesParser().parsebytes(archive.read(f"neural_weight_lab-{version}.dist-info/METADATA"))
         if metadata["Version"] != version or metadata["Name"] != project["name"]:
             raise ValueError("Wheel metadata does not match the project.")
+        if len(archive.namelist()) != len(set(archive.namelist())):
+            raise ValueError("Wheel contains duplicate member names.")
+        if any(name.lower().endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in archive.namelist()):
+            raise ValueError("Model weights must not be bundled.")
         actual = {name for name in archive.namelist() if name.startswith("neural_weight_lab/")}
         expected = {path.relative_to(root).as_posix() for path in (root / "neural_weight_lab").rglob("*")
                     if path.is_file() and path.suffix in {".py", ".html", ".css", ".js", ".svg"}}
@@ -377,6 +381,12 @@ def main(*, allow_development=False):
         required.update(prefix + name for name in (
             "scripts/package_workbench_evidence.py", "scripts/check_git_flow.py",
             ".github/workflows/ci.yml", "docs/releases/v0.9.0.md"))
+        if tuple(map(int, version.split(".")[:3])) >= (0, 11, 0):
+            required.update(prefix + name for name in (
+                "scripts/verify_published_release.py", "scripts/verify_workbench_examples.py",
+                "docs/why-edit-this-weight.md", "docs/releasing.md", "CONTRIBUTING.md",
+                "tests/ui/package.json", "tests/ui/package-lock.json", "tests/ui/studio-smoke.mjs"))
+            required.update(prefix + f"README.{loc}.md" for loc in LOCALES if loc != "en")
         for locale in LOCALES:
             suffix = "" if locale == "en" else f"-{locale}"
             required.add(prefix + f"docs/evidence/qwen-week{suffix}.json")
@@ -469,7 +479,7 @@ def main(*, allow_development=False):
         source_metadata = BytesParser().parsebytes(archive.extractfile(package_info).read())
         if source_metadata["Version"] != version or source_metadata["Name"] != project["name"]:
             raise ValueError("Source distribution metadata does not match the project.")
-        if any(name.endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in members):
+        if any(name.lower().endswith((".safetensors", ".pt", ".pth", ".bin", ".gguf")) for name in members):
             raise ValueError("Model weights must not be bundled.")
     if development:
         print(f"Verified development wheel/source for v{version} and historical evidence.")
@@ -478,8 +488,8 @@ def main(*, allow_development=False):
     if workbench:
         assets.append(build_evidence(root, version))
     checksums = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in assets]
-    (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8")
-    (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8")
+    (dist / "SHA256SUMS.txt").write_text("\n".join(checksums) + "\n", encoding="utf-8", newline="\n")
+    (dist / "release-version.txt").write_text(version + "\n", encoding="utf-8", newline="\n")
     print(f"Verified wheel/source for v{version}; wrote SHA256SUMS.txt.")
 
 

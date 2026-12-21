@@ -9,6 +9,9 @@ import numpy as np
 from .influence_probe import _display_token, _embedding_weights, _forward
 from .prompting import _preserve_rng
 from .runtime import _NonFiniteScoreError, _torch
+from .studio_readout import _top_indices
+
+MAX_SWEEP_VALUES = 8
 
 
 _LAYER = re.compile(r"(?:^|\.)(?:layers|h)\.(\d+)(?:\.|$)")
@@ -57,6 +60,9 @@ def _coordinate(runtime, trace, tensor, indices):
 
 def _mechanism(runtime, tensor, parameter, index, owner):
     name = runtime._checkpoint_name_map.get(tensor, tensor)
+    if ".parametrizations." in name:
+        # Keep the original expert, layer and projection visible in Studio.
+        name = tensor
     layer = _LAYER.search(name)
     expert = _EXPERT.search(name)
     input_weight, output_weight, output_bias = _embedding_weights(runtime)
@@ -173,7 +179,7 @@ def _forward_context(forward, torch, ids, owner, column):
 
     handle = owner.register_forward_pre_hook(observe) if owner is not None else None
     try:
-        logits = forward(list(ids), 1, None)[0].to(device="cpu", dtype=torch.float64).numpy()
+        logits = forward(list(ids), 1, None)[0].cpu().double().numpy()
     finally:
         if handle is not None:
             handle.remove()
@@ -202,7 +208,7 @@ def _changes(runtime, before, after, limit=5):
 
     def entries(direction):
         signed = raw * direction
-        order = np.argsort(-signed, kind="stable")[:limit]
+        order = _top_indices(signed, limit)
         return [_change_entry(runtime, i, before, after, raw) for i in order if signed[i] > 0]
 
     return entries(1), entries(-1)
@@ -210,6 +216,17 @@ def _changes(runtime, before, after, limit=5):
 
 def verify(runtime, trace, tensor, indices, value, target_id, tokens=0):
     """Re-run the current and edited model and restore the original runtime weight."""
+    return next(verify_many(runtime, trace, tensor, indices, [value], target_id, tokens))
+
+
+def verify_many(runtime, trace, tensor, indices, values, target_id, tokens=0):
+    """Share a fresh baseline across a bounded sequence of independent edits.
+
+    The caller holds the model lock for each step. Never yield while the model
+    is edited, a hook is attached, or thread-local Torch contexts are active.
+    """
+    if not isinstance(values, (list, tuple)) or not 1 <= len(values) <= MAX_SWEEP_VALUES:
+        raise ValueError(f"Compare between 1 and {MAX_SWEEP_VALUES} values.")
     if type(tokens) is not int or not 0 <= tokens <= 16:
         raise ValueError("Generate between 0 and 16 continuation tokens.")
     spec, parameter, index, _, current, runtime_current = _coordinate(runtime, trace, tensor, indices)
@@ -218,14 +235,14 @@ def verify(runtime, trace, tensor, indices, value, target_id, tokens=0):
     if tokens and len(trace.token_ids[0]) + tokens - 1 > runtime._context_limit():
         raise ValueError("Shorten the first prompt or lower the continuation limit.")
     runtime._preflight_resources(tensor, "directional")
-    runtime._assert_probe_hooks_absent()
     torch = _torch()
-    if any(module.training for module in runtime.model.modules()):
-        raise ValueError("Replay requires the model to be in evaluation mode.")
-    value = runtime.workspace._cast(spec, value)
-    runtime_value = float(torch.tensor(value, dtype=parameter.dtype).item())
-    if not math.isfinite(runtime_value):
-        raise ValueError("The proposed value exceeds the runtime's execution precision.")
+    proposed = []
+    for value in values:
+        value = runtime.workspace._cast(spec, value)
+        runtime_value = float(torch.tensor(value, dtype=parameter.dtype).item())
+        if not math.isfinite(runtime_value):
+            raise ValueError("The proposed value exceeds the runtime's execution precision.")
+        proposed.append((value, runtime_value))
     owner = _linear_owner(runtime, parameter, torch)
     column = index[-1] if owner is not None else None
     forward = _forward(runtime, torch)
@@ -239,15 +256,28 @@ def verify(runtime, trace, tensor, indices, value, target_id, tokens=0):
         continuation = _greedy(runtime, forward, trace.token_ids[0], first, tokens) if tokens else None
         return distributions, continuation
 
-    try:
-        with _preserve_rng(), torch.no_grad(), torch.autocast(device_type=parameter.device.type, enabled=False):
-            before, old = measure(runtime_current)
-            with runtime._temporary_sparse(parameter, [index], [runtime_value]):
-                after, new = measure(runtime_value)
-    except (MemoryError, torch.OutOfMemoryError) as exc:
-        raise ValueError("Replay ran out of memory. Shorten the prompts or choose a smaller model.") from exc
-    trace.check()
+    before = None
+    for value, runtime_value in proposed:
+        trace.check()
+        runtime._assert_probe_hooks_absent()
+        if any(module.training for module in runtime.model.modules()):
+            raise ValueError("Replay requires the model to be in evaluation mode.")
+        try:
+            with _preserve_rng(), torch.no_grad(), torch.autocast(device_type=parameter.device.type, enabled=False):
+                if before is None:
+                    before, old = measure(runtime_current)
+                with runtime._temporary_sparse(parameter, [index], [runtime_value]):
+                    after, new = measure(runtime_value)
+        except (MemoryError, torch.OutOfMemoryError) as exc:
+            raise ValueError("Replay ran out of memory. Shorten the prompts or choose a smaller model.") from exc
+        trace.check()
+        yield _report(runtime, trace, tensor, index, current, value, runtime_current, runtime_value,
+                      target_id, before, after, old, new, tokens)
+        del after, new
 
+
+def _report(runtime, trace, tensor, index, current, value, runtime_current, runtime_value,
+            target_id, before, after, old, new, tokens):
     contexts = []
     for prompt, (pre, pre_probs), (post, post_probs) in zip(trace.prompts, before, after):
         log_change = post["target"]["log_probability"] - pre["target"]["log_probability"]

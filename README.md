@@ -31,6 +31,8 @@ On Windows PowerShell, use `.venv\Scripts\Activate.ps1` for activation. The UI s
 2. Drag the slider or enter `0.50` in **Trial value**. Check the winning token and its probability. **Compare text** generates paired continuations.
 3. Read **Where else does it matter?** before applying. **Apply 1 weight** changes this session. **Undo this edit** restores the previous value. Use **Export** to keep changes.
 
+Open **Enter comparison values** to test up to eight numbers such as `-1 -0.5 0 0.5 1`. **Download results** saves the prompts and measurements in JSON. Choose **Open trial** to review the file and run its selected value again without applying it.
+
 The link opens the workbench in English. The globe menu saves a language on this browser. **Automatic** follows the browser preference. Switching languages keeps your text and measured results intact.
 
 Open **Quick search** with `⌘K` or `Ctrl+K`. Enter a tool or tensor name, or paste `head.weight[13, 1]` in the demo to select that cell. Choose **Try in studio** to test it.
@@ -68,7 +70,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 The memory budget checks known buffers. Leave room for activations, temporary copies and the OS. CUDA and MPS require compatible local PyTorch installations. [Device and precision guide](docs/model-compatibility.md)
 
-**70 Transformers architectures** have small CPU execution fixtures. Examples include GPT-2, Llama, Qwen, Gemma, Mistral, DeepSeek, BLOOM, OLMo and Mamba. Fixtures check scores, generation, scalar editing and undo. Internal candidate search and output formulas depend on the actual layout. A full-size pretrained checkpoint can have additional requirements. [Model family matrix](docs/model-families.md) · [MoE expert navigation](docs/expert-workbench.md)
+**90 Transformers architectures** have small CPU execution fixtures. Examples include GPT-2, Llama, Qwen3.5, Qwen4, Gemma 4, Mistral, DeepSeek, BLOOM, OLMo and Mamba. Fixtures check scores, generation, scalar editing and undo. Internal candidate search and output formulas depend on the actual layout. A full-size pretrained checkpoint can have additional requirements. [Model family matrix](docs/model-families.md) · [MoE expert navigation](docs/expert-workbench.md)
 
 ## Convert quantized weights
 

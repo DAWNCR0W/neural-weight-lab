@@ -169,6 +169,8 @@ def test_interrupted_chunk_sync_discards_runtime_and_preserves_overlay(tmp_path,
         runtime.verify()
         edit = workspace.edit("embed.weight", [0, 0], 2.5, 0)
         patch = workspace.patch()["edits"]
+        # Exercise a forced full refresh despite a single pending edit.
+        runtime._loaded_revision = None
         original_iterator = workspace.iter_tensor_chunks
         if failure == "source_read":
             def broken(name, chunk_elements):
@@ -231,3 +233,123 @@ def test_chunked_legacy_masks_and_separately_stored_tied_aliases(tmp_path, monke
         workspace.undo()
         assert runtime.verify()["execution_check"]["status"] == "passed"
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("dtype", ["float16", "bfloat16", "float32", "float64"])
+def test_sparse_refresh_handles_replay_windows_history_and_signed_zero(tmp_path, monkeypatch, dtype):
+    torch = pytest.importorskip("torch")
+    from neural_weight_lab.runtime import ResearchRuntime
+
+    monkeypatch.setenv("NWL_DEVICE", "cpu")
+    path = tmp_path / "model"
+    create_runtime_fixture(path, dtype)
+    original = (path / "model.safetensors").read_bytes()
+    with TensorWorkspace(path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        model = runtime._ensure_model()
+        with runtime._temporary_sparse(model.mlp.weight, [(1, 2)], [99]):
+            assert model.mlp.weight[1, 2].item() == 99
+
+        def fail(*args, **kwargs):
+            pytest.fail("A verified single transaction must not reread the entire checkpoint")
+
+        monkeypatch.setattr(workspace, "iter_tensor_chunks", fail)
+
+        def verify():
+            assert runtime._ensure_model() is model
+            assert runtime._loaded_revision == workspace.revision
+            for name, parameter in model.state_dict().items():
+                expected = torch.from_numpy(workspace.read_tensor(name)).to(parameter.dtype)
+                assert torch.equal(parameter, expected)
+                assert torch.equal(parameter.signbit(), expected.signbit())
+
+        workspace.edit("embed.weight", [0, 0], -0.0)
+        assert not workspace.edit("embed.weight", [0, 0], -0.0)["changes"]
+        verify()
+        workspace.transform("mlp.weight", "add", 0.31415926535, row=1, col=3, rows=3, cols=7)
+        verify()
+        for action in (workspace.undo, workspace.undo, workspace.redo, workspace.redo, workspace.undo):
+            action()
+            verify()
+        changes = [{"tensor": name, "indices": [0, 0], "old_value": value, "new_value": 0.123456789}
+                   for name, value in (("mlp.weight", float(model.mlp.weight[0, 0].item())), ("embed.weight", -0.0))]
+        workspace.apply_changes(changes, workspace.revision)
+        assert not workspace.summary()["can_redo"]
+        verify()
+        workspace.undo()
+        verify()
+    assert (path / "model.safetensors").read_bytes() == original
+
+
+@pytest.mark.parametrize("case", ["gap", "limit", "untracked_change", "rebound", "forced"])
+def test_sparse_refresh_falls_back_to_full_source(tmp_path, monkeypatch, case):
+    torch = pytest.importorskip("torch")
+    from neural_weight_lab import runtime as runtime_module
+
+    monkeypatch.setenv("NWL_DEVICE", "cpu")
+    path = tmp_path / "model"
+    create_runtime_fixture(path, "float32")
+    with TensorWorkspace(path) as workspace:
+        runtime = runtime_module.ResearchRuntime(workspace)
+        model = runtime._ensure_model()
+        if case == "gap":
+            workspace.edit("mlp.weight", [0, 0], 0.1)
+        elif case == "limit":
+            monkeypatch.setattr(runtime_module, "MAX_SPARSE_SYNC_CELLS", 1)
+        elif case == "untracked_change":
+            with torch.no_grad():
+                model.mlp.weight.fill_(10.0)
+        elif case == "rebound":
+            model.mlp.weight = torch.nn.Parameter(torch.zeros_like(model.mlp.weight))
+        elif case == "forced":
+            runtime._loaded_revision = None
+        visited = []
+        stream = workspace.iter_tensor_chunks
+
+        def track(name, **kwargs):
+            visited.append(name)
+            yield from stream(name, **kwargs)
+
+        monkeypatch.setattr(workspace, "iter_tensor_chunks", track)
+        workspace.transform("embed.weight", "add", 1.0, rows=1, cols=2)
+        runtime._ensure_model()
+        assert set(visited) == set(workspace._specs)
+        for name, parameter in model.state_dict().items():
+            assert torch.equal(parameter, torch.from_numpy(workspace.read_tensor(name)))
+
+
+@pytest.mark.parametrize("failure", ["cancel", "revision", "source"])
+def test_interrupted_sparse_sync_invalidates_partially_updated_model(tmp_path, monkeypatch, failure):
+    pytest.importorskip("torch")
+    from neural_weight_lab.runtime import ResearchRuntime
+
+    monkeypatch.setenv("NWL_DEVICE", "cpu")
+    path = tmp_path / "model"
+    create_runtime_fixture(path, "float32")
+    with TensorWorkspace(path) as workspace:
+        runtime = ResearchRuntime(workspace)
+        model = runtime._ensure_model()
+        workspace.edit("embed.weight", [0, 0], -2)
+        triggered = False
+
+        def interrupt():
+            nonlocal triggered
+            if model.embed.weight[0, 0].item() != -2 or triggered:
+                return
+            triggered = True
+            if failure == "cancel":
+                raise RuntimeError("cancel sparse synchronization")
+            if failure == "revision":
+                workspace.edit("mlp.weight", [0, 0], 2)
+            if failure == "source":
+                source = path / "model.safetensors"
+                modified = source.stat().st_mtime_ns + 10_000_000_000
+                os.utime(source, ns=(modified, modified))
+
+        with pytest.raises((RuntimeError, ValueError), match="cancel sparse|revision changed|changed on disk"):
+            runtime._ensure_model(cancel_check=interrupt)
+        assert triggered
+        assert runtime.model is None and runtime._loaded_revision is None and runtime._params == {}
+        if failure != "source":
+            assert runtime._ensure_model().embed.weight[0, 0].item() == -2
+            assert runtime._loaded_revision == workspace.revision

@@ -94,9 +94,18 @@ matched examples to test whether an explanation predicts a new observation.
   The local signal at a position and the effect of changing a shared parameter
   throughout the network are different measurements.
 - **Compare values** runs a small grid including zero, the original active
-  value, a negative value, and the trial. It collapses identical stored
-  values. Select a measured point to load its evidence without another pass.
-  **Compare text** runs up to eight greedy steps on the main prompt. Check
+  value, a negative value and the trial. For your own grid, open **Enter
+  comparison values**, type up to eight space-separated numbers such as
+  `-1 -0.5 0 0.25 0.5` and press Enter. Values that round to the same stored
+  number share a row. Each prompt runs once at the current weight, then
+  once per distinct replacement. Stop between values to keep the finished
+  rows. Choose any row to review its evidence without another forward.
+  The vertical mark shows the starting target probability. **Max TV** is
+  the largest total variation distance on the other prompts, expressed as
+  a percentage. It is half the sum of absolute probability changes over
+  the vocabulary. A top answer can stay the same while this value grows.
+  There is no control statistic when only the main prompt is provided.
+- **Compare text** runs up to eight greedy steps on the main prompt. Check
   the first differing token and any repetition even when the first token
   changed as intended. The JSON download includes stop reasons and token IDs.
 - **Test eight more contexts** uses fixed examples and sorts by total
@@ -107,7 +116,9 @@ matched examples to test whether an explanation predicts a new observation.
   is labeled `pp`. A move from 10% to 25% is +15 pp.
 - **Keep in this tab** retains the last 24 pinned trials for the open model
   until refresh. Reopening remeasures the value against the current revision.
-  Download JSON to retain a record. Use **Export** to keep a separate model.
+  **Download results** saves the prompts, weight, target, measurements
+  and any sweep, continuation or extra probes as JSON. Keep the file private
+  if the prompts are private. Use **Export** to keep a separate model.
   Preview, comparison and generation leave the workspace patch untouched.
 
 Every applied value is checked using actual before/after forwards on the
@@ -147,3 +158,82 @@ The earlier internal-weight example is still available in Korean through
 `/#studio-ko-example`. It tests `model.layers.27.mlp.down_proj.weight[752, 6305]`
 on three greetings and a math control. On other models, `#studio-example`
 runs the arithmetic example. No automatic example commits an edit.
+
+## Open a recorded trial
+
+Choose **Open trial** and select a Weight Studio JSON file of up to 8 MiB.
+Downloads from v0.10 and the five JSON examples in the release archive also
+work. Review the prompt text, token ID, model name, tensor coordinate and
+value. New files also record the compute dtype and device. If either
+differs, Studio shows the difference before replay and alongside the result.
+The five archived examples carry the precision policy (`reference`), while
+v0.10 Studio downloads carry the dtype and may omit the device. Studio
+compares only available settings. Cancel returns to the previous draft
+without running the model.
+
+**Test on** runs the selected value on the open checkpoint and current
+revision. It keeps spaces in the one-line prompts, checks the text for the
+saved token ID and obtains a fresh preview. Old sessions and edit approvals
+are never restored. Compare the number of matching top token IDs and the
+largest difference in target probability over the before and after predictions.
+Repeated sweeps, continuations and additional probes are optional, separate
+actions. Applying a change still requires **Apply 1 weight**.
+
+Names and matching predictions cannot establish file identity. The five
+published examples provide a separate check of the recorded local files.
+
+## Re-run the five recorded examples
+
+Use Python 3.11 or 3.12 with the research extra installed from this checkout
+or the source distribution. Supply an existing local Qwen2.5-1.5B directory.
+The following example assumes the machine has room for a reference CPU run
+with 1,543,714,304 parameters. The memory budget covers known buffers. Leave
+additional space for activations, loading and the operating system.
+
+```sh
+NWL_MAX_RUNTIME_PARAMETERS=1600000000 NWL_MEMORY_BUDGET_MB=15000 \
+  python scripts/verify_workbench_examples.py --model models/Qwen2.5-1.5B
+```
+
+The command uses four CPU threads by default and never downloads a model.
+It checks SHA-256 for `config.json`, `model.safetensors` and `tokenizer.json`
+before and after replay. It checks both the current and replacement weights,
+the top and selected token IDs and texts, and their probabilities on all 20
+inputs. The absolute probability tolerance is `1e-5`. A mismatch exits nonzero.
+These checks do not cover unlisted files, other models, GPU numerics or
+general model quality.
+
+## When the top token changes across devices
+
+For the [recorded English example](evidence/qwen-week.json), the prompt is
+`1 week = ` with a trailing space. Change `model.embed_tokens.weight[23,222]`
+from `0.052978515625` to `0.51171875`. The following measurements use the same
+Qwen2.5-1.5B files with PyTorch 2.16.0 and Transformers 5.27.1.
+
+| Execution | Probability of `8` before | After | Top token before and after |
+| --- | ---: | ---: | --- |
+| CPU, reference FP32 | 0.8481% | 37.7697% | `7` to `8` |
+| CPU, native BF16 | 0.8195% | 31.0876% | `7` to `7` |
+| Apple GPU, reference FP32 | 0.8481% | 37.7708% | `7` to `8` |
+| Apple GPU, native BF16 | 0.8994% | 35.9590% | `7` to `7` |
+
+The top token on all three comparison inputs stayed the same in each run.
+The target probability rose in every run. Close scores can still change
+order when the precision or kernels change. Use the recorded CPU settings
+to check the published numbers.
+
+To measure these differences, run a separate comparison on a machine with
+enough memory. Choose `cpu`, `mps` or `cuda` and `reference` or `native`.
+
+```sh
+NWL_MAX_RUNTIME_PARAMETERS=1600000000 NWL_MEMORY_BUDGET_MB=15000 \
+  python scripts/verify_workbench_examples.py --model models/Qwen2.5-1.5B \
+    --compare-device mps --precision native
+```
+
+The comparison reports `compared`, the actual device and dtype, each
+changed top token ID and the largest difference in the probability of
+the same target token. Prompt numbers start at 1. A changed winner is an
+observation. File hashes, target identity, coordinates, stored values,
+finite probabilities and restoration still have to match the checks.
+Only the default CPU reference command can report `passed`.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-export async function checkStudio({ $, api, click, input, idle, waitUntil, studioResponses }) {
+export async function checkStudio({ $, api, click, input, idle, waitUntil, studioResponses, window }) {
   const baseline = await api('/state');
   const initial = await api('/patch');
   assert.equal(baseline.runtime.demo, true, 'The offline checkpoint is open');
@@ -110,12 +111,32 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
 
   click('#ws-sweep');
   await waitUntil(() => $('[data-ws=point]') && !$('#ws-controls').disabled, 'Value comparison finished');
+  const measured=studioResponses.at(-1);
+  assert.equal(measured.path, '/api/studio/sweep');
+  assert.equal(measured.result.length,measured.result[0].total);
+  assert.ok(measured.result.length>=4);
+  assert.ok($('.ws-rate .ws-start'));
   const point = $('[data-ws=point]');
   const requests = studioResponses.length;
   click('[data-ws=point]');
   assert.equal(studioResponses.length, requests, 'Selecting a measured point needs no new forward pass');
   assert.equal(Number($('#ws-value').value), Number(point.title));
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'The value sweep leaves the overlay untouched');
+
+  $('[data-disclosure=studio-values]').open=true;
+  input('#ws-numbers','0 nonsense 1');
+  click('#ws-custom button');
+  assert.equal($('#ws-numbers').getAttribute('aria-invalid'),'true');
+  assert.equal(studioResponses.length,requests);
+  input('#ws-numbers','0.25 -1e-1 0 0.250000000001');
+  click('#ws-custom button');
+  await waitUntil(()=>studioResponses.length>requests && !$('#ws-controls').disabled,'Custom measurements complete');
+  const custom=studioResponses.at(-1);
+  assert.equal(custom.path,'/api/studio/sweep');
+  assert.deepEqual(custom.result.map(item=>item.report.value),[Math.fround(-0.1),0,0.25]);
+  assert.ok(custom.result.every(item=>item.total===3));
+  assert.equal($('#ws-numbers').value,'0.25 -1e-1 0 0.250000000001');
+  assert.deepEqual((await api('/patch')).edits, initial.edits);
 
   input('#ws-prompt', 'hello ');
   assert.notEqual($('#ws-apply')?.disabled, false, 'A changed prompt cannot reuse an approved proposal');
@@ -135,4 +156,75 @@ export async function checkStudio({ $, api, click, input, idle, waitUntil, studi
   assert.equal(manual.report.contexts[0].prompt, 'hello ');
   assert.equal(manual.report.contexts[0].after.target.token, 'w');
   assert.deepEqual((await api('/patch')).edits, initial.edits, 'Internal and manual checks leave the overlay untouched');
+
+  const trials=window.NWLStudioTrials;
+  for(const suffix of ['', '-ko', '-es', '-ja', '-zh-CN']) {
+    const file=new URL('../../docs/evidence/qwen-week'+suffix+'.json',import.meta.url);
+    const sample=JSON.parse(await readFile(file,'utf8'));
+    const trial=trials.parse(sample);
+    assert.equal(trial.prompts[0],sample.contexts[0].prompt);
+    assert.equal(trial.prompts.length,4);
+    assert.equal(trial.report.target_id,23);
+    assert.equal(trials.settings(trial,baseline.runtime).changed,false);
+    assert.equal(trials.settings(trial,{...baseline.runtime,execution_precision:'native'}).changed,true);
+    assert.equal(trials.compare(trial,sample).matching,8);
+  }
+  const fileData={...manual,model:'<b>older model</b>',execution_dtype:'float32',
+    prompts:manual.report.contexts.map(row=>row.prompt),target:'w',session_id:'expired',trace_id:'expired'};
+  const parsed=trials.parse(fileData);
+  assert.equal(parsed.preview,undefined);
+  assert.equal(parsed.session_id,undefined);
+  assert.equal(parsed.trace_id,undefined);
+  assert.equal(trials.settings(parsed,baseline.runtime).changed,false);
+  assert.equal(trials.settings({...parsed,device:'mps'},baseline.runtime).changed,true);
+  const metal={...baseline.runtime,compatibility:{device:'mps:0'}};
+  assert.equal(trials.settings({...parsed,device:'mps'},metal).changed,false);
+  assert.equal(trials.settings({...parsed,device:'cpu'},metal).changed,true);
+  assert.throws(()=>trials.parse({...fileData,device:[]}));
+  assert.throws(()=>trials.parse({...fileData,device:'test\nvalue'}));
+  assert.equal(trials.compare(parsed,manual.report).maxDifference,0);
+  for(const change of [{indices:[-1]}, {indices:[1.1]}, {value:Infinity}, {target_id:1.5},
+    {contexts:[]}, {tensor:'a\nb'}, {current:null}]) {
+    assert.throws(()=>trials.parse({...fileData,report:{...manual.report,...change}}));
+  }
+  assert.throws(()=>trials.parse({...fileData,schema:'unsupported'}));
+  assert.throws(()=>trials.parse({...fileData,prompts:['different']}));
+  const openFile=async (content,selector) => {
+    const input=$('#ws-file');
+    Object.defineProperty(input,'files',{configurable:true,value:[new window.File(
+      [JSON.stringify(content)],'previous.json',{type:'application/json'})]});
+    input.dispatchEvent(new window.Event('change',{bubbles:true}));
+    await waitUntil(()=>$(selector),'Trial file review or validation');
+  };
+  const beforeOpen=studioResponses.length;
+  await openFile({invalid:true},'#ws-file-error');
+  await openFile(fileData,'#ws-run-file');
+  assert.ok($('#ws-controls').disabled);
+  assert.equal(studioResponses.length,beforeOpen,'Opening JSON never starts inference');
+  assert.equal($('.ws-file-review li').textContent,'hello ');
+  assert.equal($('.ws-file-review b'),null,'A saved model label is plain text');
+  assert.equal($('.ws-file-review .ws-execution'),null,'v0.10 files can omit the device');
+  click('[data-ws=close-file]');
+  await openFile({...fileData,execution_dtype:'bfloat16',device:'mps'},'#ws-run-file');
+  assert.match($('.ws-execution').textContent,/bfloat16 .* mps.*float32 .* cpu/);
+  click('[data-ws=close-file]');
+  assert.equal($('#ws-prompt').value,'hello ');
+  assert.equal(studioResponses.length,beforeOpen);
+  const mismatch=structuredClone(fileData);
+  for (const row of mismatch.report.contexts) {
+    row.before.target.token=row.after.target.token='different-token';
+  }
+  await openFile(mismatch,'#ws-run-file');
+  click('#ws-run-file');
+  await waitUntil(()=>$('#ws-status [role=alert]'),'A token mismatch stops replay');
+  assert.equal(studioResponses.length,beforeOpen+1);
+  assert.ok(!$('#ws-apply'));
+  await openFile({...fileData,schema:trials.schema},'#ws-run-file');
+  click('#ws-run-file');
+  await waitUntil(()=>$('.ws-replay') && !$('#ws-controls').disabled,'Stored value remeasured');
+  assert.ok(!$('.ws-replay .ws-warning'));
+  assert.deepEqual(studioResponses.slice(-3).map(r=>r.path),['/api/studio/trace','/api/studio/inspect','/api/studio/check']);
+  assert.equal(studioResponses.at(-1).result.report.contexts[0].prompt,'hello ');
+  assert.equal(studioResponses.at(-1).result.report.value,manual.report.value);
+  assert.deepEqual((await api('/patch')).edits, initial.edits, 'Opening and replaying a saved trial do not commit it');
 }

@@ -31,6 +31,8 @@ nwl serve
 2. 拖动滑块，或在 **试验值** 中输入 `0.50`。查看排名第一的词元及其概率。点击 **对比续写文本**，生成修改前后的两段续写。
 3. 应用修改前，查看 **还有哪些输入受影响？**。点击 **应用一个权重**，将改动应用到当前会话。**撤销此修改** 可恢复原值。要保留修改，请用 **导出**。
 
+打开**输入要比较的值**，输入 `-1 -0.5 0 0.5 1` 这样的数字，最多可比较 8 个值。**下载结果**会将输入和测量结果保存为 JSON。选择**打开试验**即可查看文件并重新测量选定的值，不会将其应用到模型。
+
 上面的链接会打开简体中文界面。顶部地球图标菜单会将你选择的语言保存在浏览器中。选择 **自动** 可跟随浏览器的语言设置。切换语言时，你输入的文本和测量结果都会保留。
 
 按 `⌘K` 或 `Ctrl+K` 打开 **快速搜索**，输入工具或张量名称。在演示模型中，粘贴 `head.weight[13, 1]` 并按 Enter 即可选中对应的单元格。点击 **在工作台中试验** 即可尝试修改该值。
@@ -68,7 +70,7 @@ nwl serve --models-dir models --device cpu --execution-dtype reference --max-run
 
 内存预算会检查已知的缓冲区。请为激活值、临时副本和操作系统留出空间。使用 CUDA 和 MPS 需要在本机安装兼容的 PyTorch。[设备与精度指南](docs/model-compatibility.md)
 
-**70 种 Transformers 架构**配有用于 CPU 实测的小型测试模型，包括 GPT-2、Llama、Qwen、Gemma、Mistral、DeepSeek、BLOOM、OLMo 和 Mamba。测试覆盖评分、生成、单个标量的修改和撤销。模型内部的候选权重搜索和输出计算公式取决于实际布局。完整的预训练检查点可能有额外要求。[模型架构支持表](docs/model-families.md) · [MoE 专家浏览](docs/expert-workbench.md)
+**90 种 Transformers 架构**配有用于 CPU 实测的小型测试模型，包括 GPT-2、Llama、Qwen3.5、Qwen4、Gemma 4、Mistral、DeepSeek、BLOOM、OLMo 和 Mamba。测试覆盖评分、生成、单个标量的修改和撤销。模型内部的候选权重搜索和输出计算公式取决于实际布局。完整的预训练检查点可能有额外要求。[模型架构支持表](docs/model-families.md) · [MoE 专家浏览](docs/expert-workbench.md)
 
 ## 转换量化权重
 

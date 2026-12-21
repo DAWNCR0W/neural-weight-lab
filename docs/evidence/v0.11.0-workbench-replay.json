@@ -1,0 +1,523 @@
+{
+  "date": "2026-12-21",
+  "scope": "Local engineering observations on one Apple silicon host. The CPU reference alone is checked against the published tolerance.",
+  "environment": {
+    "python": "3.12.16",
+    "system": "macOS",
+    "os_version": "27.2.1",
+    "architecture": "arm64"
+  },
+  "model": "Qwen2.5-1.5B",
+  "checkpoint_sha256": {
+    "config.json": "0e8c8aa86468aba09c9d32157ff4bc2301c7e6c50e4398960425b2ea71e66f77",
+    "model.safetensors": "a961db72e75d52b18e6b0c9d379e51a26973b233385e0e127fdda7d648aec796",
+    "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539"
+  },
+  "source_sha256": {
+    "scripts/verify_workbench_examples.py": "fdcc728b82f3cff1322a5d84a74bdd83ab5bbec3fff46d43323c31cd5049cab6",
+    "scripts/package_workbench_evidence.py": "e0154eec54051b0b00e5027f7a5d3ebd33afa4c21dd42a3b8518c144ab0748bb",
+    "neural_weight_lab/runtime.py": "19f58908879363372f2c042ea6180d6f934380f4a72815c7baac95f16290ad40",
+    "neural_weight_lab/tensors.py": "3060931ea6b9fa0a1e01a4abca6574df1b2dcffc7a7b0042df7263a36405c93a",
+    "neural_weight_lab/studio_replay.py": "46172d1f4bdb0f6c612b02e9555be28c72f6f04a889430d0582d043698633870",
+    "neural_weight_lab/studio_readout.py": "88856c0f806fc681cc6ca6049d6ed1cc1bd709ba635d895f009fab9a05441a59",
+    "neural_weight_lab/influence_probe.py": "1a011cd1b62156ddad139efdeb2a58519daa256802c74c7231959385a60c5e81",
+    "neural_weight_lab/native_bindings.py": "198302da883e62f665853dda5a5272fed7b95eb9743308eaf40dd4e27f7f79d8",
+    "neural_weight_lab/compatibility.py": "ab01873060d96914946e52c9e983fde8f6cc665c9b6759a13b23885611feec8b"
+  },
+  "replays": [
+    {
+      "status": "passed",
+      "absolute_probability_tolerance": 1e-05,
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "device": "cpu",
+      "threads": 4,
+      "execution_precision": "reference",
+      "compute_dtype": "float32",
+      "verified_before_and_after": [
+        "config.json",
+        "model.safetensors",
+        "tokenizer.json"
+      ],
+      "trials": [
+        {
+          "locale": "en",
+          "prompts": 4,
+          "max_probability_difference": 0.0
+        },
+        {
+          "locale": "ko",
+          "prompts": 4,
+          "max_probability_difference": 0.0
+        },
+        {
+          "locale": "ja",
+          "prompts": 4,
+          "max_probability_difference": 1.3050874818065772e-06
+        },
+        {
+          "locale": "zh-CN",
+          "prompts": 4,
+          "max_probability_difference": 0.0
+        },
+        {
+          "locale": "es",
+          "prompts": 4,
+          "max_probability_difference": 0.0
+        }
+      ]
+    },
+    {
+      "status": "compared",
+      "reference_device": "cpu",
+      "reference_precision": "reference",
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "device": "mps:0",
+      "threads": 4,
+      "execution_precision": "reference",
+      "compute_dtype": "float32",
+      "verified_before_and_after": [
+        "config.json",
+        "model.safetensors",
+        "tokenizer.json"
+      ],
+      "trials": [
+        {
+          "locale": "en",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 1.1850579920591464e-05,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.008480808929354391
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.3777083657826857
+            }
+          }
+        },
+        {
+          "locale": "ko",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 4.662406396849228e-06,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.01803380414524987
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.2339720157514459
+            }
+          }
+        },
+        {
+          "locale": "ja",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 9.029471176638659e-05,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.009576664047247496
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.25484736393181706
+            }
+          }
+        },
+        {
+          "locale": "zh-CN",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 1.3790986641532e-05,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.028902637793633633
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.3679500399010531
+            }
+          }
+        },
+        {
+          "locale": "es",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 1.0125267331517751e-05,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.008255017605283924
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.42226777311469543
+            }
+          }
+        }
+      ]
+    },
+    {
+      "status": "compared",
+      "reference_device": "cpu",
+      "reference_precision": "reference",
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "device": "cpu",
+      "threads": 4,
+      "execution_precision": "native",
+      "compute_dtype": "bfloat16",
+      "verified_before_and_after": [
+        "config.json",
+        "model.safetensors",
+        "tokenizer.json"
+      ],
+      "trials": [
+        {
+          "locale": "en",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.06682087539615733,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.008194784736210544
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.31087563980660776
+            }
+          }
+        },
+        {
+          "locale": "ko",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.023746244074879408,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.016892353179106024
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.2448339232806084
+            }
+          }
+        },
+        {
+          "locale": "ja",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.018898904847310133,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.00988142608235977
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.24839926283577612
+            }
+          }
+        },
+        {
+          "locale": "zh-CN",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 0.03562322255901018,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.0325921906085263
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.4035855261981644
+            }
+          }
+        },
+        {
+          "locale": "es",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.008016897015452773,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.008823609021161794
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.41424075083191114
+            }
+          }
+        }
+      ]
+    },
+    {
+      "status": "compared",
+      "reference_device": "cpu",
+      "reference_precision": "reference",
+      "torch": "2.16.0",
+      "transformers": "5.27.1",
+      "device": "mps:0",
+      "threads": 4,
+      "execution_precision": "native",
+      "compute_dtype": "bfloat16",
+      "verified_before_and_after": [
+        "config.json",
+        "model.safetensors",
+        "tokenizer.json"
+      ],
+      "trials": [
+        {
+          "locale": "en",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.01810622235902537,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.008994178882531173
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.3595902928437397
+            }
+          }
+        },
+        {
+          "locale": "ko",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.022854235856020172,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.016820433672596884
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.21111836582900634
+            }
+          }
+        },
+        {
+          "locale": "ja",
+          "prompts": 4,
+          "different_top_tokens": [
+            {
+              "prompt_number": 1,
+              "stage": "after",
+              "recorded_token_id": 23,
+              "observed_token_id": 22
+            }
+          ],
+          "max_target_probability_difference": 0.01851360646776748,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.010013124378743347
+            },
+            "after": {
+              "top_token_id": 22,
+              "target_probability": 0.2509043260256603
+            }
+          }
+        },
+        {
+          "locale": "zh-CN",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 0.01649829789562607,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.030158740187434956
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.3844606015347803
+            }
+          }
+        },
+        {
+          "locale": "es",
+          "prompts": 4,
+          "different_top_tokens": [],
+          "max_target_probability_difference": 0.021053900046418828,
+          "first_prompt": {
+            "before": {
+              "top_token_id": 22,
+              "target_probability": 0.00876892933351153
+            },
+            "after": {
+              "top_token_id": 23,
+              "target_probability": 0.44331154789378274
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "synchronization": {
+    "mode": "cpu",
+    "unit": "milliseconds",
+    "threads": 4,
+    "actions": [
+      "edit",
+      "undo",
+      "redo",
+      "undo"
+    ],
+    "measured_cycles_per_mode": 6,
+    "warmup_cycles_per_mode": 1,
+    "streamed_values_per_action": {
+      "full": 1543714304,
+      "incremental": 0
+    },
+    "median": {
+      "full": [
+        417.0294,
+        421.3147,
+        413.2499,
+        413.2505
+      ],
+      "incremental": [
+        2.1248,
+        1.9531,
+        1.9261,
+        1.8763
+      ]
+    },
+    "samples": {
+      "full": [
+        [
+          415.2799,
+          411.3251,
+          404.4016,
+          405.046
+        ],
+        [
+          418.7789,
+          414.2092,
+          416.4776,
+          419.635
+        ],
+        [
+          414.0324,
+          417.3288,
+          410.0221,
+          406.866
+        ],
+        [
+          407.2827,
+          436.2393,
+          393.0033,
+          430.0577
+        ],
+        [
+          435.3707,
+          425.3005,
+          432.7607,
+          430.3587
+        ],
+        [
+          570.5652,
+          443.6909,
+          470.9713,
+          395.4649
+        ]
+      ],
+      "incremental": [
+        [
+          2.101,
+          2.136,
+          1.8994,
+          1.862
+        ],
+        [
+          2.1486,
+          1.9997,
+          2.032,
+          1.9715
+        ],
+        [
+          1.8865,
+          1.8555,
+          1.7733,
+          1.826
+        ],
+        [
+          2.1553,
+          1.9066,
+          2.0203,
+          2.2835
+        ],
+        [
+          2.3646,
+          2.2218,
+          1.9527,
+          1.8906
+        ],
+        [
+          1.9852,
+          1.8552,
+          1.7854,
+          1.7542
+        ]
+      ]
+    }
+  }
+}

@@ -286,7 +286,7 @@ def test_native_chat_job_uses_frozen_template_input(tmp_path):
         first = result["prompt_manifest"]["examples"][0]
         ids = runtime.tokenizer.apply_chat_template(
             [{"role": "system", "content": "plain"}, {"role": "user", "content": "blue"}],
-            tokenize=True, add_generation_prompt=True,
+            tokenize=True, return_dict=False, add_generation_prompt=True,
         )
         assert first["input_ids"] == ids
         assert result["examples"] == [

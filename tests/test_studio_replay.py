@@ -157,3 +157,79 @@ def test_replay_measures_tied_input_row_when_prompt_uses_the_token(tmp_path):
         for context in result["contexts"]:
             assert context["tv_distance"] > 0.0
         assert workspace.revision == 0
+
+
+def test_sweep_never_yields_with_an_intervention_and_stops_on_revision_change(runtime):
+    from neural_weight_lab.studio_replay import verify_many
+
+    trace = _trace(runtime, ("hello ", "world"))
+    original = runtime.model.mlp.weight.clone()
+    before = torch.random.get_rng_state()
+    steps = verify_many(runtime, trace, "mlp.weight", [0, 0], [-1.0, 0.0, 1.0], 1)
+    next(steps)
+    assert torch.equal(runtime.model.mlp.weight, original)
+    assert torch.equal(before, torch.random.get_rng_state())
+    assert torch.is_grad_enabled() and not runtime.model.mlp._forward_pre_hooks
+    runtime.workspace.edit("mlp.weight", [0, 0], 0.5)
+    with pytest.raises(ValueError, match="Stale"):
+        next(steps)
+    assert torch.equal(runtime.model.mlp.weight, original)
+
+
+@pytest.mark.parametrize("device", [
+    "cpu",
+    pytest.param("mps", marks=pytest.mark.skipif(not torch.backends.mps.is_available(), reason="Apple GPU required")),
+])
+def test_transfer_before_float64_for_studio_influence_and_exact_replay(demo, monkeypatch, device):
+    """Exercise the Metal failure on hardware and guard the transfer order on CPU."""
+    from neural_weight_lab.exact_replay import ReplayEvaluator
+    from neural_weight_lab.influence_probe import _forward, _observe
+    from neural_weight_lab.studio_inner import discover_inner
+    from neural_weight_lab.studio_readout import capture
+    from neural_weight_lab.studio_replay import verify_many
+
+    monkeypatch.setenv("NWL_DEVICE", device)
+    monkeypatch.setenv("NWL_EXECUTION_DTYPE", "reference")
+    transfer = torch.Tensor.to
+
+    def guarded(tensor, *args, **kwargs):
+        if kwargs.get("device") == "cpu" and kwargs.get("dtype") == torch.float64:
+            pytest.fail("A combined transfer and double cast may attempt float64 on Metal")
+        return transfer(tensor, *args, **kwargs)
+
+    with TensorWorkspace(demo) as workspace:
+        runtime = ResearchRuntime(workspace)
+        runtime.verify()
+        assert runtime._device.type == device
+        monkeypatch.setattr(torch.Tensor, "to", guarded)
+        prompts = ["1+1=2, 2 + 2 = ", "3 + 3 = "]
+        trace = capture(runtime, prompts)
+        options = trace.options(target="6")
+        target = options["selected"]["token_id"]
+        candidate = options["candidates"][0]
+        name, index = candidate["tensor"], candidate["indices"]
+        original = runtime._params[name].detach().cpu().clone()
+        rows = list(verify_many(runtime, trace, name, index, [0.5, -0.25], target, tokens=2))
+        assert len(rows) == 2 and all(len(row["contexts"]) == 2 for row in rows)
+        assert torch.equal(original, runtime._params[name].detach().cpu())
+        assert discover_inner(runtime, trace, target, layer=0)["tested"] > 0
+        prompt = list(trace.token_ids[0])
+        with torch.no_grad():
+            observed, probabilities = _observe(runtime, _forward(runtime, torch), torch, prompt,
+                                               [target], 0, None, precise_score=True)
+        assert probabilities.device.type == "cpu"
+        assert observed["score"] == pytest.approx(rows[0]["contexts"][0]["before"]["target"]["log_probability"])
+        evaluator = ReplayEvaluator(runtime, prompt, [target])
+        try:
+            scores, method = evaluator.evaluate(name, 0, 3)
+            assert method == "full" and np.isfinite(scores).all()
+            assert evaluator.baseline_score == pytest.approx(observed["score"])
+        finally:
+            evaluator.close()
+        workspace.edit(name, index, 0.5)
+        after = capture(runtime, prompts).options(target_id=target)
+        assert after["selected"]["probability"] == pytest.approx(rows[0]["contexts"][0]["after"]["target"]["probability"])
+        workspace.undo()
+        restored = capture(runtime, prompts)
+        assert torch.equal(original, runtime._params[name].detach().cpu())
+        assert all(np.array_equal(a, b) for a, b in zip(trace.logits, restored.logits, strict=True))

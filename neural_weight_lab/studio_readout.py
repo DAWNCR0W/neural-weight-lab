@@ -83,9 +83,10 @@ def _read_prompt(runtime, torch, forward, head, ids):
     if len(records) == 1:
         hidden, raw = records[0]
         if torch.equal(raw.to(logits.dtype), logits) and torch.isfinite(hidden).all():
-            activation = hidden.to(device="cpu", dtype=torch.float64).numpy()
+            # On Metal a combined transfer and cast can try float64 on the GPU.
+            activation = hidden.cpu().double().numpy()
             activation.setflags(write=False)
-    vector = logits.to(device="cpu", dtype=torch.float64).numpy()
+    vector = logits.cpu().double().numpy()
     if vector.ndim != 1 or vector.size < 2:
         raise ValueError("Expected causal next-token logits with at least two vocabulary entries.")
     vector.setflags(write=False)
@@ -94,6 +95,16 @@ def _read_prompt(runtime, torch, forward, head, ids):
 
 def _winner(logit, token_id, other_logit, other_id):
     return logit > other_logit or (logit == other_logit and token_id < other_id)
+
+
+def _top_indices(values, limit):
+    """Top finite scores in descending order, with ties resolved by token ID."""
+    if len(values) <= limit:
+        return np.argsort(-values, kind="stable")
+    cutoff = np.partition(values, len(values) - limit)[-limit]
+    higher = np.flatnonzero(values > cutoff)
+    tied = np.flatnonzero(values == cutoff)[:limit - len(higher)]
+    return np.concatenate((higher[np.argsort(-values[higher], kind="stable")], tied))
 
 
 def _sum_without(values, target):
@@ -164,7 +175,7 @@ class Trace:
         if type(target_id) is not int or not 0 <= target_id < len(values):
             raise ValueError("Target token ID is out of range.")
         logit = float(values[target_id])
-        ranking = np.argsort(-values, kind="stable")[:OTHER_COUNT + 1]
+        ranking = _top_indices(values, OTHER_COUNT + 1)
         other_ids = [index for index in ranking if index != target_id][:OTHER_COUNT]
         logsumexp_other = _sum_without(values, target_id)
         rank = 1 + int(np.count_nonzero(values > logit) + np.count_nonzero(values[:target_id] == logit))
@@ -234,7 +245,7 @@ class Trace:
         if self.tensor is None or self.activations[0] is None:
             return []
         parameter = self.runtime._params[self.tensor]
-        current = parameter[target_id].detach().to(device="cpu", dtype=_torch().float64).numpy()
+        current = parameter[target_id].detach().cpu().double().numpy()
         activation = self.activations[0]
         contributions = current * activation
         if not np.isfinite(contributions).all():
@@ -298,7 +309,7 @@ class Trace:
         self.check()
         target_id, remainder = self.resolve_target(target_id, target)
         primary = self.logits[0]
-        leading = np.argsort(-primary, kind="stable")[:CHOICE_COUNT]
+        leading = _top_indices(primary, CHOICE_COUNT)
         logsumexp = float(np.logaddexp.reduce(primary))
         choices = [
             {**self._token(index, primary[index]), "rank": rank,

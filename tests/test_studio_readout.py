@@ -58,7 +58,10 @@ def test_demo_output_edit_predicts_independent_forward_and_restores_weights(demo
             direct = _last(demo, trace.token_ids[i])
             shifted = row["logit"] + row["activation"] * (requested - candidate["value"])
             probability = math.exp(-np.logaddexp(0, row["logsumexp_other"] - shifted))
-            assert shifted == pytest.approx(direct[token].item(), abs=4e-6)
+            # Independent FP32 dot products can accumulate in a different
+            # order on ARM and x86. Bound the error by five baseline ULPs.
+            ulp = abs(float(np.spacing(np.float32(row["logit"]))))
+            assert shifted == pytest.approx(direct[token].item(), abs=max(4e-6, 5 * ulp))
             assert probability == pytest.approx(direct.softmax(-1)[token].item(), abs=1e-6)
             if i > 0:
                 side_effects += (direct.argmax().item() == token) != (row["rank"] == 1)
@@ -194,3 +197,14 @@ def test_suggestions_surface_a_bounded_low_spillover_alternative(demo, monkeypat
     assert [candidate["indices"][1] for candidate in selected[:3]] == [2, 0, 1]
     assert selected[0]["priority"] == "small_change"
     assert all(candidate["priority"] != "low_spillover" for candidate in selected)
+
+
+def test_partial_ranking_matches_stable_sort_on_boundary_ties():
+    from neural_weight_lab.studio_readout import _top_indices
+
+    rng = np.random.default_rng(42)
+    for n in (2, 8, 13, 151936):
+        for values in (np.zeros(n), rng.integers(-3, 4, size=n).astype(float), rng.standard_normal(n)):
+            expected = np.argsort(-values, kind="stable")
+            for k in (1, 5, 6, 8):
+                assert np.array_equal(_top_indices(values, k), expected[:k])
