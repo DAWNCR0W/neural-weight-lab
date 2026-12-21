@@ -637,6 +637,9 @@ window.NWLStudio = function ({api, streamApi, state, esc, icon, render, toast, a
     if (current===s && state.tab==='studio') {
       const focus = document.activeElement?.id;
       render();
+      // HTML parsing removes an initial newline immediately after a textarea tag.
+      const controls=$('comparisons');
+      if(controls && controls.value!==s.comparisons)controls.value=s.comparisons;
       if(focus?.startsWith('ws-')) document.getElementById(focus)?.focus({preventScroll:true});
     }
   }
