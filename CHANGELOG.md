@@ -2,6 +2,10 @@
 
 ## 0.11.0.dev0 — Unreleased
 
+- Verify all four GitHub assets after publication. Check the tag, commit,
+  sizes and digests against the tested build and recheck the downloaded
+  checksum manifest. Include the verification commands in the source archive.
+
 - Reopen a downloaded trial or a measured example, review the inputs and
   compare fresh measurements with the recorded predictions. New downloads
   omit transient session, trace and edit-preview identifiers.

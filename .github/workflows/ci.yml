@@ -191,6 +191,7 @@ jobs:
               echo "An existing draft or incomplete release needs review; refusing to overwrite it."
               exit 1
             fi
+            python3 scripts/verify_published_release.py --repo "$GITHUB_REPOSITORY" --tag "$tag"
             echo "Complete published release $tag already exists; leaving it unchanged."
             exit 0
           fi
@@ -212,3 +213,5 @@ jobs:
             "dist/neural_weight_lab-$version-py3-none-any.whl" \
             "dist/neural_weight_lab-$version.tar.gz" \
             "dist/neural_weight_lab-$version-reference-evidence.zip" "dist/SHA256SUMS.txt"
+          python3 scripts/verify_published_release.py --repo "$GITHUB_REPOSITORY" --tag "$tag" \
+            --commit "$GITHUB_SHA" --built dist

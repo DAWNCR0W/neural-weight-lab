@@ -544,6 +544,9 @@ def test_release_checks_packaged_evidence_and_existing_four_asset_release_before
     assert release.index('gh release view "$tag"') < release.index("refusing to overwrite it") < publish
     assert release.index('git/ref/tags/$tag') < release.index("refusing to reuse it") < publish
     assert '"dist/neural_weight_lab-$version-reference-evidence.zip"' in release[publish:]
+    assert "scripts/verify_published_release.py" in release[:publish]
+    assert "scripts/verify_published_release.py" in release[publish:]
+    assert '--commit "$GITHUB_SHA" --built dist' in release[publish:]
     # The measured walkthroughs travel with the distributions. Publication
     # cannot fetch artifacts from a historical protocol run.
     assert "archive_reference_artifacts.py" not in workflow
